@@ -1,0 +1,10 @@
+description = "อักษรเบรลล์คอมพิวเตอร์ (computer braille) อักขระละ 1 เซลล์"
+include = ["th/symbols", "en/comp-chars"]
+exceptions = ["en/comp-words"]
+
+[capitals]
+letter = "456"
+word = "456-345"
+word_end = "456-126"
+upper = "upper"
+lower = "lower"

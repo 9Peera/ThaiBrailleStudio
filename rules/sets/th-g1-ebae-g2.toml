@@ -1,0 +1,2 @@
+description = "ไทยเกรด 1 กับ ebae-g2"
+include = ["th/g1", "en/ebae-g2"]

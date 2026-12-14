@@ -101,5 +101,5 @@ for rnd in range(A.rounds):
             wrong -= {w for w, d in zip(hit, run(hit)) if d == gold[w]}
     print('round', rnd, 'kept', kept, 'wrong', len(wrong), flush=True)
     if not kept: break
-try_file.unlink(); set_file.unlink()
+try_file.unlink(missing_ok=True); set_file.unlink(missing_ok=True)
 print('entries', len(lex), 'wrong', len(wrong_set(words)), 'of', len(words))

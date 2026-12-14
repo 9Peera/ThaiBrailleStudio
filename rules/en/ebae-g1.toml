@@ -1,0 +1,28 @@
+description = "อักษรเบรลล์ภาษาอังกฤษ EBAE (English Braille American Edition) เกรด 1"
+include = ["th/symbols", "en/ebae-g1-chars"]
+exceptions = ["en/ebae-g1-words"]
+
+[classes]
+alpha = "A-Za-z"
+
+[words]
+lead = "([{“‘\"'"
+trail = ")]}”’\"'.,;:!?"
+space = " \t\n–—-"
+
+# EBAE ไม่มีตัวบ่งชี้ตัวพิมพ์ใหญ่ทั้งวลี
+[capitals]
+letter = "6"
+word = "6-6"
+word_end = "6-3"
+upper = "upper"
+lower = "lower"
+before_caps = "56"
+
+# อักษรเดี่ยวที่อยู่ลำพังใส่ 5-6 (letter sign)
+[[rule]]
+match = "({alpha})"
+braille = "56 $1"
+before = "|"
+after = "|"
+examples = [["a", "56-1"]]
