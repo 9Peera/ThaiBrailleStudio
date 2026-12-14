@@ -1,6 +1,6 @@
 description = "อักษรเบรลล์ไทยเกรด 2: เกรด 1 กับคำย่อ"
-include = ["th/g1", "th/g2-rhymes"]
-exceptions = ["th/g2-words", "th/g2-context", "th/g2-punct"]
+include = ["th/g1-rules", "th/g2-rhymes"]
+exceptions = ["th/g2-words", "th/g2-context", "th/g2-punct", "th/g2-text"]
 
 # เกรด 2 ของรุ่นเดิมเขียนเซลล์ 1-5 ไว้หน้าเซลล์วรรณยุกต์ที่อยู่ติดกันเสมอ (สังเกตจากผล: 0.5 → ⠼⠚⠑⠲, line → ⠇⠑⠔)
 [[pass]]

@@ -1,5 +1,6 @@
 description = "อักษรเบรลล์ไทยเกรด 0: ทีละตัวอักษรตามลำดับที่เขียน"
 include = ["th/chars", "th/punctuation"]
+exceptions = ["th/g0-context"]
 
 [chars]
 "๐" = "245"

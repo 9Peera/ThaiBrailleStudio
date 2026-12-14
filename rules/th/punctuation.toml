@@ -3,9 +3,10 @@ include = ["th/chars", "th/symbols"]
 
 [classes]
 letter = "0-9A-Za-zก-๛"
+qbefore = "0-9A-Za-zก-๛\")%"
 word = "!-~¡-\uffff"
 opener = "!-~¡-⟿⤀-\uffff"
-closer = "!-/:-~¡-\uffff"
+closer = "!-/:-~¡-๏๚-\uffff"
 
 # ตัวพิมพ์ใหญ่: ตัวเดียว 6, ทั้งคำ 6-6 (ปิดด้วย 6-3 ถ้ามีตัวพิมพ์เล็กตามในคำเดียวกัน),
 # ตั้งแต่ 3 คำติดกัน 6-6-6 ... 6-3 อักษรไทยไม่นับเป็นตัวเล็กหรือตัวใหญ่
@@ -77,7 +78,7 @@ examples = [["\"quoted\"", "236-12345-136-135-2345-15-145-356"]]
 [[rule]]
 match = "?"
 braille = "236"
-before = "{letter}"
+before = "{qbefore}"
 after = "!{letter}"
 
 [[rule]]

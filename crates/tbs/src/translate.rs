@@ -35,7 +35,24 @@ fn placeholder(c: char) -> String {
 
 impl RuleSet {
     /// Translates text with these rules.
+    /// Translate text: Thai typing problems are repaired first (see normalize.rs); sources still
+    /// refer to the text as given.
     pub fn translate(&self, text: &str) -> Translation {
+        let orig: Vec<char> = text.chars().collect();
+        let (norm, map) = crate::normalize::normalize(&orig);
+        if norm == orig { return self.translate_raw(text); }
+        let mut t = self.translate_raw(&norm.iter().collect::<String>());
+        let back = |p: usize, end: bool| -> usize {
+            if p >= map.len() { orig.len() } else if end && p > 0 { map[p - 1] + 1 } else { map[p] }
+        };
+        for s in t.sources.iter_mut() {
+            *s = (back(s.0, false), if s.1 > s.0 { back(s.1, true) } else { back(s.0, false) });
+        }
+        for u in t.unknown.iter_mut() { *u = back(*u, false); }
+        t
+    }
+
+    pub(crate) fn translate_raw(&self, text: &str) -> Translation {
         let chars: Vec<char> = text.chars().collect();
         let mut out = Translation::default();
         let mut marks = match &self.capitals {

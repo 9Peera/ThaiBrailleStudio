@@ -6,6 +6,7 @@
 
 pub mod capitals;
 pub mod cells;
+pub mod normalize;
 pub mod rules;
 pub mod translate;
 
