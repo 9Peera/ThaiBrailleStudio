@@ -5,7 +5,7 @@ members = ["crates/tbs", "crates/tbs-cli"]
 [workspace.package]
 version = "1.0.0-dev"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-or-later"
 authors = ["Peera Pilarit"]
 repository = "https://github.com/9Peera/ThaiBrailleStudio"
 
