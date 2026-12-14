@@ -103,8 +103,12 @@ def check_with(entry, ws):
     L = ['include = ["th/g1"]', '[[rule]]', f'match = "{c}"', f'braille = "{a}"']
     if f != a: L += ['[[rule]]', f'match = "{c}"', f'braille = "{f}"', 'after = "!$"']
     try_file.write_text('\n'.join(L) + '\n', encoding='utf-8')
-    p = subprocess.run([str(root / 'target/release/tbs'), 'batch', 'th/_g2try'], input='\n'.join(ws) + '\n', capture_output=True, text=True, cwd=root)
-    return sum(1 for w, l in zip(ws, p.stdout.splitlines()) if json.loads(l)['dots'] == alone[w])
+    # a piece must also keep words right when more text follows them (in a sentence)
+    p = subprocess.run([str(root / 'target/release/tbs'), 'batch', 'th/_g2try'], input='\n'.join(ws + [w + ' ' for w in ws]) + '\n',
+                       capture_output=True, text=True, cwd=root)
+    got = [json.loads(l)['dots'] for l in p.stdout.splitlines()]
+    a, f = got[:len(ws)], [d[:-2] if d.endswith('-0') else ('' if d == '0' else d) for d in got[len(ws):]]
+    return sum(x == alone[w] for w, x in zip(ws, a)) + sum(y == followed[w] for w, y in zip(ws, f))
 for rnd in range(2):
     res = check(words)
     wrong = {w for w, (a, f) in res.items() if a}
@@ -121,7 +125,8 @@ for rnd in range(2):
     for c in cands:
         if not any(c in w for w in wrong): continue
         ws = [w for w in words if c in w]
-        base = sum(1 for w in ws if w not in wrong)
+        r0 = check(ws)
+        base = sum((not x) + (not y) for x, y in r0.values())
         if check_with((c, (oa[c], of[c])), ws) > base:
             lex[c] = (oa[c], of[c]); write(); kept += 1
             fixed = run([w for w in ws if w in wrong])

@@ -16,13 +16,14 @@ ap.add_argument('--include', default='th/symbols'); ap.add_argument('--word-clas
 A = ap.parse_args()
 LOU, TABLES = '/home/claude/llinst', '/home/claude/brailletranslation/data/tables'
 def dots(s): return '-'.join(''.join(str(i + 1) for i in range(8) if (ord(c) - 0x2800) >> i & 1) or '0' for c in s)
-gold = {}
+gold, texts = {}, set()
 for l in gzip.open(root / A.golden, 'rt', encoding='utf-8'):
     r = json.loads(l)
+    texts.add(r['text'])
     if r['table'] == A.table and not r['cells'].startswith('!'): gold[r['text']] = dots(r['cells'])
 if A.lower:
     # every word in small letters, as version 0.3.0 writes it (asked of its liblouis build)
-    low = sorted({w.lower() for w in gold if ' ' not in w})
+    low = sorted({w.lower() for w in texts if ' ' not in w})
     def _old(texts):
         env = {'LD_LIBRARY_PATH': LOU + '/lib', 'LOUIS_TABLEPATH': TABLES}
         o = subprocess.run([LOU + '/bin/lou_translate', '--forward', 'unicode.dis,' + A.probe], input=''.join(t + '\n' for t in texts),

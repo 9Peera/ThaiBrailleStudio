@@ -49,6 +49,26 @@ impl RuleSet {
                 out.sources.push((at, at));
             }
         }
+        if !self.passes.is_empty() {
+            let mut cells: Vec<char> = out.cells.chars().collect();
+            let mut i = 0;
+            while i < cells.len() {
+                match self.passes.iter().find(|(f, _)| cells[i..].starts_with(f)) {
+                    Some((f, t)) => {
+                        // the cells move; each keeps the source of the cell it replaces by position
+                        // unless it is the same cell moved (then its own source goes with it)
+                        let old: Vec<(char, (usize, usize))> = (0..f.len()).map(|k| (cells[i + k], out.sources[i + k])).collect();
+                        for k in 0..t.len() {
+                            cells[i + k] = t[k];
+                            if let Some(&(_, src)) = old.iter().find(|(c, _)| *c == t[k]) { out.sources[i + k] = src; }
+                        }
+                        i += f.len();
+                    }
+                    None => i += 1,
+                }
+            }
+            out.cells = cells.into_iter().collect();
+        }
         out
     }
 

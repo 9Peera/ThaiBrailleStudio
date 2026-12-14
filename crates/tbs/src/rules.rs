@@ -82,7 +82,14 @@ struct RuleFile {
     capitals: Option<FileCapitals>,
     #[serde(default)]
     words: Option<FileWords>,
+    /// `[[pass]]`: after translating, cells `from` become `to` (same number of cells), left to right.
+    #[serde(default, rename = "pass")]
+    passes: Vec<FilePass>,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FilePass { from: String, to: String, #[serde(default)] note: Option<String> }
 
 /// `[capitals]`: indicators in dots and the classes they work on (see capitals.rs).
 #[derive(Deserialize)]
@@ -200,6 +207,8 @@ pub struct RuleSet {
     /// Rule sets named by "$n@name" in outputs.
     pub(crate) others: HashMap<String, RuleSet>,
     words: Option<WordBounds>,
+    /// Cell rewrites applied to the finished output (pairs of equal length).
+    pub(crate) passes: Vec<(Vec<char>, Vec<char>)>,
     by_first: HashMap<char, Vec<usize>>,
     any_first: Vec<usize>,
 }
@@ -279,6 +288,14 @@ impl RuleSet {
                 self.rules.push(rule);
             }
             let _ = &r.note;
+        }
+        for p in &file.passes {
+            let (f, t) = (crate::cells::cells(&p.from), crate::cells::cells(&p.to));
+            let (Some(f), Some(t)) = (f, t) else { return Err(RuleError(format!("{name}: [[pass]] bad cells"))) };
+            let (f, t): (Vec<char>, Vec<char>) = (f.chars().collect(), t.chars().collect());
+            if f.len() != t.len() || f.is_empty() { return Err(RuleError(format!("{name}: [[pass]] from and to need the same number of cells"))); }
+            let _ = &p.note;
+            self.passes.push((f, t));
         }
         if let Some(w) = &file.words {
             self.words = Some(WordBounds { lead: CharClass::parse(&w.lead), trail: CharClass::parse(&w.trail), space: CharClass::parse(&w.space) });
