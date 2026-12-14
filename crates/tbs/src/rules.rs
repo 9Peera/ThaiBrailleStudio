@@ -449,7 +449,7 @@ impl RuleSet {
 
     /// The best rule at `pos`: (rule, end, captures as (start, end) per group).
     /// `prev_len`: characters matched by the rule just before `pos` (0 = none).
-    pub(crate) fn best_at(&self, text: &[char], pos: usize, exclude: &[usize], prev_len: usize) -> Option<(usize, usize, Vec<(usize, usize)>)> {
+    pub(crate) fn best_at(&self, text: &[char], pos: usize, exclude: &[usize], prev_len: usize, no_wrap: Option<usize>) -> Option<(usize, usize, Vec<(usize, usize)>)> {
         let mut best: Option<(usize, usize, Vec<(usize, usize)>)> = None;
         // a literal in a rule also matches the capital of that letter: "and" matches "And" and "AND"
         // (the capital indicators come from [capitals])
@@ -465,7 +465,7 @@ impl RuleSet {
             }
             let mut caps = vec![(usize::MAX, usize::MAX); r.nodes.len()];
             if let Some(end) = self.match_nodes(r, &r.nodes, 0, text, pos, &mut caps) {
-                if end == pos {
+                if end == pos || (no_wrap == Some(end) && r.out.iter().any(|o| matches!(o, Out::Capture(_)))) {
                     continue;
                 }
                 let better = match &best {

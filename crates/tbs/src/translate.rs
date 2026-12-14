@@ -42,7 +42,7 @@ impl RuleSet {
             Some(c) => c.marks(&chars, &|k, ch| self.in_class(k, ch)),
             None => Default::default(),
         };
-        self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0);
+        self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0, false);
         for (at, cells) in marks {
             for ch in cells.chars() {
                 out.cells.push(ch);
@@ -53,7 +53,7 @@ impl RuleSet {
     }
 
     /// `marks`: indicator cells to write before a position (capitals); each is written once.
-    fn translate_range(&self, text: &[char], from: usize, to: usize, out: &mut Translation, exclude: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, mut prev_len: usize) -> usize {
+    fn translate_range(&self, text: &[char], from: usize, to: usize, out: &mut Translation, exclude: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, mut prev_len: usize, capture: bool) -> usize {
         let mut pos = from;
         // rules see the text up to `to` only (a capture is translated on its own)
         let view = &text[..to];
@@ -68,7 +68,9 @@ impl RuleSet {
                 }
             }
             let m1 = out.cells.len();
-            match self.best_at(view, pos, exclude, prev_len) {
+            // inside a capture, no other rule may wrap the whole capture again (its own rules would then be lost)
+            let no_wrap = if capture && pos == from { Some(to) } else { None };
+            match self.best_at(view, pos, exclude, prev_len, no_wrap) {
                 Some((ri, end, caps)) => {
                     let rule = self.rule(ri);
                     for (cells, cap) in rule.output() {
@@ -82,7 +84,7 @@ impl RuleSet {
                             if a < b && b <= end {
                                 // a capture is translated without the rule that captured it
                                 exclude.push(ri);
-                                self.translate_range(text, a, b, out, exclude, marks, prev_len);
+                                self.translate_range(text, a, b, out, exclude, marks, prev_len, true);
                                 exclude.pop();
                             }
                         }

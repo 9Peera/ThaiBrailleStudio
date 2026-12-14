@@ -1,5 +1,5 @@
 description = "อักษรเบรลล์คอมพิวเตอร์ (computer braille) อักขระละ 1 เซลล์"
-include = ["th/symbols", "en/comp-chars"]
+include = ["th/symbols", "en/comp-chars", "en/comp-marks"]
 exceptions = ["en/comp-words"]
 
 [capitals]
@@ -8,3 +8,44 @@ word = "456-345"
 word_end = "456-126"
 upper = "upper"
 lower = "lower"
+
+[classes]
+sp = " \t"
+
+[chars]
+"\\" = "1256"
+
+# ตัวเลขในอักษรเบรลล์คอมพิวเตอร์ไม่มีเครื่องหมายตัวเลข ยกเว้นเลขหลักเดียวที่อยู่ลำพัง
+[[rule]]
+match = "({digit}+)"
+braille = "$1"
+examples = [["123", "2-23-25"]]
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "^"
+after = "$"
+examples = [["1", "456-2"]]
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "^"
+after = "{sp}"
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "{sp}"
+after = "$"
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "{sp}"
+after = "{sp}"
+
+[[rule]]
+match = "({thaidigit}+)"
+braille = "$1"
