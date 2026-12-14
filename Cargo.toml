@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/tbs", "crates/tbs-cli"]
+
+[workspace.package]
+version = "1.0.0-dev"
+edition = "2021"
+license = "MIT"
+authors = ["Peera Pilarit"]
+repository = "https://github.com/9Peera/ThaiBrailleStudio"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+flate2 = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1

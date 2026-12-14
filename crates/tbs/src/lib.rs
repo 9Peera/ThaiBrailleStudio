@@ -1,0 +1,13 @@
+//! Thai Braille Studio engine.
+//!
+//! Braille codes are described by rule files (TOML, see [`rules`]); the engine compiles them and translates
+//! text to braille cells, keeping the source of every cell. Thai is a first-class language: Thai syllable
+//! structure is expressed directly in the rules.
+
+pub mod capitals;
+pub mod cells;
+pub mod rules;
+pub mod translate;
+
+pub use rules::{RuleError, RuleSet};
+pub use translate::Translation;

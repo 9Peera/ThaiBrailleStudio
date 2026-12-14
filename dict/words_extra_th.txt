@@ -1,0 +1,16 @@
+# ThaiBraille Studio — domain vocabulary (education, braille, disability, assistive technology).
+# One word per line. Added on top of PyThaiNLP words_th.txt. Licence: same as this project.
+เบรลล์
+อักษรเบรลล์
+เครื่องพิมพ์อักษรเบรลล์
+เครื่องแสดงผลอักษรเบรลล์
+โปรแกรมอ่านหน้าจอ
+ผู้พิการทางการเห็น
+คนพิการทางการเห็น
+สายตาเลือนราง
+ตาบอดสนิท
+ไม้เท้าขาว
+หนังสือเสียง
+ภาพนูน
+คอมพิวเตอร์โน้ตบุ๊ก
+มหิดล

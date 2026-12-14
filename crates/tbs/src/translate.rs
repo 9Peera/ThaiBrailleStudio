@@ -1,0 +1,160 @@
+//! Forward translation: text → cells, with the source of every cell.
+
+use std::collections::BTreeMap;
+use crate::rules::RuleSet;
+
+/// Braille for a text, and for each cell the range of text characters it came from.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Translation {
+    pub cells: String,
+    /// Per cell: (start, end) in characters of the input.
+    pub sources: Vec<(usize, usize)>,
+    /// Characters no rule translated (shown as a placeholder).
+    pub unknown: Vec<usize>,
+}
+
+/// What a character no rule knows becomes: its code point in dots, between two marks (as a reader can tell
+/// something is missing and which character it was).
+/// A character no rule covers: written as '\x2030' in computer braille digits, the same form
+/// version 0.3.0 produced, so a reader can tell the code point.
+fn placeholder(c: char) -> String {
+    let d = |dots: &str| crate::cells::cell(dots).expect("dots");
+    let mut s = String::new();
+    s.push(d("3"));
+    s.push(d("12567"));
+    s.push(d("1346"));
+    for h in format!("{:04x}", c as u32).chars() {
+        s.push(d(match h {
+            '0' => "356", '1' => "2", '2' => "23", '3' => "25", '4' => "256", '5' => "26", '6' => "235", '7' => "2356",
+            '8' => "236", '9' => "35", 'a' => "1", 'b' => "12", 'c' => "14", 'd' => "145", 'e' => "15", _ => "124",
+        }));
+    }
+    s.push(d("3"));
+    s
+}
+
+impl RuleSet {
+    /// Translates text with these rules.
+    pub fn translate(&self, text: &str) -> Translation {
+        let chars: Vec<char> = text.chars().collect();
+        let mut out = Translation::default();
+        let mut marks = match &self.capitals {
+            Some(c) => c.marks(&chars, &|k, ch| self.in_class(k, ch)),
+            None => Default::default(),
+        };
+        self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0);
+        for (at, cells) in marks {
+            for ch in cells.chars() {
+                out.cells.push(ch);
+                out.sources.push((at, at));
+            }
+        }
+        out
+    }
+
+    /// `marks`: indicator cells to write before a position (capitals); each is written once.
+    fn translate_range(&self, text: &[char], from: usize, to: usize, out: &mut Translation, exclude: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, mut prev_len: usize) -> usize {
+        let mut pos = from;
+        // rules see the text up to `to` only (a capture is translated on its own)
+        let view = &text[..to];
+        while pos < to {
+            // indicators due here, or inside the last match (written after it)
+            let due: Vec<usize> = marks.range(..=pos).map(|(&k, _)| k).collect();
+            for k in due {
+                for ch in marks.remove(&k).unwrap().chars() {
+                    out.cells.push(ch);
+                    out.sources.push((k, k));
+                }
+            }
+            match self.best_at(view, pos, exclude, prev_len) {
+                Some((ri, end, caps)) => {
+                    let rule = self.rule(ri);
+                    for (cells, cap) in rule.output() {
+                        if let Some(c) = cells {
+                            for ch in c.chars() {
+                                out.cells.push(ch);
+                                out.sources.push((pos, end));
+                            }
+                        } else if let Some(g) = cap {
+                            let (a, b) = rule.capture(&caps, g);
+                            if a < b && b <= end {
+                                // a capture is translated without the rule that captured it
+                                exclude.push(ri);
+                                self.translate_range(text, a, b, out, exclude, marks, prev_len);
+                                exclude.pop();
+                            }
+                        }
+                    }
+                    prev_len = end - pos;
+                    pos = end;
+                }
+                None => {
+                    for ch in placeholder(text[pos]).chars() {
+                        out.cells.push(ch);
+                        out.sources.push((pos, pos + 1));
+                    }
+                    out.unknown.push(pos);
+                    pos += 1;
+                    prev_len = 1;
+                }
+            }
+        }
+        prev_len
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn set(src: &str) -> RuleSet {
+        let mut m = HashMap::new();
+        m.insert("t".to_string(), src.to_string());
+        RuleSet::from_sources(&m, "t").unwrap()
+    }
+
+    #[test]
+    fn chars_captures_longest_and_later_wins() {
+        let s = set(r#"
+[classes]
+c = "ก-ฮ"
+tone = "่้"
+[chars]
+"ก" = "1245"
+"ม" = "134"
+"เ" = "124"
+"า" = "16"
+"้" = "256"
+[[rule]]
+match = "เ({c}+)({tone}?)า"
+braille = "$1 235 $2"
+"#);
+        assert_eq!(s.translate("กา").cells, "⠛⠡");
+        assert_eq!(s.translate("เกา").cells, "⠛⠖");
+        assert_eq!(s.translate("เก้า").cells, "⠛⠖⠲");
+        let t = s.translate("เก้า");
+        assert_eq!(t.sources[0], (1, 2));      // ก came from position 1
+        assert_eq!(t.sources[1], (0, 4));      // the vowel from the whole syllable
+        assert_eq!(s.translate("เก").cells, "⠋⠛");
+    }
+
+    #[test]
+    fn context_and_unknown() {
+        let s = set(r#"
+[classes]
+thai = "ก-๛"
+[chars]
+"ก" = "1245"
+"!" = "235"
+[[rule]]
+match = "!"
+braille = "456-235"
+before = "{thai}"
+"#);
+        assert_eq!(s.translate("ก!").cells, "⠛⠸⠖");
+        assert_eq!(s.translate("!").cells, "⠖");
+        let u = s.translate("ข");
+        assert_eq!(u.unknown, vec![0]);
+    }
+}
