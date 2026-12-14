@@ -1023,20 +1023,36 @@ after = "|"
 
 
 # คำย่อที่ EBAE มีแต่ UEB ไม่มี
+# to into by เขียนติดกับคำที่ตามมา (ไม่เว้นช่อง)
 [[rule]]
-match = "to"
+match = "to "
 braille = "235"
 before = "|"
+examples = [["to you", "235-13456"]]
 
 [[rule]]
-match = "into"
+match = "into "
 braille = "35-235"
 before = "|"
 
 [[rule]]
-match = "by"
+match = "by "
 braille = "356"
 before = "|"
+
+# อักษรเดี่ยวที่ติดกับตัวเลขใส่ 5-6 (F6, 10X)
+[[rule]]
+match = "({alpha})"
+braille = "56 $1"
+before = "!{alpha}"
+after = "{digit}"
+examples = [["F6", "56-6-124-3456-124"]]
+
+[[rule]]
+match = "({alpha})"
+braille = "56 $1"
+before = "{digit}"
+after = "!{alpha}"
 
 [[rule]]
 match = "com"

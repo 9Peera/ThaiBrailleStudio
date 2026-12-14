@@ -21,5 +21,17 @@ for c in sorted(m):
     d = m[c]
     if c.isupper() and c.lower() in m and d == cap + '-' + m[c.lower()]: d = m[c.lower()]
     L.append(f'{key(c)} = "{d}"')
+# characters the Thai tables know but this code did not: written as '\\xNNNN', as version 0.3.0 did
+known = set(m)
+try:
+    known |= {l.split('\t')[1] for l in open(root / f'golden/chars-th-g1-{code}.tsv', encoding='utf-8')}
+except FileNotFoundError:
+    pass
+HEX = {'0': '356', '1': '2', '2': '23', '3': '25', '4': '256', '5': '26', '6': '235', '7': '2356', '8': '236', '9': '35',
+       'a': '1', 'b': '12', 'c': '14', 'd': '145', 'e': '15', 'f': '124'}
+for l in open(root / 'golden/chars-th-g0.tsv', encoding='utf-8'):
+    ch = l.split('\t')[1]
+    if ch not in known and not ch.isalnum() and code != 'comp':
+        L.append(f'{key(ch)} = "' + '-'.join(['3', '12567', '1346'] + [HEX[h] for h in f'{ord(ch):04x}'] + ['3']) + '"')
 (root / f'rules/en/{code}-chars.toml').write_text('\n'.join(L) + '\n', encoding='utf-8')
 print(code, len(m), 'characters; capital indicator', cap)
