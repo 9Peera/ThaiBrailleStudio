@@ -6,8 +6,8 @@ include = ["th/chars", "th/symbols"]
 sp = " \t"
 
 [chars]
-"!" = "4-235"
-"\"" = "236"
+"!" = "235"
+"\"" = "356"
 "#" = "3456"
 "$" = "4-256"
 "%" = "4-25-1234"
@@ -17,16 +17,16 @@ sp = " \t"
 ")" = "2356"
 "*" = "35-35"
 "+" = "4-346"
-"," = "6"
+"," = "2"
 "-" = "36"
 "." = "256"
 "/" = "456-34"
-":" = "4-25"
+":" = "25"
 ";" = "23"
 "<" = "5-13"
 "=" = "46-13"
 ">" = "46-2"
-"?" = "1456"
+"?" = "236"
 "@" = "4-1"
 "[" = "6-2356"
 "]" = "2356-3"
@@ -66,57 +66,99 @@ sp = " \t"
 
 [[rule]]
 match = "!"
-braille = "235"
-before = "{latin}"
+braille = "4-235"
+before = "^"
 after = "$"
 
 [[rule]]
 match = "!"
-braille = "235"
-before = "{latin}"
+braille = "4-235"
+before = "^"
 after = "{sp}"
 
 [[rule]]
 match = "!"
-braille = "235"
-before = "{latin}"
+braille = "4-235"
+before = "^"
+after = "{latin}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
+before = "^"
 after = "{digit}"
 
 [[rule]]
 match = "!"
-braille = "235"
-before = "{digit}"
+braille = "4-235"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
+before = "{sp}"
 after = "$"
 
 [[rule]]
 match = "!"
-braille = "235"
-before = "{digit}"
+braille = "4-235"
+before = "{sp}"
 after = "{sp}"
 
 [[rule]]
 match = "!"
-braille = "235"
+braille = "4-235"
+before = "{sp}"
+after = "{latin}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
+before = "{sp}"
+after = "{digit}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
+before = "{sp}"
+after = "{thai}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
+before = "{latin}"
+after = "{latin}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
+before = "{latin}"
+after = "{thai}"
+
+[[rule]]
+match = "!"
+braille = "4-235"
 before = "{digit}"
-after = "{digit}"
+after = "{latin}"
 
 [[rule]]
 match = "!"
-braille = "235"
-before = "{thai}"
-after = "$"
+braille = "4-235"
+before = "{digit}"
+after = "{thai}"
 
 [[rule]]
 match = "!"
-braille = "235"
+braille = "4-235"
 before = "{thai}"
-after = "{sp}"
+after = "{latin}"
 
 [[rule]]
 match = "!"
-braille = "235"
+braille = "4-235"
 before = "{thai}"
-after = "{digit}"
+after = "{thai}"
 
 [[rule]]
 match = "\""
@@ -132,6 +174,24 @@ after = "{sp}"
 
 [[rule]]
 match = "\""
+braille = "236"
+before = "^"
+after = "{latin}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "^"
+after = "{digit}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = "\""
 braille = "4-236"
 before = "{sp}"
 after = "$"
@@ -144,27 +204,27 @@ after = "{sp}"
 
 [[rule]]
 match = "\""
-braille = "356"
-before = "{latin}"
-after = "$"
+braille = "236"
+before = "{sp}"
+after = "{latin}"
 
 [[rule]]
 match = "\""
-braille = "356"
-before = "{latin}"
-after = "{sp}"
+braille = "236"
+before = "{sp}"
+after = "{digit}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "{sp}"
+after = "{thai}"
 
 [[rule]]
 match = "\""
 braille = "5"
 before = "{latin}"
 after = "{latin}"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{latin}"
-after = "{digit}"
 
 [[rule]]
 match = "\""
@@ -174,39 +234,27 @@ after = "{thai}"
 
 [[rule]]
 match = "\""
-braille = "356"
+braille = "236"
 before = "{digit}"
-after = "$"
+after = "{latin}"
 
 [[rule]]
 match = "\""
-braille = "356"
+braille = "236"
 before = "{digit}"
-after = "{sp}"
+after = "{digit}"
 
 [[rule]]
 match = "\""
-braille = "356"
-before = "{thai}"
-after = "$"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{thai}"
-after = "{sp}"
+braille = "236"
+before = "{digit}"
+after = "{thai}"
 
 [[rule]]
 match = "\""
 braille = "5"
 before = "{thai}"
 after = "{latin}"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{thai}"
-after = "{digit}"
 
 [[rule]]
 match = "\""
@@ -390,6 +438,18 @@ after = "{sp}"
 
 [[rule]]
 match = ","
+braille = "6"
+before = "^"
+after = "{digit}"
+
+[[rule]]
+match = ","
+braille = "6"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = ","
 braille = "4-2"
 before = "{sp}"
 after = "$"
@@ -402,33 +462,27 @@ after = "{sp}"
 
 [[rule]]
 match = ","
-braille = "2"
-before = "{latin}"
-after = "$"
-
-[[rule]]
-match = ","
-braille = "2"
-before = "{latin}"
-after = "{sp}"
-
-[[rule]]
-match = ","
-braille = "2"
-before = "{latin}"
+braille = "6"
+before = "{sp}"
 after = "{digit}"
 
 [[rule]]
 match = ","
-braille = "2"
-before = "{digit}"
-after = "$"
+braille = "6"
+before = "{sp}"
+after = "{thai}"
 
 [[rule]]
 match = ","
-braille = "2"
+braille = "6"
+before = "{latin}"
+after = "{thai}"
+
+[[rule]]
+match = ","
+braille = "6"
 before = "{digit}"
-after = "{sp}"
+after = "{thai}"
 
 [[rule]]
 match = ","
@@ -522,33 +576,87 @@ after = "{thai}"
 
 [[rule]]
 match = ":"
-braille = "25"
-before = "{latin}"
+braille = "4-25"
+before = "^"
 after = "$"
 
 [[rule]]
 match = ":"
-braille = "25"
-before = "{latin}"
+braille = "4-25"
+before = "^"
 after = "{sp}"
 
 [[rule]]
 match = ":"
-braille = "25"
-before = "{latin}"
+braille = "4-25"
+before = "^"
+after = "{latin}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "^"
 after = "{digit}"
 
 [[rule]]
 match = ":"
-braille = "25"
-before = "{digit}"
+braille = "4-25"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{sp}"
 after = "$"
 
 [[rule]]
 match = ":"
-braille = "25"
-before = "{digit}"
+braille = "4-25"
+before = "{sp}"
 after = "{sp}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{sp}"
+after = "{latin}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{sp}"
+after = "{digit}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{sp}"
+after = "{thai}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{latin}"
+after = "{latin}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{latin}"
+after = "{thai}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{digit}"
+after = "{latin}"
+
+[[rule]]
+match = ":"
+braille = "4-25"
+before = "{digit}"
+after = "{thai}"
 
 [[rule]]
 match = ":"
@@ -666,6 +774,24 @@ after = "{sp}"
 
 [[rule]]
 match = "\\?"
+braille = "1456"
+before = "^"
+after = "{latin}"
+
+[[rule]]
+match = "\\?"
+braille = "1456"
+before = "^"
+after = "{digit}"
+
+[[rule]]
+match = "\\?"
+braille = "1456"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = "\\?"
 braille = "4-236"
 before = "{sp}"
 after = "$"
@@ -678,39 +804,45 @@ after = "{sp}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{latin}"
-after = "$"
+braille = "1456"
+before = "{sp}"
+after = "{latin}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{latin}"
-after = "{sp}"
-
-[[rule]]
-match = "\\?"
-braille = "236"
-before = "{latin}"
+braille = "1456"
+before = "{sp}"
 after = "{digit}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{digit}"
-after = "$"
+braille = "1456"
+before = "{sp}"
+after = "{thai}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{digit}"
-after = "{sp}"
+braille = "1456"
+before = "{latin}"
+after = "{latin}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
+braille = "1456"
+before = "{latin}"
+after = "{thai}"
+
+[[rule]]
+match = "\\?"
+braille = "1456"
 before = "{digit}"
-after = "{digit}"
+after = "{latin}"
+
+[[rule]]
+match = "\\?"
+braille = "1456"
+before = "{digit}"
+after = "{thai}"
 
 [[rule]]
 match = "\\?"

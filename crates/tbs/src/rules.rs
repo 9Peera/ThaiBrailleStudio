@@ -170,6 +170,8 @@ struct FileWords { lead: String, trail: String, space: String }
 enum Out {
     Cells(String),
     Capture(usize),
+    /// "$1@en/comp": the capture translated by another rule set (e.g. a web address in computer braille).
+    CaptureIn(usize, String),
 }
 
 #[derive(Clone, Debug)]
@@ -195,6 +197,8 @@ pub struct RuleSet {
     macros: HashMap<String, Vec<String>>,
     pub(crate) rules: Vec<Rule>,
     pub(crate) capitals: Option<crate::capitals::Capitals>,
+    /// Rule sets named by "$n@name" in outputs.
+    pub(crate) others: HashMap<String, RuleSet>,
     words: Option<WordBounds>,
     by_first: HashMap<char, Vec<usize>>,
     any_first: Vec<usize>,
@@ -207,6 +211,10 @@ impl RuleSet {
         let mut seen = Vec::new();
         set.load_file(dir, name, &mut seen)?;
         set.index();
+        for o in set.other_names() {
+            let sub = RuleSet::load(dir, &o)?;
+            set.others.insert(o, sub);
+        }
         Ok(set)
     }
 
@@ -216,6 +224,10 @@ impl RuleSet {
         let mut seen = Vec::new();
         set.load_text(&|n: &str| sources.get(n).cloned().ok_or_else(|| RuleError(format!("no rule file {n}"))), name, &mut seen)?;
         set.index();
+        for o in set.other_names() {
+            let sub = RuleSet::from_sources(sources, &o)?;
+            set.others.insert(o, sub);
+        }
         Ok(set)
     }
 
@@ -378,11 +390,12 @@ impl RuleSet {
         let mut out = Vec::new();
         for tok in braille.split_whitespace() {
             if let Some(n) = tok.strip_prefix('$') {
+                let (n, other) = match n.split_once('@') { Some((a, b)) => (a, Some(b)), None => (n, None) };
                 let g: usize = n.parse().map_err(|_| RuleError(format!("{ctx}: bad capture {tok}")))?;
                 if g == 0 || g > groups {
                     return err(format!("{ctx}: there is no capture {tok}"));
                 }
-                out.push(Out::Capture(g - 1));
+                out.push(match other { Some(o) => Out::CaptureIn(g - 1, o.to_string()), None => Out::Capture(g - 1) });
             } else {
                 match cells::cells(tok) {
                     Some(c) => out.push(Out::Cells(c)),
@@ -465,7 +478,7 @@ impl RuleSet {
             }
             let mut caps = vec![(usize::MAX, usize::MAX); r.nodes.len()];
             if let Some(end) = self.match_nodes(r, &r.nodes, 0, text, pos, &mut caps) {
-                if end == pos || (no_wrap == Some(end) && r.out.iter().any(|o| matches!(o, Out::Capture(_)))) {
+                if end == pos || (no_wrap == Some(end) && r.out.iter().any(|o| matches!(o, Out::Capture(_) | Out::CaptureIn(..)))) {
                     continue;
                 }
                 let better = match &best {
@@ -572,10 +585,12 @@ impl RuleSet {
 }
 
 impl Rule {
-    pub(crate) fn output(&self) -> impl Iterator<Item = (Option<&str>, Option<usize>)> {
+    /// Each piece of the output: cells, or a capture (with the rule set that translates it, if another).
+    pub(crate) fn output(&self) -> impl Iterator<Item = (Option<&str>, Option<usize>, Option<&str>)> {
         self.out.iter().map(|o| match o {
-            Out::Cells(c) => (Some(c.as_str()), None),
-            Out::Capture(g) => (None, Some(*g)),
+            Out::Cells(c) => (Some(c.as_str()), None, None),
+            Out::Capture(g) => (None, Some(*g), None),
+            Out::CaptureIn(g, s) => (None, Some(*g), Some(s.as_str())),
         })
     }
     /// The capture group's node index range in `caps` (captures are stored by group number).
@@ -583,6 +598,13 @@ impl Rule {
 }
 
 impl RuleSet {
+    fn other_names(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.rules.iter().flat_map(|r| r.out.iter()).filter_map(|o| match o {
+            Out::CaptureIn(_, s) if *s != self.name => Some(s.clone()),
+            _ => None,
+        }).collect();
+        v.sort(); v.dedup(); v
+    }
     /// Is the character in the class (by index)? usize::MAX = an empty class.
     pub(crate) fn in_class(&self, k: usize, c: char) -> bool {
         self.classes.get(k).map_or(false, |cl| cl.contains(c))

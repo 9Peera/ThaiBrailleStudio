@@ -73,7 +73,7 @@ impl RuleSet {
             match self.best_at(view, pos, exclude, prev_len, no_wrap) {
                 Some((ri, end, caps)) => {
                     let rule = self.rule(ri);
-                    for (cells, cap) in rule.output() {
+                    for (cells, cap, other) in rule.output() {
                         if let Some(c) = cells {
                             for ch in c.chars() {
                                 out.cells.push(ch);
@@ -81,7 +81,16 @@ impl RuleSet {
                             }
                         } else if let Some(g) = cap {
                             let (a, b) = rule.capture(&caps, g);
-                            if a < b && b <= end {
+                            if a < b && b <= end && other.is_some() {
+                                // translated by another rule set, which writes its own indicators
+                                let sub = other.and_then(|o| self.others.get(o)).unwrap_or(self);
+                                let piece: String = text[a..b].iter().collect();
+                                let t = sub.translate(&piece);
+                                out.cells.push_str(&t.cells);
+                                out.sources.extend(t.sources.iter().map(|&(x, y)| (x + a, y + a)));
+                                let inner: Vec<usize> = marks.range(a..b).map(|(&k, _)| k).collect();
+                                for k in inner { marks.remove(&k); }
+                            } else if a < b && b <= end {
                                 // a capture is translated without the rule that captured it
                                 exclude.push(ri);
                                 self.translate_range(text, a, b, out, exclude, marks, prev_len, true);

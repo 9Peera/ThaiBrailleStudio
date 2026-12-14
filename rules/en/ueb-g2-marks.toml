@@ -7,7 +7,7 @@ sp = " \t"
 
 [chars]
 "!" = "235"
-"\"" = "236"
+"\"" = "356"
 "#" = "456-1456"
 "$" = "4-234"
 "%" = "46-356"
@@ -26,7 +26,7 @@ sp = " \t"
 "<" = "4-126"
 "=" = "5-2356"
 ">" = "4-345"
-"?" = "56-236"
+"?" = "236"
 "@" = "4-1"
 "[" = "46-126"
 "]" = "46-345"
@@ -107,21 +107,51 @@ after = "$"
 
 [[rule]]
 match = "\""
-braille = "356"
-before = "{sp}"
-after = "$"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{latin}"
-after = "$"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{latin}"
+braille = "236"
+before = "^"
 after = "{sp}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "^"
+after = "{latin}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "^"
+after = "{digit}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "{sp}"
+after = "{sp}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "{sp}"
+after = "{latin}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "{sp}"
+after = "{digit}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "{sp}"
+after = "{thai}"
 
 [[rule]]
 match = "\""
@@ -146,18 +176,6 @@ match = "\""
 braille = "6-2356"
 before = "{digit}"
 after = "{thai}"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{thai}"
-after = "$"
-
-[[rule]]
-match = "\""
-braille = "356"
-before = "{thai}"
-after = "{sp}"
 
 [[rule]]
 match = "\""
@@ -287,33 +305,57 @@ after = "{thai}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{latin}"
+braille = "56-236"
+before = "^"
 after = "$"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{latin}"
+braille = "56-236"
+before = "^"
 after = "{sp}"
 
 [[rule]]
 match = "\\?"
-braille = "236"
-before = "{digit}"
-after = "$"
-
-[[rule]]
-match = "\\?"
-braille = "236"
-before = "{digit}"
-after = "{sp}"
-
-[[rule]]
-match = "\\?"
-braille = "236"
-before = "{digit}"
+braille = "56-236"
+before = "^"
 after = "{digit}"
+
+[[rule]]
+match = "\\?"
+braille = "56-236"
+before = "^"
+after = "{thai}"
+
+[[rule]]
+match = "\\?"
+braille = "56-236"
+before = "{sp}"
+after = "$"
+
+[[rule]]
+match = "\\?"
+braille = "56-236"
+before = "{sp}"
+after = "{sp}"
+
+[[rule]]
+match = "\\?"
+braille = "56-236"
+before = "{sp}"
+after = "{digit}"
+
+[[rule]]
+match = "\\?"
+braille = "56-236"
+before = "{sp}"
+after = "{thai}"
+
+[[rule]]
+match = "\\?"
+braille = "56-236"
+before = "{digit}"
+after = "{thai}"
 
 [[rule]]
 match = "\\?"

@@ -1,5 +1,5 @@
 description = "อักษรเบรลล์ภาษาอังกฤษ EBAE เกรด 2: คำย่อแบบ EBAE (มี to into by com ble dd ation ally ที่ UEB ตัดออก)"
-include = ["th/symbols", "en/ebae-g2-chars", "en/ebae-g2-marks"]
+include = ["th/symbols", "en/ebae-g2-chars", "en/ebae-g2-marks", "en/ebae-common"]
 exceptions = ["en/ebae-g2-words"]
 
 # ตัวอักษรที่ใช้ตัดสินว่าคำย่อ "อยู่ลำพัง" (ไม่มีอักษรติดหน้าหลัง)

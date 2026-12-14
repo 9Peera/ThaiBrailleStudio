@@ -1,0 +1,151 @@
+description = "ส่วนที่ EBAE เกรด 1 และ 2 ใช้ร่วมกัน: ตัวเลขที่มีเครื่องหมายคั่น ที่อยู่เว็บและอีเมล"
+include = ["th/chars", "th/punctuation"]
+
+[classes]
+# เครื่องหมายระหว่างตัวเลขที่ไม่ต้องใส่เครื่องหมายตัวเลขซ้ำ (1/2, 10:30, 02-123-4567)
+numsep = ",./:-"
+ns = "!-\uffff"
+
+# เครื่องหมายระหว่างตัวเลข
+[[rule]]
+match = ","
+braille = "2"
+before = "{digit}"
+after = "{digit}"
+examples = [["1,000", "3456-1-2-245-245-245"]]
+
+[[rule]]
+match = "/"
+braille = "34"
+before = "{digit}"
+after = "{digit}"
+examples = [["1/2", "3456-1-34-12"]]
+
+[[rule]]
+match = ":"
+braille = "25"
+before = "{digit}"
+after = "{digit}"
+examples = [["10:30", "3456-1-245-25-14-245"]]
+
+[[rule]]
+match = "-"
+braille = "36"
+before = "{digit}"
+after = "{digit}"
+examples = [["02-123", "3456-245-12-36-1-12-14"]]
+
+[[rule]]
+match = "."
+braille = "46"
+before = "{digit}"
+after = "{digit}"
+
+# คำ (ข้อความระหว่างช่องว่าง) ที่มีที่อยู่เว็บหรือชื่อไฟล์บางชนิด เขียนทั้งคำด้วยอักษรเบรลล์คอมพิวเตอร์
+# ระหว่าง 4-5-6 3-4-6 และ 4-5-6 1-5-6 (สังเกตจากรุ่นเดิม: .txt .com www. :// ฯลฯ แต่ไม่ใช่ .pdf .brf)
+[[rule]]
+match = "({ns}*://{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+examples = [["x://y", "456-346-1346-156-34-34-13456-456-156"], ["info@example.org", "456-346-24-1345-124-135-4-15-1346-1-134-1234-123-15-46-135-1235-1245-456-156"]]
+
+[[rule]]
+match = "({ns}*www\\.{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.txt{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.doc{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.docx{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.html{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.htm{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.com{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.org{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.net{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.edu{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.gov{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.mil{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.zip{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.gif{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.jpg{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.png{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.wav{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.tar{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.tex{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
+[[rule]]
+match = "({ns}*\\.xml{ns}*)"
+braille = "456-346 $1@en/comp 456-156"
+before = "!{ns}"
+
