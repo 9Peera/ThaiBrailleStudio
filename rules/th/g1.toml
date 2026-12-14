@@ -1,3 +1,3 @@
 description = "อักษรเบรลล์ไทยเกรด 1"
 include = ["th/g1-rules"]
-exceptions = ["th/g1-context"]
+exceptions = ["th/g1-context", "th/g1-context-marks"]

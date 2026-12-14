@@ -175,6 +175,10 @@ match = "ส\""
 braille = "234-356"
 
 [[rule]]
+match = "สส"
+braille = "234-234"
+
+[[rule]]
 match = "อ\""
 braille = "135-356"
 

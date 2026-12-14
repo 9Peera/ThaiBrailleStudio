@@ -1,5 +1,5 @@
 description = "อักษรเบรลล์ไทยเกรด 1: สระประสมเขียนเป็นรูปเดียวหลังพยัญชนะ วรรณยุกต์ตามหลังสระ"
-include = ["th/g0", "th/g1-clusters"]
+include = ["th/g0-rules", "th/g1-clusters"]
 exceptions = ["th/g1-words"]
 
 [classes]

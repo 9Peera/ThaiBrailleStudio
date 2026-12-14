@@ -91,8 +91,16 @@ match = "กร"
 braille = "1245-1235"
 
 [[rule]]
+match = "กอ"
+braille = "1245-135"
+
+[[rule]]
 match = "ค.1"
 braille = "136-3456-46-1"
+
+[[rule]]
+match = "คม"
+braille = "136-134"
 
 [[rule]]
 match = "คอร์ป."
@@ -119,6 +127,10 @@ match = "ซาร์ก"
 braille = "2346-16-1235-356-56-1245"
 
 [[rule]]
+match = "ซี\""
+braille = "2346-23-356"
+
+[[rule]]
 match = "ต.\\)"
 braille = "1256-256-2356"
 
@@ -129,6 +141,10 @@ braille = "1256-15-2"
 [[rule]]
 match = "ตัว:"
 braille = "1256-15-25"
+
+[[rule]]
+match = "ตัว\\?"
+braille = "1256-15-236"
 
 [[rule]]
 match = "ตา"
@@ -147,6 +163,10 @@ match = "น.\\)"
 braille = "1345-256-2356"
 
 [[rule]]
+match = "นซ"
+braille = "1345-2346"
+
+[[rule]]
 match = "นาร์ด"
 braille = "1345-16-1235-356-56-145"
 
@@ -163,12 +183,24 @@ match = "ป.\\)"
 braille = "12346-256-2356"
 
 [[rule]]
+match = "ป.ป."
+braille = "12346-256-12346-256"
+
+[[rule]]
+match = "ฟอ"
+braille = "1246-135"
+
+[[rule]]
 match = "ม.\\)"
 braille = "134-256-2356"
 
 [[rule]]
 match = "มท.1"
 braille = "134-23456-3456-46-1"
+
+[[rule]]
+match = "มส"
+braille = "134-234"
 
 [[rule]]
 match = "มาร์ต"
@@ -207,12 +239,20 @@ match = "ส.1"
 braille = "234-3456-46-1"
 
 [[rule]]
+match = "สต"
+braille = "234-1256"
+
+[[rule]]
 match = "สอร์ต"
 braille = "234-135-1235-356-56-1256"
 
 [[rule]]
 match = "สอร์ท"
 braille = "234-135-1235-356-56-23456"
+
+[[rule]]
+match = "สา"
+braille = "234-16"
 
 [[rule]]
 match = "สาร์ต"
@@ -253,6 +293,10 @@ braille = "135-2456-356-56-136"
 [[rule]]
 match = "ฮล์ด"
 braille = "123456-123-356-56-145"
+
+[[rule]]
+match = "ฮอ"
+braille = "123456-135"
 
 [[rule]]
 match = "ฯลฯ"
@@ -297,6 +341,10 @@ braille = "16-234-356-56-1345"
 [[rule]]
 match = "ิร์ต"
 braille = "12-1235-356-56-1256"
+
+[[rule]]
+match = "ีส"
+braille = "23-234"
 
 [[rule]]
 match = "เจือ:"
@@ -397,3 +445,11 @@ braille = "356-56-234-2356"
 [[rule]]
 match = "์ส์"
 braille = "356-56-234-356"
+
+[[rule]]
+match = "์ฯ"
+braille = "356-56-23"
+
+[[rule]]
+match = "๓\""
+braille = "6-3456-14-356"

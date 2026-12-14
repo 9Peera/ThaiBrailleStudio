@@ -1,2 +1,0 @@
-description = "ไทยเกรด 2 กับอังกฤษ UEB เกรด 2"
-include = ["th/g2", "en/ueb-g2"]
