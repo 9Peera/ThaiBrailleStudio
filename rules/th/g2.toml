@@ -1,0 +1,3 @@
+description = "อักษรเบรลล์ไทยเกรด 2: เกรด 1 กับคำย่อ"
+include = ["th/g1", "th/g2-rhymes"]
+exceptions = ["th/g2-words"]

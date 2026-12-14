@@ -1,6 +1,7 @@
 //! tbs — Thai Braille Studio on the command line.
 //!   tbs translate <rules> <text…>        braille for a text (rules: th/g1, en/ueb-g2 …)
 //!   tbs examples <rules>                 checks every example written in the rule files
+//!   tbs batch <rules> < lines            one JSON line per input line, with the source of each cell
 //!   tbs parity <golden.jsonl.gz> <table=rules>… [--show n]
 //!                                        compares with the golden corpus of version 0.3.0
 
@@ -51,6 +52,16 @@ fn main() {
             if bad > 0 { std::process::exit(1) }
         }
         Some("parity") if args.len() >= 3 => parity(&args[1..]),
+        Some("batch") if args.len() >= 2 => {
+            // one text per input line → JSON line {"text","dots","sources"}
+            let set = load(&args[1]);
+            let stdin = std::io::stdin();
+            for line in stdin.lock().lines() {
+                let line = line.unwrap();
+                let t = set.translate(&line);
+                println!("{}", serde_json::json!({"text": line, "dots": cells::dots_of(&t.cells), "sources": t.sources}));
+            }
+        }
         _ => {
             eprintln!("tbs translate <rules> <text> | tbs examples <rules> | tbs parity <golden.jsonl.gz> <table=rules>… [--show n] [--field text]");
             std::process::exit(2);

@@ -6,7 +6,7 @@ golden/chars-<table>.tsv. Only outputs are kept: code point, character, dots.
 import subprocess, sys, pathlib
 LOU = '/home/claude/llinst'
 TABLES = '/home/claude/brailletranslation/data/tables'
-table = sys.argv[1] if len(sys.argv) > 1 else 'th-g0.utb'
+table = sys.argv[1] if len(sys.argv) > 1 else "th-g0.utb"
 chars = [c for c in range(0x21, 0x3000) if not (0xD800 <= c < 0xE000) and not (0x0E00 <= c < 0x0E80)
          and not (0x2800 <= c < 0x2900) and chr(c).isprintable() and not chr(c).isspace()]
 env = {'LD_LIBRARY_PATH': LOU + '/lib', 'LOUIS_TABLEPATH': TABLES}
