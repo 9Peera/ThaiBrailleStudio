@@ -2,6 +2,8 @@ description = "ส่วนที่ EBAE เกรด 1 และ 2 ใช้�
 include = ["th/chars", "th/punctuation"]
 
 [classes]
+letters = "A-Za-zก-ฮฯะ-ฺเ-ๆ็-๋ํ-๎"
+thaione = "ก-ฮฯ"
 # เครื่องหมายระหว่างตัวเลขที่ไม่ต้องใส่เครื่องหมายตัวเลขซ้ำ (1/2, 10:30, 02-123-4567)
 numsep = ",./:-"
 ns = "!-\uffff"
@@ -149,3 +151,23 @@ match = "({ns}*\\.xml{ns}*)"
 braille = "456-346 $1@en/comp 456-156"
 before = "!{ns}"
 
+
+# ขีดที่มีช่องว่างทั้งสองข้างเป็นขีดยาว 3-6 3-6 ไม่เว้นช่อง
+[[rule]]
+match = " - "
+braille = "36-36"
+examples = [["1 - 2", "3456-1-36-36-3456-12"]]
+
+# อักษรไทยตัวเดียวที่ไม่มีอักษรอื่นติดอยู่ ใส่ 5-6 เหมือนอักษรละติน (ยกเว้นตามด้วยจุด)
+[[rule]]
+match = "({thaione})"
+braille = "56 $1"
+before = "!{letters}"
+after = "!{letters}"
+examples = [["ก ข", "56-1245-0-56-13"]]
+
+[[rule]]
+match = "({thaione})"
+braille = "$1"
+before = "!{letters}"
+after = "."

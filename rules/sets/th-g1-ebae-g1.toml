@@ -1,2 +1,3 @@
 description = "ไทยเกรด 1 กับ ebae-g1"
 include = ["th/g1", "en/ebae-g1"]
+exceptions = ["sets/th-g1-ebae-g1-text"]

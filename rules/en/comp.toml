@@ -10,6 +10,7 @@ upper = "upper"
 lower = "lower"
 
 [classes]
+ws = " \t"
 sp = " \t"
 
 [chars]
@@ -49,3 +50,47 @@ after = "{sp}"
 [[rule]]
 match = "({thaidigit}+)"
 braille = "$1"
+
+# ขีดที่มีช่องว่าง (หรือขอบข้อความ) ทั้งสองข้าง
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "^"
+after = "$"
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "^"
+after = "{sp}"
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "{sp}"
+after = "$"
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "{sp}"
+after = "{sp}"
+
+# จุดหลังคำไทยเป็นไปตามกฎไทย (ไม่ใช่จุดคอมพิวเตอร์ 4-6)
+[[rule]]
+match = "."
+braille = "256"
+before = "{thai}"
+
+[[rule]]
+match = "."
+braille = "456-256"
+before = "{thai}{thai}{thai}{thai}{thai}"
+after = "$"
+
+[[rule]]
+match = "."
+braille = "456-256"
+before = "{thai}{thai}{thai}{thai}{thai}"
+after = "{ws}"
