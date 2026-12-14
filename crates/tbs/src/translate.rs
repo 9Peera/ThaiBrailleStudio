@@ -60,12 +60,14 @@ impl RuleSet {
         while pos < to {
             // indicators due here, or inside the last match (written after it)
             let due: Vec<usize> = marks.range(..=pos).map(|(&k, _)| k).collect();
+            let m0 = out.cells.len();
             for k in due {
                 for ch in marks.remove(&k).unwrap().chars() {
                     out.cells.push(ch);
                     out.sources.push((k, k));
                 }
             }
+            let m1 = out.cells.len();
             match self.best_at(view, pos, exclude, prev_len) {
                 Some((ri, end, caps)) => {
                     let rule = self.rule(ri);
@@ -82,6 +84,21 @@ impl RuleSet {
                                 exclude.push(ri);
                                 self.translate_range(text, a, b, out, exclude, marks, prev_len);
                                 exclude.pop();
+                            }
+                        }
+                    }
+                    // a rule that starts with the grade 1 indicator writes it before the capital indicator
+                    if let Some(c) = &self.capitals {
+                        let bc: Vec<char> = c.before_caps.chars().collect();
+                        if m1 > m0 && !bc.is_empty() {
+                            let mut tail: Vec<char> = out.cells[m0..].chars().collect();
+                            let nm = out.cells[m0..m1].chars().count();
+                            if tail.len() >= nm + bc.len() && tail[nm..nm + bc.len()] == bc[..] {
+                                tail[..nm + bc.len()].rotate_right(bc.len());
+                                let first = out.cells[..m0].chars().count();
+                                out.sources[first..first + nm + bc.len()].rotate_right(bc.len());
+                                out.cells.truncate(m0);
+                                out.cells.extend(tail);
                             }
                         }
                     }

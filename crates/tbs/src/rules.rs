@@ -80,6 +80,8 @@ struct RuleFile {
     rules: Vec<FileRule>,
     #[serde(default)]
     capitals: Option<FileCapitals>,
+    #[serde(default)]
+    words: Option<FileWords>,
 }
 
 /// `[capitals]`: indicators in dots and the classes they work on (see capitals.rs).
@@ -100,6 +102,8 @@ struct FileCapitals {
     lower: String,
     #[serde(default)]
     caseless: Option<String>,
+    #[serde(default)]
+    before_caps: String,
 }
 
 /// A set of characters: single characters and ranges.
@@ -149,7 +153,18 @@ enum Cond {
     /// No neighbour (edge of the text).
     Edge,
     NotEdge,
+    /// "|": the match stands alone as a word ([words] in the rule file says what may come between).
+    Word,
 }
+
+/// `[words]`: what lets a group of letters "stand alone" (UEB 2.6): a space, a dash or the edge
+/// of the text, with only opening marks (`lead`) before it or closing marks (`trail`) after it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct WordBounds { lead: CharClass, trail: CharClass, space: CharClass }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileWords { lead: String, trail: String, space: String }
 
 #[derive(Clone, Debug)]
 enum Out {
@@ -180,6 +195,7 @@ pub struct RuleSet {
     macros: HashMap<String, Vec<String>>,
     pub(crate) rules: Vec<Rule>,
     pub(crate) capitals: Option<crate::capitals::Capitals>,
+    words: Option<WordBounds>,
     by_first: HashMap<char, Vec<usize>>,
     any_first: Vec<usize>,
 }
@@ -252,6 +268,9 @@ impl RuleSet {
             }
             let _ = &r.note;
         }
+        if let Some(w) = &file.words {
+            self.words = Some(WordBounds { lead: CharClass::parse(&w.lead), trail: CharClass::parse(&w.trail), space: CharClass::parse(&w.space) });
+        }
         if let Some(c) = &file.capitals {
             let cells = |d: &str| -> Result<String, RuleError> {
                 if d.is_empty() { Ok(String::new()) } else { crate::cells::cells(d).ok_or_else(|| RuleError(format!("{name}: [capitals] bad dots {d:?}"))) }
@@ -262,6 +281,7 @@ impl RuleSet {
                 passage: cells(&c.passage)?, passage_end: cells(&c.passage_end)?, passage_words: c.passage_words,
                 upper: class(&c.upper)?, lower: class(&c.lower)?,
                 caseless: match &c.caseless { Some(n) => class(n)?, None => usize::MAX },
+                before_caps: cells(&c.before_caps)?,
             });
         }
         for inc in &file.exceptions {
@@ -396,7 +416,9 @@ impl RuleSet {
                 if neg {
                     c = cs.next().ok_or_else(|| RuleError(format!("{ctx}: \"!\" at the end of a context")))?;
                 }
-                if c == '^' || c == '$' {
+                if c == '|' && !neg {
+                    seq.push(Cond::Word);
+                } else if c == '^' || c == '$' {
                     seq.push(if neg { Cond::NotEdge } else { Cond::Edge });
                 } else if c == '{' {
                     let name: String = cs.by_ref().take_while(|&x| x != '}').collect();
@@ -429,7 +451,11 @@ impl RuleSet {
     /// `prev_len`: characters matched by the rule just before `pos` (0 = none).
     pub(crate) fn best_at(&self, text: &[char], pos: usize, exclude: &[usize], prev_len: usize) -> Option<(usize, usize, Vec<(usize, usize)>)> {
         let mut best: Option<(usize, usize, Vec<(usize, usize)>)> = None;
-        let candidates = self.by_first.get(&text[pos]).into_iter().flatten().chain(self.any_first.iter());
+        // a literal in a rule also matches the capital of that letter: "and" matches "And" and "AND"
+        // (the capital indicators come from [capitals])
+        let low = fold(text[pos]);
+        let folded = if low != text[pos] { self.by_first.get(&low) } else { None };
+        let candidates = self.by_first.get(&text[pos]).into_iter().flatten().chain(folded.into_iter().flatten()).chain(self.any_first.iter());
         for &ri in candidates {
             if exclude.contains(&ri) { continue; }
             let r = &self.rules[ri];
@@ -455,11 +481,26 @@ impl RuleSet {
     }
 
     fn before_ok(&self, seqs: &[Vec<Cond>], text: &[char], pos: usize) -> bool {
-        seqs.iter().all(|seq| seq.iter().rev().enumerate().all(|(k, c)| self.cond_ok(c, pos.checked_sub(k + 1).and_then(|i| text.get(i)).copied())))
+        seqs.iter().all(|seq| if matches!(seq.as_slice(), [Cond::Word]) { self.word_edge(text, pos, false) } else { seq.iter().rev().enumerate().all(|(k, c)| self.cond_ok(c, pos.checked_sub(k + 1).and_then(|i| text.get(i)).copied())) })
     }
 
     fn after_ok(&self, seqs: &[Vec<Cond>], text: &[char], pos: usize) -> bool {
-        seqs.iter().all(|seq| seq.iter().enumerate().all(|(k, c)| self.cond_ok(c, text.get(pos + k).copied())))
+        seqs.iter().all(|seq| if matches!(seq.as_slice(), [Cond::Word]) { self.word_edge(text, pos, true) } else {
+            seq.iter().enumerate().all(|(k, c)| self.cond_ok(c, text.get(pos + k).copied())) })
+    }
+
+    /// Does a word end (forward) or start (backward) at `pos`?
+    fn word_edge(&self, text: &[char], pos: usize, forward: bool) -> bool {
+        let Some(w) = &self.words else { return true };
+        if forward {
+            let mut i = pos;
+            while i < text.len() && w.trail.contains(text[i]) { i += 1; }
+            i == text.len() || w.space.contains(text[i])
+        } else {
+            let mut i = pos;
+            while i > 0 && w.lead.contains(text[i - 1]) { i -= 1; }
+            i == 0 || w.space.contains(text[i - 1])
+        }
     }
 
     fn cond_ok(&self, cond: &Cond, c: Option<char>) -> bool {
@@ -474,6 +515,7 @@ impl RuleSet {
             (Cond::Is(_), None) => false,
             (Cond::IsNot(x), Some(ch)) => *x != ch,
             (Cond::IsNot(_), None) => true,
+            (Cond::Word, _) => true,
         }
     }
 
@@ -484,7 +526,10 @@ impl RuleSet {
         }
         match &nodes[ni] {
             Node::Lit(c) => {
-                if text.get(pos) == Some(c) { self.match_nodes(r, nodes, ni + 1, text, pos + 1, caps) } else { None }
+                match text.get(pos) {
+                    Some(t) if t == c || fold(*t) == *c => self.match_nodes(r, nodes, ni + 1, text, pos + 1, caps),
+                    _ => None,
+                }
             }
             Node::Open(g) => {
                 let saved = caps[*g];
@@ -542,4 +587,12 @@ impl RuleSet {
     pub(crate) fn in_class(&self, k: usize, c: char) -> bool {
         self.classes.get(k).map_or(false, |cl| cl.contains(c))
     }
+}
+
+/// The small letter of a capital (one character only), else the character itself.
+pub(crate) fn fold(c: char) -> char {
+    if c.is_ascii() { return c.to_ascii_lowercase(); }
+    if !c.is_uppercase() { return c; }
+    let mut l = c.to_lowercase();
+    match (l.next(), l.next()) { (Some(x), None) => x, _ => c }
 }

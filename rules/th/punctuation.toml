@@ -19,6 +19,7 @@ passage_words = 3
 upper = "upper"
 lower = "lower"
 caseless = "thai"
+before_caps = "56"
 
 [chars]
 "." = "256"

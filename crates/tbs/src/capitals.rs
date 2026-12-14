@@ -24,6 +24,8 @@ pub struct Capitals {
     pub upper: usize,
     pub lower: usize,
     pub caseless: usize,
+    /// Cells a rule may write before the capital indicator (the grade 1 indicator: ⠰⠠⠃).
+    pub before_caps: String,
 }
 
 #[derive(Clone, Copy, PartialEq)]
