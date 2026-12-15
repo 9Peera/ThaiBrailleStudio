@@ -17,3 +17,4 @@ done; done
 "$TBS" parity golden/std2559-examples.jsonl.gz std2559-g1=th/g1 wbu-g1=th/g1 std2559-g2-rhyme=test/th-g2-std-rhyme --show 0
 "$TBS" parity golden/std2559-en-examples.jsonl.gz std2559-ueb-g2=sets/th-g2-ueb-g2 --show 0
 "$TBS" examples th/g2 | tail -1
+"$TBS" parity golden/std2559-math.jsonl.gz std2559-nemeth=math/nemeth --show 0

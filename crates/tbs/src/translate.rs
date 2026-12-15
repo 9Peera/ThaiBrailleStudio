@@ -52,6 +52,16 @@ impl RuleSet {
         t
     }
 
+    /// Words inside mathematics (Thai, English text): the ordinary rules, without math or contractions.
+    fn translate_words(&self, w: &str) -> String {
+        let chars: Vec<char> = w.chars().collect();
+        let mut out = Translation::default();
+        let mut marks = match &self.capitals { Some(c) => c.marks(&chars, &|k, ch| self.in_class(k, ch)), None => Default::default() };
+        self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0, false, &Default::default());
+        for (_, cells) in marks { out.cells.push_str(&cells); }
+        out.cells
+    }
+
     pub(crate) fn translate_raw(&self, text: &str) -> Translation {
         let chars: Vec<char> = text.chars().collect();
         let mut out = Translation::default();
@@ -59,7 +69,23 @@ impl RuleSet {
             Some(c) => c.marks(&chars, &|k, ch| self.in_class(k, ch)),
             None => Default::default(),
         };
-        let spans = match &self.thai2 { Some(g) => g.analyse(&chars), None => Default::default() };
+        if let Some(m) = self.math.as_ref().filter(|m| m.whole) {
+            // a math-only rule set: the whole text is one expression
+            let cells = m.translate(text, &|w| self.translate_words(w));
+            out.sources = cells.chars().map(|_| (0, chars.len())).collect();
+            out.cells = cells;
+            return out;
+        }
+        let mut spans = match &self.thai2 { Some(g) => g.analyse(&chars), None => Default::default() };
+        if let Some(m) = &self.math {
+            for (o, s, e, c) in m.spans(&chars) {
+                let inner: Vec<usize> = spans.range(o..c).map(|(&k, _)| k).collect();
+                for k in inner { spans.remove(&k); }
+                let expr: String = chars[s..e].iter().collect();
+                let cells = m.translate(&expr, &|w| self.translate_words(w));
+                spans.insert(o, crate::thai2::Span { end: c, pieces: vec![crate::thai2::Piece::Cells(cells)], kind: "math" });
+            }
+        }
         self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0, false, &spans);
         for (at, cells) in marks {
             for ch in cells.chars() {

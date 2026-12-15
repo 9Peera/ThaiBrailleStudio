@@ -88,6 +88,39 @@ struct RuleFile {
     /// Thai grade 2 of the national standard (see thai2.rs).
     #[serde(default)]
     thai_g2: Option<FileThaiG2>,
+    /// Mathematics in Nemeth Code (see nemeth.rs).
+    #[serde(default)]
+    math: Option<FileMath>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct FileMath {
+    /// The whole text is mathematics.
+    #[serde(default)]
+    whole: Option<bool>,
+    /// Math spans in ordinary text: [opening, closing].
+    #[serde(default)]
+    delimiters: Vec<[String; 2]>,
+    /// Signs written with a space before and after: character → dots.
+    #[serde(default)]
+    relations: BTreeMap<String, String>,
+    /// Signs written without spaces: character → dots.
+    #[serde(default)]
+    signs: BTreeMap<String, String>,
+    /// Greek letter → the Latin letter written after the Greek indicator.
+    #[serde(default)]
+    greek: BTreeMap<String, String>,
+    #[serde(default)]
+    functions: Vec<String>,
+    /// Signs followed by a space (∠ △): character → dots.
+    #[serde(default)]
+    shapes: BTreeMap<String, String>,
+    /// LaTeX command (without \\) → character.
+    #[serde(default)]
+    latex: BTreeMap<String, String>,
+    #[serde(default)]
+    examples: Vec<[String; 2]>,
 }
 
 #[derive(Deserialize, Default)]
@@ -264,6 +297,8 @@ pub struct RuleSet {
     pub(crate) thai2: Option<crate::thai2::ThaiG2>,
     /// Examples of `[thai_g2]` entries: (text, dots, file).
     pub(crate) thai2_examples: Vec<(String, String, String)>,
+    /// Mathematics in Nemeth Code (see nemeth.rs).
+    pub(crate) math: Option<crate::nemeth::Nemeth>,
 }
 
 impl RuleSet {
@@ -349,6 +384,23 @@ impl RuleSet {
             if f.len() != t.len() || f.is_empty() { return Err(RuleError(format!("{name}: [[pass]] from and to need the same number of cells"))); }
             let _ = &p.note;
             self.passes.push((f, t));
+        }
+        if let Some(m) = &file.math {
+            let g = self.math.get_or_insert_with(Default::default);
+            let one = |k: &str, what: &str| -> Result<char, RuleError> {
+                let mut it = k.chars();
+                match (it.next(), it.next()) { (Some(c), None) => Ok(c), _ => err(format!("{name}: [math.{what}] {k:?} is not one character")) }
+            };
+            let cells = |dd: &str| crate::cells::cells(dd).ok_or_else(|| RuleError(format!("{name}: [math] bad dots {dd:?}")));
+            if let Some(w) = m.whole { g.whole = w; }
+            for [o, c] in &m.delimiters { g.delimiters.push((o.clone(), c.clone())); }
+            for (k, v) in &m.relations { g.relations.insert(one(k, "relations")?, cells(v)?); }
+            for (k, v) in &m.signs { g.signs.insert(one(k, "signs")?, cells(v)?); }
+            for (k, v) in &m.greek { g.greek.insert(one(k, "greek")?, cells(v)?); }
+            for (k, v) in &m.shapes { g.shapes.insert(one(k, "shapes")?, cells(v)?); }
+            for f in &m.functions { g.functions.insert(f.clone()); }
+            for (k, v) in &m.latex { g.latex.insert(k.clone(), one(v, "latex")?); }
+            for [a, b] in &m.examples { self.thai2_examples.push((a.clone(), b.clone(), name.to_string())); }
         }
         if let Some(t) = &file.thai_g2 {
             let g = self.thai2.get_or_insert_with(Default::default);

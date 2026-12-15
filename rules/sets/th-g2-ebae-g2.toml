@@ -1,2 +1,2 @@
 description = "ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ ebae-g2"
-include = ["sets/th-g1-ebae-g2", "th/lexicon", "th/std2559-g2"]
+include = ["sets/th-g1-ebae-g2", "th/lexicon", "th/std2559-g2", "math/nemeth-data"]

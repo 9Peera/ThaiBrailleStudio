@@ -1,5 +1,5 @@
 description = "ไทยเกรด 1 กับ comp"
-include = ["th/g1-rules", "th/chars", "th/symbols", "en/comp-chars", "sets/th-g1-comp-marks", "en/comp"]
+include = ["th/g1-rules", "th/chars", "th/symbols", "en/comp-chars", "sets/th-g1-comp-marks", "en/comp", "math/nemeth-data"]
 exceptions = ["th/g1-context", "sets/th-g1-comp-text"]
 
 [classes]
