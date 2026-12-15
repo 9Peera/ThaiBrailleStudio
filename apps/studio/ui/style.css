@@ -59,3 +59,8 @@ dialog label { margin-bottom: 0.4rem; }
 dialog select, dialog input, dialog textarea { max-width: 100%; }
 fieldset { min-width: 0; }
 fieldset > label { max-width: 100%; }
+
+#report-dialog fieldset { border: 1px solid #888; padding: 0.5em; margin: 0.5em 0; }
+#r-perkins { font-size: 1.6em; letter-spacing: 0.1em; }
+.braille-line { font-size: 1.3em; min-height: 1.4em; }
+#r-preview { max-height: 16em; overflow: auto; white-space: pre-wrap; }

@@ -305,8 +305,135 @@ async function start() {
   const first = await invoke('initial_file');
   if (first) { state.path = first; await convert(); }
   const action = await invoke('initial_action');
+  const asked = await invoke('initial_report');
+  if (asked !== null) openReport(asked);
   if (action === 'settings') openSettings();
   else if (action === 'tactile') $('tactile-dialog').showModal();
 }
 
+// ───────── problem reports ─────────
+
+const report = { want: '', made: null, keys: new Set(), chord: 0 };
+const DOT = { KeyF: 1, KeyD: 2, KeyS: 3, KeyJ: 4, KeyK: 5, KeyL: 6, KeyA: 7, Semicolon: 8 };
+const dotsOf = (c) => {
+  const n = c.codePointAt(0) - 0x2800;
+  if (n <= 0) return 'ช่องว่าง';
+  return 'จุด ' + [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' ');
+};
+
+async function showWant(fromDots) {
+  $('r-perkins').value = report.want;
+  if (!fromDots) $('r-dots').value = report.want ? (await invoke('report_dots', { dots: report.want })).dots : '';
+  report.made = null;
+}
+
+async function liveGot() {
+  report.made = null;
+  const text = $('r-text').value;
+  try {
+    const r = await invoke('report_translate', { rules: $('r-rules').value, text });
+    $('r-got').textContent = r.cells ? `โปรแกรมแปลเป็น ${r.cells} (${r.dots})` : '';
+  } catch (e) { $('r-got').textContent = String(e); }
+}
+
+function reportKind() {
+  const k = $('r-kind').value;
+  $('r-word').hidden = !(k === 'translation' || k === 'back');
+}
+
+async function openReport(text) {
+  const v = await invoke('settings_get');
+  const sel = $('r-rules');
+  sel.replaceChildren(...v.rules.map((c) => new Option(c.label, c.name)));
+  sel.value = v.settings.rules;
+  $('r-contact').value = await invoke('report_contact');
+  const picked = text ?? window.getSelection().toString().trim();
+  if (picked && !/[⠀-⣿]/.test(picked)) $('r-text').value = picked.slice(0, 300);
+  $('r-status').textContent = '';
+  reportKind();
+  $('report-dialog').showModal();
+  liveGot();
+  ($('r-text').value ? $('r-perkins') : $('r-text')).focus();
+}
+
+async function makeReport() {
+  if (report.made) return report.made;
+  const k = $('r-kind').value;
+  const word = k === 'translation' || k === 'back';
+  if (word && !$('r-text').value.trim()) throw 'พิมพ์คำที่แปลผิดก่อน';
+  if (!word && !$('r-comment').value.trim()) throw 'พิมพ์รายละเอียดก่อน';
+  report.made = await invoke('report_make', { report: {
+    kind: k, rules: $('r-rules').value, text: word ? $('r-text').value : '', context: word ? $('r-context').value : '',
+    want: { cells: word ? report.want : '', dots: '' }, correct: word ? $('r-correct').value : '',
+    comment: $('r-comment').value, contact: $('r-contact').value,
+  } });
+  $('r-preview').textContent = report.made.text;
+  return report.made;
+}
+
+async function sendReport(how) {
+  try {
+    const m = await makeReport();
+    let copied = false;
+    try { await navigator.clipboard.writeText(m.text); copied = true; } catch (_) {}
+    if (how !== 'copy') await invoke('open_url', { url: m[how] });
+    const where = { mailto: 'เปิดโปรแกรมอีเมลแล้ว ตรวจแล้วกดส่ง', gmail: 'เปิด Gmail แล้ว กด Ctrl+Enter เพื่อส่ง', issue: 'เปิดหน้า GitHub แล้ว กดปุ่ม Submit new issue', copy: 'คัดลอกรายงานแล้ว' }[how];
+    $('r-status').textContent = `${where}${copied && how !== 'copy' ? ' รายงานฉบับเต็มอยู่ในคลิปบอร์ดด้วย ถ้าข้อความถูกตัดให้กด Ctrl+V วางต่อท้าย' : ''} บันทึกสำเนาไว้ที่ ${m.file}`;
+  } catch (e) { $('r-status').textContent = `ไม่สำเร็จ: ${e}`; }
+}
+
+function reportEvents() {
+  $('report').addEventListener('click', () => openReport());
+  $('r-kind').addEventListener('change', () => { reportKind(); report.made = null; });
+  $('r-rules').addEventListener('change', liveGot);
+  $('r-text').addEventListener('input', liveGot);
+  for (const id of ['r-context', 'r-correct', 'r-comment', 'r-contact']) $(id).addEventListener('input', () => { report.made = null; });
+  const pk = $('r-perkins');
+  // a chord is the dots held together; the cell is written when the last key is let go
+  pk.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (DOT[e.code]) { e.preventDefault(); report.keys.add(e.code); report.chord |= 1 << (DOT[e.code] - 1); return; }
+    if (e.code === 'Space') { e.preventDefault(); report.want += '⠀'; $('r-perkins-said').textContent = 'ช่องว่าง'; showWant(); return; }
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      const cells = [...report.want];
+      const gone = cells.pop();
+      report.want = cells.join('');
+      $('r-perkins-said').textContent = gone ? `ลบ ${dotsOf(gone)}` : 'ว่าง';
+      showWant(); return;
+    }
+    if (e.key.length === 1) e.preventDefault();
+  });
+  pk.addEventListener('keyup', (e) => {
+    if (!DOT[e.code]) return;
+    e.preventDefault();
+    report.keys.delete(e.code);
+    if (report.keys.size === 0 && report.chord) {
+      const c = String.fromCodePoint(0x2800 + report.chord);
+      report.chord = 0;
+      report.want += c;
+      $('r-perkins-said').textContent = `${c} ${dotsOf(c)}`;
+      showWant();
+    }
+  });
+  pk.addEventListener('blur', () => { report.keys.clear(); report.chord = 0; });
+  pk.addEventListener('paste', async (e) => {
+    e.preventDefault();
+    try { report.want += (await invoke('report_dots', { dots: e.clipboardData.getData('text') })).cells; showWant(); } catch (err) { $('r-perkins-said').textContent = String(err); }
+  });
+  $('r-dots').addEventListener('input', async () => {
+    try { report.want = (await invoke('report_dots', { dots: $('r-dots').value })).cells; $('r-perkins-said').textContent = ''; showWant(true); }
+    catch (e) { $('r-perkins-said').textContent = String(e); }
+  });
+  $('r-mail').addEventListener('click', () => sendReport('mailto'));
+  $('r-gmail').addEventListener('click', () => sendReport('gmail'));
+  $('r-github').addEventListener('click', () => sendReport('issue'));
+  $('r-copy').addEventListener('click', () => sendReport('copy'));
+  $('report-form').addEventListener('toggle', async (e) => { if (e.target.tagName === 'DETAILS' && e.target.open) { try { await makeReport(); } catch (err) { $('r-preview').textContent = String(err); } } }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyR') { e.preventDefault(); openReport(); }
+  }, true);
+}
+
+reportEvents();
 start();

@@ -236,6 +236,94 @@ fn initial_file() -> Option<String> {
 }
 
 /// What the program was asked to open with (the Word add-in's buttons): "settings", "tactile" or nothing.
+// ───────── problem reports ─────────
+
+#[derive(Serialize)]
+struct Live { cells: String, dots: String }
+
+/// The braille of a word with a rule set, for the report dialog (as the reporter types).
+#[tauri::command]
+fn report_translate(sets: tauri::State<Sets>, rules: String, text: String) -> Result<Live, String> {
+    if text.trim().is_empty() { return Ok(Live { cells: String::new(), dots: String::new() }) }
+    let c = with_set(&sets, &rules, |s| s.translate(&text).cells)?;
+    Ok(Live { dots: cells::dots_of(&c), cells: c })
+}
+
+/// Braille from dot numbers ("1245-3 0 16") or braille characters.
+#[tauri::command]
+fn report_dots(dots: String) -> Result<Live, String> {
+    let c = tbs::report::dots_to_cells(&dots)?;
+    Ok(Live { dots: cells::dots_of(&c), cells: c })
+}
+
+#[derive(Serialize)]
+struct Made { text: String, subject: String, issue: String, mailto: String, gmail: String, file: String }
+
+fn today() -> String {
+    let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86400).unwrap_or(0) as i64;
+    // civil date from days (H. Hinnant)
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{:04}-{:02}-{:02}", yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+}
+
+/// Completes a report (program, settings, date, the braille the program gives), keeps a copy in the
+/// reports folder and gives the text and the links to send it. The contact is remembered.
+#[tauri::command]
+fn report_make(sets: tauri::State<Sets>, report: tbs::report::Report) -> Result<Made, String> {
+    let mut r = report;
+    let mut s = Settings::load();
+    if r.rules.is_empty() { r.rules = s.rules.clone(); }
+    if !r.text.trim().is_empty() {
+        let c = with_set(&sets, &r.rules, |set| set.translate(&r.text).cells)?;
+        r.got = tbs::report::Braille::from_cells(&c);
+    }
+    r.want = tbs::report::Braille::from_cells(&r.want.cells);
+    r.program = format!("Thai Braille Studio {}", env!("CARGO_PKG_VERSION"));
+    r.engine = tbs::VERSION.to_string();
+    r.system = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+    r.settings = s.report_summary();
+    r.date = today();
+    if s.report_contact != r.contact { s.report_contact = r.contact.clone(); let _ = s.save(); }
+    let text = r.to_text();
+    let dir = Settings::default_path().and_then(|p| p.parent().map(|d| d.join("reports"))).unwrap_or_else(std::env::temp_dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let n = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0) + 1;
+    let file = dir.join(format!("report-{}-{n}.txt", r.date));
+    std::fs::write(&file, &text).map_err(|e| format!("บันทึกรายงานไม่ได้: {e}"))?;
+    let (mailto, gmail) = r.mail_urls(1500);
+    Ok(Made { subject: r.subject(), issue: r.issue_url(6000), mailto, gmail, file: file.display().to_string(), text })
+}
+
+/// Opens a link (an issue page, a mail) in the program the system uses for it.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("mailto:")) { return Err("ลิงก์นี้เปิดไม่ได้".into()) }
+    #[cfg(windows)]
+    let r = { use std::os::windows::process::CommandExt; std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).creation_flags(0x0800_0000).spawn() };
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    r.map(|_| ()).map_err(|e| format!("เปิดลิงก์ไม่ได้: {e}"))
+}
+
+/// The remembered contact for reports.
+#[tauri::command]
+fn report_contact() -> String { Settings::load().report_contact }
+
+#[tauri::command]
+fn initial_report() -> Option<String> {
+    let a: Vec<String> = std::env::args().collect();
+    a.iter().position(|x| x == "--report").map(|i| a.get(i + 1).cloned().unwrap_or_default())
+}
+
 #[tauri::command]
 fn initial_action() -> Option<String> {
     std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), _ => None })
@@ -245,13 +333,19 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn today_is_a_date() {
+        let d = super::today();
+        assert_eq!(d.len(), 10);
+        assert!(d.as_str() >= "2026-01-01" && &d[4..5] == "-");
+    }
     #[test]
     fn base64_encodes() {
         assert_eq!(super::base64(b"Man"), "TWFu");

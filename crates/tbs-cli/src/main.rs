@@ -152,6 +152,7 @@ fn main() {
             if let Some(p) = opt("--preview") { std::fs::write(p, dots.preview(6).png()).ok(); }
             println!("{}", rows.join("\n"));
         }
+        Some("report") if args.len() >= 2 => report(&args[1..]),
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
             let set = load(&args[1]);
@@ -223,4 +224,49 @@ fn write_braille(out: Result<Vec<Vec<String>>, String>, brf: bool, file: Option<
         Some(f) => std::fs::write(&f, text).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) }),
         None => { if std::io::stdout().lock().write_all(text.as_bytes()).is_err() { std::process::exit(0); } }
     }
+}
+
+/// tbs report <mail.txt|issue.md|report.txt...> [--add]
+/// Reads every report in the files (from a mail, an issue or a saved report), says whether it arrived
+/// intact, translates its text again with today's rules and says whether the reporter's braille is now
+/// given. --add keeps each translation report as a test case in golden/reports.jsonl.
+fn report(args: &[String]) {
+    let add = args.iter().any(|a| a == "--add");
+    let (mut fixed, mut open, mut broken) = (0, 0, 0);
+    let mut cases = vec![];
+    for f in args.iter().filter(|a| !a.starts_with("--")) {
+        let text = match std::fs::read(f) { Ok(b) => tbs::document::decode(&b), Err(e) => { eprintln!("{f}: {e}"); std::process::exit(2) } };
+        let found = tbs::report::parse(&text);
+        if found.is_empty() { println!("{f}: ไม่พบรายงาน"); }
+        for r in found {
+            let r = match r { Ok(r) => r, Err(e) => { broken += 1; println!("{f}: เสีย — {e}"); continue } };
+            println!("{f}: {}", r.subject());
+            if !r.comment.is_empty() { for l in r.comment.lines() { println!("    {l}"); } }
+            if r.text.is_empty() || r.rules.is_empty() { continue }
+            let set = load(&r.rules);
+            let (now, ok) = tbs::report::check(&r, &set);
+            println!("    ข้อความ  {}", r.text);
+            println!("    ตอนรายงาน {}  ({})", r.got.cells, cells::dots_of(&r.got.cells));
+            println!("    ตอนนี้    {}  ({})", now.cells, now.dots);
+            if !r.want.cells.is_empty() { println!("    ที่ถูกต้อง {}  ({})  {}", r.want.cells, cells::dots_of(&r.want.cells), if ok { "✓ แก้แล้ว" } else { "✗ ยังไม่ตรง" }); }
+            if !r.correct.is_empty() { println!("    ตัวพิมพ์   {}", r.correct); }
+            if ok { fixed += 1 } else { open += 1 }
+            if add && !r.want.cells.is_empty() && (r.kind == "translation" || r.kind == "back") { cases.push(tbs::report::Case::from_report(&r)); }
+        }
+    }
+    if add && !cases.is_empty() {
+        let path = rules_dir().parent().unwrap().join("golden/reports.jsonl");
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        let mut out = std::fs::OpenOptions::new().create(true).append(true).open(&path).unwrap();
+        let mut n = 0;
+        for c in cases {
+            let line = serde_json::to_string(&c).unwrap();
+            if old.lines().any(|l| serde_json::from_str::<tbs::report::Case>(l).map(|o| o.rules == c.rules && o.text == c.text).unwrap_or(false)) { continue }
+            writeln!(out, "{line}").unwrap();
+            n += 1;
+        }
+        println!("เพิ่ม {n} กรณีใน {}", path.display());
+    }
+    println!("แก้แล้ว {fixed} · ยังไม่ตรง {open} · ข้อมูลเสีย {broken}");
+    if broken > 0 { std::process::exit(1) }
 }

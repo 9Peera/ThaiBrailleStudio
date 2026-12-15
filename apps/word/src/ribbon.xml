@@ -29,6 +29,9 @@
                   screentip="เครื่องพิมพ์ กระดาษ เลขหน้า หัวกระดาษ หนังสือ" onAction="OnSettings" />
         </group>
         <group id="tbs1Help" label="ช่วยเหลือ">
+          <button id="tbs1Report" label="แจ้งปัญหา…" imageMso="ReviewNewComment" keytip="R"
+                  screentip="แจ้งคำที่แปลผิดหรือข้อเสนอแนะ" supertip="เลือกคำที่แปลผิดก่อน แล้วพิมพ์อักษรเบรลล์ที่ถูกต้องด้วยแป้น F D S J K L ส่งทางอีเมลหรือ GitHub"
+                  onAction="OnReport" />
           <button id="tbs1About" label="เกี่ยวกับ" imageMso="Help" keytip="A" onAction="OnAbout" />
         </group>
       </tab>

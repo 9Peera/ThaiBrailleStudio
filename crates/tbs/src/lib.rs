@@ -4,6 +4,8 @@
 //! text to braille cells, keeping the source of every cell. Thai is a first-class language: Thai syllable
 //! structure is expressed directly in the rules.
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod builtin;
 pub mod capitals;
 pub mod document;
@@ -13,6 +15,7 @@ pub mod music;
 pub mod nemeth;
 pub mod normalize;
 pub mod paper;
+pub mod report;
 pub mod rules;
 pub mod settings;
 pub mod tactile;

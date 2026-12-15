@@ -49,6 +49,7 @@ const CALLBACKS: &[(&str, i32)] = &[
     ("OnEmboss", 113),
     ("OnSettings", 114),
     ("OnTactile", 115),
+    ("OnReport", 116),
 ];
 
 #[derive(Default)]
@@ -167,6 +168,7 @@ impl IDispatch_Impl for AddIn_Impl {
                 113 => self.emboss(),
                 114 => self.studio("--settings"),
                 115 => self.studio("--tactile"),
+                116 => self.report(),
                 _ => Err(DISP_E_MEMBERNOTFOUND.into()),
             }
         }));
@@ -266,9 +268,25 @@ impl AddIn_Impl {
     }
 
     /// Opens the main program (installed beside the add-in) on its settings or its tactile graphics tool.
-    fn studio(&self, what: &str) -> Result<()> {
+    fn studio(&self, what: &str) -> Result<()> { self.studio_with(&[what]) }
+
+    /// The problem report form of the main program, with the text selected in Word (a word or a sentence
+    /// that translates wrongly) already filled in.
+    fn report(&self) -> Result<()> {
+        let picked = self.app().and_then(|app| {
+            let sel = word::object(&app, "Selection", vec![])?;
+            let t = word::get(&sel, "Text", vec![])?;
+            word::as_string(&t.0)
+        }).unwrap_or_default();
+        // a bare caret selects one character; Word ends paragraphs with \r and cells with \x07
+        let picked: String = picked.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().chars().take(300).collect();
+        let picked = if picked.chars().count() <= 1 { String::new() } else { picked };
+        self.studio_with(&["--report", &picked])
+    }
+
+    fn studio_with(&self, args: &[&str]) -> Result<()> {
         let exe = std::path::Path::new(&crate::module_path()).with_file_name("thai-braille-studio.exe");
-        if let Err(e) = std::process::Command::new(&exe).arg(what).spawn() {
+        if let Err(e) = std::process::Command::new(&exe).args(args).spawn() {
             word::message(&format!("เปิดโปรแกรม Thai Braille Studio ไม่ได้ ({}): {e}", exe.display()), true);
         }
         Ok(())

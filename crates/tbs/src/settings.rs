@@ -69,6 +69,8 @@ pub struct Settings {
     /// High-resolution graphics: the queue (the embosser's Windows driver) and the dot pitch in mm.
     pub graphics_printer: String,
     pub graphics_pitch: f64,
+    /// How the developers can answer a problem report (name, e-mail or phone), remembered for the next one.
+    pub report_contact: String,
 }
 
 impl Default for Settings {
@@ -78,7 +80,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0,
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(),
         }
     }
 }
@@ -107,6 +109,12 @@ impl Settings {
         let base = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
         Some(base.join("thai-braille-studio").join("settings.json"))
+    }
+
+    /// The settings in one line for a problem report (no printer names or personal data).
+    pub fn report_summary(&self) -> String {
+        let a = self.area();
+        format!("{} · {} · {} · ข้อความ {}×{} · เลขหน้า {:?} · ตาราง {:?} · เชิงอรรถ {:?}", self.rules, self.embosser().name, self.paper().label(), a.cells, a.lines, self.page_numbers, self.tables, self.notes)
     }
 
     pub fn load_from(path: &std::path::Path) -> Settings {

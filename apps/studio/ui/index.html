@@ -16,6 +16,7 @@
       <button id="save" type="button" aria-keyshortcuts="Control+S" disabled>บันทึก… <kbd>Ctrl+S</kbd></button>
       <button id="tactile" type="button" aria-keyshortcuts="Control+G">ภาพนูน… <kbd>Ctrl+G</kbd></button>
       <button id="settings" type="button" aria-keyshortcuts="Control+Comma">ตั้งค่า… <kbd>Ctrl+,</kbd></button>
+      <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
     </div>
   </header>
 
@@ -167,6 +168,48 @@
         <button type="button" id="t-test">พิมพ์หน้าทดสอบ</button>
         <button value="close">ปิด</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- problem and suggestion reports -->
+  <dialog id="report-dialog" aria-labelledby="report-title">
+    <form method="dialog" id="report-form">
+      <h2 id="report-title">แจ้งปัญหาหรือข้อเสนอแนะ</h2>
+      <label>เรื่อง
+        <select id="r-kind">
+          <option value="translation">แปลเป็นอักษรเบรลล์ผิด</option>
+          <option value="back">แปลกลับเป็นตัวพิมพ์ผิด</option>
+          <option value="suggestion">ข้อเสนอแนะ</option>
+          <option value="problem">ปัญหาการใช้งาน</option>
+        </select>
+      </label>
+      <label>ชุดกฎ <select id="r-rules"></select></label>
+      <div id="r-word">
+        <label>คำหรือข้อความที่แปลผิด <input id="r-text" type="text" autocomplete="off"></label>
+        <p id="r-got" class="braille-line" aria-live="polite"></p>
+        <label>ข้อความรอบคำนั้น (ถ้าในประโยคแปลต่างจากคำเดี่ยว) <input id="r-context" type="text" autocomplete="off"></label>
+        <fieldset>
+          <legend>อักษรเบรลล์ที่ถูกต้อง</legend>
+          <label>พิมพ์แบบเครื่องพิมพ์เบรลล์: กด F D S J K L พร้อมกัน (จุด 1 2 3 4 5 6), A และ ; คือจุด 7 และ 8, เว้นวรรคคือช่องว่าง, Backspace ลบ
+            <input id="r-perkins" type="text" class="braille" autocomplete="off" spellcheck="false" aria-describedby="r-perkins-said">
+          </label>
+          <p id="r-perkins-said" class="muted" aria-live="assertive"></p>
+          <label>หรือพิมพ์เลขจุด เช่น 1245-3 0 16 (0 คือช่องว่าง) <input id="r-dots" type="text" autocomplete="off" spellcheck="false"></label>
+        </fieldset>
+        <label>คำที่ถูกต้องเป็นตัวพิมพ์ (ถ้ามี) <input id="r-correct" type="text" autocomplete="off"></label>
+      </div>
+      <label>รายละเอียด <textarea id="r-comment" rows="4"></textarea></label>
+      <label>ชื่อ อีเมล หรือเบอร์โทรสำหรับติดต่อกลับ (ไม่บังคับ) <input id="r-contact" type="text"></label>
+      <p class="muted">ส่งไปที่ 9peera@gmail.com หรือ GitHub พร้อมการตั้งค่าและรุ่นโปรแกรม ไม่ส่งชื่อเครื่องพิมพ์หรือรหัสใดๆ</p>
+      <div class="buttons">
+        <button type="button" id="r-mail">ส่งทางอีเมล</button>
+        <button type="button" id="r-gmail">ส่งทาง Gmail</button>
+        <button type="button" id="r-github">ส่งทาง GitHub</button>
+        <button type="button" id="r-copy">คัดลอกรายงาน</button>
+        <button value="close">ปิด</button>
+      </div>
+      <p id="r-status" role="status" aria-live="polite"></p>
+      <details><summary>ดูข้อมูลที่จะส่ง</summary><pre id="r-preview" tabindex="0"></pre></details>
     </form>
   </dialog>
 </body>
