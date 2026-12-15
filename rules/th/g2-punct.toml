@@ -2,1030 +2,2010 @@
 description = "อักษรเบรลล์ไทยเกรด 2: , : ? หลังคำไทยจะมี 4-5-6 นำหน้าหรือไม่ ตามท้ายคำ"
 include = ["th/g1-rules"]
 
-[classes]
-punct2 = ",:?"
-
+# ,: 0 endings, right for 64968 of 64978 words
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ","
+braille = "456 2"
+before = "{thai}"
+
+# :: 204 endings, right for 64624 of 64978 words
+[[rule]]
+match = ":"
+braille = "25"
 before = "{thai}"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ญ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฑ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฒ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ท"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ธ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ภ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฮ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฯ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ๅ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ๆ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "์"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "กง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "กย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "กว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ขง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ขย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ขว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "คง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "คย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "คว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "งง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "งย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "จง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "จย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "จว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฉง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฉย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ชง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ชย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ซง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ซว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ณย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ดง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ดย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ตง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ตย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ตว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ถง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ถย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ถว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ธง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ธย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "นง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "นย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "นว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "บง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "บย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ปง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ผง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ผย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฝง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "มง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "มย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "มว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "รง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "รย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "รร"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "รว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ลง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ลย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ลว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ศว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ษย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "สง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "สย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "สว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "หง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "หย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "หว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "อย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "อว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฮง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ัย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "าว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ิง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ิย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ิว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ีง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ึง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ุง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ุย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ุว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ูง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "แง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "แย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "โย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "โว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ใย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ไง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ไย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ไว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "็ว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "๊ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "๊ว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "๋ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "๋ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ข็ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "คัญ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "งัน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "งาน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "งาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ง็ด"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ง่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ง่น"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "จ๋ว"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ฒน์"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ณีย"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ดวง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ด้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทอง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทัง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทัน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทาง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทาน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ท็จ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ท่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ท่น"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ท้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ธาน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ป่ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พอง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พัง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พัน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พาง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พาน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พ็ด"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "พ่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "มาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยอง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยัง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยัน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยาง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยาน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ยาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ย็น"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ย็บ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ย่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ย้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ย้ม"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วัง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วัน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วาง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วาน"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "วาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ว็ด"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ว่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ว้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ว้ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ส่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฮ้ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ะอง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ั๊ว"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ั๋ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ิ่ว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ิ๋ว"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ือง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ุ้ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ุ๊ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เอง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "็อง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "้วง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "้วย"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "้าว"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ชวัง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ฐสภา"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ทิ่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "มนูญ"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "สตร์"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ัณฑ์"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ารณะ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ื่อง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ื้อง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เก่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เก้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เป้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เร่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เล้ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "แว่น"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "การณ์"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "การัง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ดิษฐ์"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "มหมาย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "มิภาค"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ยาลัย"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ัจจัย"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ัญญาณ"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ัสตร์"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "ามุ่ย"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
 before = "ินทร์"
 
 [[rule]]
-match = "({punct2})"
-braille = "456 $1"
+match = ":"
+braille = "456 25"
 before = "เคร่ง"
 
 [[rule]]
-match = "({punct2})"
-braille = "$1"
+match = ":"
+braille = "25"
+before = "เสริญ"
+
+# ?: 194 endings, right for 64650 of 64978 words
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "{thai}"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ญ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฑ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฒ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ท"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ธ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ภ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฮ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "กง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "กย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "กว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ขง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ขย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ขว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "คง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "คย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "คว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "งง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "งย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "จง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "จย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "จว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฉง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฉย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ชง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ชย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ซง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ซว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ณย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ดง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ดย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ตง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ตย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ตว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ถง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ถย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ถว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ธง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ธย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "นง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "นย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "นว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "บง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "บย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ปง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ผง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ผย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฝง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "มง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "มย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "มว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "รง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "รย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "รร"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "รว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ลง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ลย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ลว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ศว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ษย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "สง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "สย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "สว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "หง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "หย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "หว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "อย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "อว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฮง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ัย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "าว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ิง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ิย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ิว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ีง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ึง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ุง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ุย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ุว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ูง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "แง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "แย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "โย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "โว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ใย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ไง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ไย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ไว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "็ว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "๊ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "๊ว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "๋ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "๋ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ข็ง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "คัญ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "งัน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "งาน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "งาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ง็ด"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ง่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ง่น"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "จ๋ว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ณีย"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "ดวง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ด้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทอง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทัง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทัน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทาง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทาน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ท็จ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ท่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ท่น"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ท้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ธาน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ป่ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พอง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พัง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พัน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พาง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พาน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พ็ด"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "พ่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "มาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยอง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยัง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยัน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยาง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยาน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ย็น"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ย็บ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ย่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ย้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ย้ม"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วัง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วัน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วาง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วาน"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "วาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ว็ด"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ว่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ว้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ว้ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ส่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฮ้ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ะอง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "ั๊ว"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "ั๋ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ิ่ว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ิ๋ว"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ือง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ุ้ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ุ๊ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เอง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "็อง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "้วง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "้วย"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "้าว"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "ชวัง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ฐสภา"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ทิ่ง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "มนูญ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ยชน์"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ารณะ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ื่อง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ื้อง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เก่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เก้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เป้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เร่ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เล้ง"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "แว่น"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "การัง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "มหมาย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "มิภาค"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "ยาลัย"
+
+[[rule]]
+match = "\\?"
+braille = "236"
+before = "ัจจัย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ัญญาณ"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "ามุ่ย"
+
+[[rule]]
+match = "\\?"
+braille = "456 236"
+before = "เคร่ง"
+
+[[rule]]
+match = "\\?"
+braille = "236"
 before = "เสริญ"

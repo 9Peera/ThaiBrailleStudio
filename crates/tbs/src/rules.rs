@@ -470,9 +470,32 @@ impl RuleSet {
         for (i, r) in self.rules.iter().enumerate() {
             match r.first {
                 Some(c) => self.by_first.entry(c).or_default().push(i),
-                None => self.any_first.push(i),
+                None => match self.first_chars(r) {
+                    // a rule that starts with a small class is listed under each of its characters
+                    Some(cs) => for c in cs { self.by_first.entry(c).or_default().push(i) },
+                    None => self.any_first.push(i),
+                },
             }
         }
+        for v in self.by_first.values_mut() { v.sort_unstable(); v.dedup(); }
+    }
+
+    /// The characters a rule can start with, when there are few enough to list.
+    fn first_chars(&self, r: &Rule) -> Option<Vec<char>> {
+        for n in &r.nodes {
+            match n {
+                Node::Open(_) | Node::Close(_) => continue,
+                Node::Lit(c) => return Some(vec![*c]),
+                Node::Class { class, min, .. } if *min >= 1 => {
+                    let cl = &self.classes[*class];
+                    let size: u32 = cl.ranges.iter().map(|(a, b)| (*b as u32).saturating_sub(*a as u32) + 1).sum();
+                    if size > 4096 { return None; }
+                    return Some(cl.ranges.iter().flat_map(|(a, b)| (*a..=*b)).collect());
+                }
+                _ => return None,
+            }
+        }
+        None
     }
 
     pub fn rule_count(&self) -> usize { self.rules.len() }

@@ -11,11 +11,11 @@ import gzip, json, subprocess, sys, pathlib, argparse
 root = pathlib.Path(__file__).resolve().parents[2]
 ap = argparse.ArgumentParser()
 for a in ['table', 'set', 'out']: ap.add_argument(a)
-ap.add_argument('rounds', nargs='?', type=int, default=3); ap.add_argument('--include', default='th/chars')
+ap.add_argument('rounds', nargs='?', type=int, default=3); ap.add_argument('--include', default='th/chars'); ap.add_argument('--corpus', default=None)
 A = ap.parse_args()
 LOU, TABLES = '/home/claude/llinst', '/home/claude/brailletranslation/data/tables'
 def dots(s): return '-'.join(''.join(str(i + 1) for i in range(8) if (ord(c) - 0x2800) >> i & 1) or '0' for c in s)
-rows = [json.loads(l) for l in gzip.open(root / f'golden/corpus-{A.table.split(".")[0]}.jsonl.gz', 'rt', encoding='utf-8')]
+rows = [json.loads(l) for l in gzip.open(root / f'golden/corpus-{A.corpus or A.table.split(".")[0]}.jsonl.gz', 'rt', encoding='utf-8')]
 gold = {r['text']: dots(r['cells']) for r in rows}
 train = [r['text'] for r in rows if r['split'] == 'train' and '\\' not in r['text']]
 test = [r['text'] for r in rows if r['split'] == 'test' and '\\' not in r['text']]

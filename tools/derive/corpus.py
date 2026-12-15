@@ -4,17 +4,20 @@ Lines join random dictionary words (Thai runs without spaces, as Thai is written
 numbers in common forms and punctuation, with a fixed seed. Each line is translated by the old
 liblouis build (see probe_chars.py) with the given table. Writes golden/corpus-<table>.jsonl.gz
 with {"text","cells","split"} — split "train" (for deriving rules) or "test" (only for measuring).
-  corpus.py <table> [lines=40000]
+  corpus.py <table> [lines=40000] [seed] [thai share] [name]
 """
 import gzip, json, random, subprocess, sys, pathlib
 root = pathlib.Path(__file__).resolve().parents[2]
 LOU, TABLES = '/home/claude/llinst', '/home/claude/brailletranslation/data/tables'
 table = sys.argv[1]; N = int(sys.argv[2]) if len(sys.argv) > 2 else 40000
+SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 1515          # another seed gives another corpus
+THAI = float(sys.argv[4]) if len(sys.argv) > 4 else 0.70        # share of Thai words
+NAME = sys.argv[5] if len(sys.argv) > 5 else table.split('.')[0]
 thai = sorted({json.loads(l)['text'] for l in gzip.open(root / 'golden/thai-words.jsonl.gz', 'rt', encoding='utf-8')})
 thai = [w for w in thai if ' ' not in w]
 eng = sorted({json.loads(l)['text'] for l in gzip.open(root / 'golden/english-words.jsonl.gz', 'rt', encoding='utf-8')})
 eng = [w for w in eng if w.isalpha()]
-r = random.Random(1515)
+r = random.Random(SEED)
 def number():
     k = r.random()
     if k < .3: return str(r.randint(0, 99))
@@ -26,8 +29,8 @@ def number():
     return f'{r.randint(1, 100)}%'
 def word():
     k = r.random()
-    if k < .70: return ''.join(r.choice(thai) for _ in range(r.choice([1, 1, 2, 2, 3])))
-    if k < .85: return r.choice(eng)
+    if k < THAI: return ''.join(r.choice(thai) for _ in range(r.choice([1, 1, 2, 2, 3, 4])))
+    if k < THAI + (1 - THAI) / 2: return r.choice(eng)
     return number()
 def line():
     out = []
@@ -43,7 +46,7 @@ lines = sorted({line() for _ in range(N)})
 env = {'LD_LIBRARY_PATH': LOU + '/lib', 'LOUIS_TABLEPATH': TABLES}
 o = subprocess.run([LOU + '/bin/lou_translate', '--forward', 'unicode.dis,' + table], input=''.join(l + '\n' for l in lines),
                    capture_output=True, text=True, env=env).stdout.split('\n')
-with gzip.open(root / f'golden/corpus-{table.split(".")[0]}.jsonl.gz', 'wt', encoding='utf-8') as f:
+with gzip.open(root / f'golden/corpus-{NAME}.jsonl.gz', 'wt', encoding='utf-8') as f:
     for i, (l, c) in enumerate(zip(lines, o)):
         f.write(json.dumps({'table': table, 'text': l, 'cells': c, 'split': 'test' if i % 5 == 0 else 'train'}, ensure_ascii=False) + '\n')
 print(table, len(lines))
