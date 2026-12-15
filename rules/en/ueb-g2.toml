@@ -1,10 +1,11 @@
 description = "อักษรเบรลล์ภาษาอังกฤษ UEB เกรด 2 (Unified English Braille): คำย่อและอักษรย่อตามคู่มือ UEB"
-include = ["th/symbols"]
+include = ["th/symbols", "th/punctuation"]
 exceptions = ["en/ueb-g2-words"]
 
 # ตัวอักษรที่ใช้ตัดสินว่าคำย่อ "อยู่ลำพัง" (ไม่มีอักษรติดหน้าหลัง)
 [classes]
 alpha = "A-Za-z"
+endpunct = ".,;:!?"
 
 # คำ "อยู่ลำพัง" (UEB 2.6): มีช่องว่าง ขีด หรือขอบข้อความอยู่ติด โดยมีได้เพียงเครื่องหมายเปิดอยู่หน้า
 # หรือเครื่องหมายปิดอยู่หลัง ใช้ในกฎด้วย before = "|" และ after = "|"
@@ -1021,3 +1022,10 @@ braille = "13456-1235-1236-234"
 before = "|"
 after = "|"
 
+
+# อัญประกาศปิดตามด้วย . , ; : ! ? (ในตารางไทยเกรด 0/1 ใช้ 6-2356)
+[[rule]]
+match = "\""
+braille = "356"
+before = "{closer}"
+after = "{endpunct}"

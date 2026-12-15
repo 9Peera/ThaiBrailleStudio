@@ -7,6 +7,10 @@ match = "\" ๆ"
 braille = "6-2356-2"
 
 [[rule]]
+match = "%\""
+braille = "46-356-6-2356"
+
+[[rule]]
 match = ". ๆ"
 braille = "256-2"
 
@@ -25,6 +29,10 @@ braille = "256-2"
 [[rule]]
 match = ".."
 braille = "256-256"
+
+[[rule]]
+match = "...."
+braille = "6-6-6-6"
 
 [[rule]]
 match = ".:"

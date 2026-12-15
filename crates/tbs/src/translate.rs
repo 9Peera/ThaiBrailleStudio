@@ -66,6 +66,26 @@ impl RuleSet {
                 out.sources.push((at, at));
             }
         }
+        // a blank that a rule writes around a word (grade 2 phrase contractions) and the blank of
+        // a space next to it are one blank, as in version 0.3.0
+        {
+            let cells: Vec<char> = out.cells.chars().collect();
+            let is_space_blank = |k: usize| {
+                let (a, b) = out.sources[k];
+                cells[k] == '\u{2800}' && b == a + 1 && chars.get(a).map_or(false, |c| c.is_whitespace())
+            };
+            let is_rule_blank = |k: usize| cells[k] == '\u{2800}' && !is_space_blank(k);
+            let mut keep = vec![true; cells.len()];
+            for k in 0..cells.len() {
+                if is_space_blank(k) && ((k > 0 && keep[k - 1] && is_rule_blank(k - 1)) || (k + 1 < cells.len() && is_rule_blank(k + 1))) {
+                    keep[k] = false;
+                }
+            }
+            if keep.iter().any(|k| !k) {
+                out.cells = cells.iter().zip(&keep).filter(|(_, k)| **k).map(|(c, _)| *c).collect();
+                out.sources = out.sources.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| *s).collect();
+            }
+        }
         if !self.passes.is_empty() {
             let mut cells: Vec<char> = out.cells.chars().collect();
             let mut i = 0;

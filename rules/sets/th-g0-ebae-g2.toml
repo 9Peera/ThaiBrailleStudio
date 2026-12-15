@@ -1,3 +1,3 @@
 description = "ไทยเกรด 0 กับ ebae-g2"
 include = ["th/g0-rules", "en/ebae-g2"]
-exceptions = ["th/g0-context"]
+exceptions = ["th/g0-context", "sets/th-g0-ebae-g2-text"]
