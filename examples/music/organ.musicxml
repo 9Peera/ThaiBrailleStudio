@@ -1,0 +1,6 @@
+<score-partwise><part-list><score-part id="P1"><part-name>Organ</part-name></score-part></part-list><part id="P1">
+<measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>3</staves></attributes>
+<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type><staff>1</staff></note><backup><duration>4</duration></backup>
+<note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>5</voice><type>whole</type><staff>2</staff></note><backup><duration>4</duration></backup>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>4</duration><voice>9</voice><type>whole</type><staff>3</staff></note>
+<barline><bar-style>light-heavy</bar-style></barline></measure></part></score-partwise>

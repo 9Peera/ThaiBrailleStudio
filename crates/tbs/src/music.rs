@@ -44,13 +44,17 @@ pub struct Note {
     /// Start and length in the part's divisions when the source gives them (MusicXML), else 0.
     pub start: u32,
     pub duration: u32,
+    /// A lyric syllable (first verse) and whether its word goes on after it (begin, middle).
+    pub lyric: Option<(String, bool)>,
+    /// Syllabic slur written after the note: 1 single, 2 doubled.
+    pub syllable_slur: u8,
 }
 
 impl Default for Note {
     fn default() -> Self {
         Note { rest: false, step: 0, octave: 4, accidental: None, value: 2, dots: 0, chord: vec![], tie: false, slur: false,
                triplet_start: false, staccato: false, accent: false, measure_rest: false,
-               triplet: false, fingers: vec![], start: 0, duration: 0 }
+               triplet: false, fingers: vec![], start: 0, duration: 0, lyric: None, syllable_slur: 0 }
     }
 }
 
@@ -327,6 +331,8 @@ fn events_cells(events: &[Event], prev: &mut Option<i32>, up: bool, s: &mut Stri
                     s.push_str(&interval(dist));
                     s.push_str(&finger(q));
                 }
+                // a syllabic slur comes before a tie
+                if n.syllable_slur > 0 { s.push_str(&d(if n.syllable_slur == 2 { "14-14" } else { "14" })); }
                 if n.tie { s.push_str(&d(if all.len() > 1 { "46-14" } else { "4-14" })); }
                 if n.slur { s.push_str(&d("14")); }
                 *prev = Some(pitch);
@@ -353,6 +359,10 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
         if score.parts.len() > 1 && !p.name.is_empty() { let _ = writeln!(out, "{}", title(&p.name)); }
         let sig = signature(p.key, p.time);
         if !sig.is_empty() { let _ = writeln!(out, "{sig}"); }
+        if p.lower.is_empty() && p.measures.iter().any(|m| m.events.iter().any(|e| matches!(e, Event::Note(n) if n.lyric.is_some()))) {
+            vocal(p, width, title, &mut out);
+            continue;
+        }
         let mut staves = vec![Staff { ms: &p.measures, sign: String::new(), up: p.bass }];
         if !p.lower.is_empty() {
             staves[0] = Staff { ms: &p.measures, sign: d("46-345"), up: false };
@@ -362,6 +372,80 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
         layout(p, &staves, width, &mut out);
     }
     out.trim_end().to_string()
+}
+
+/// Vocal music: parallels of a word line (cell 1: marginal measure number, a space, the words of those
+/// measures in literary braille, syllables joined into words) over a music line (cell 3). A syllable sung
+/// on several notes takes the syllabic slur after each of its notes but the last; with more than four
+/// notes a doubled slur after the first note and a single one after the next-to-last. A word that goes on
+/// into the next parallel ends with a hyphen. Thai syllables are joined without a space, as Thai is printed.
+fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut String) {
+    let quarter = if p.quarter == 0 { 384 } else { p.quarter };
+    let mut ms: Vec<Measure> = p.measures.clone();
+    // syllabic slurs: a note without a syllable after a sung note belongs to that syllable
+    let mut groups: Vec<Vec<(usize, usize)>> = vec![];
+    for (mi, m) in ms.iter().enumerate() {
+        for (ei, e) in m.events.iter().enumerate() {
+            let Event::Note(n) = e else { continue };
+            if n.rest || n.measure_rest { groups.push(vec![]); continue; }
+            match (n.lyric.is_some(), groups.last_mut()) {
+                (false, Some(g)) if !g.is_empty() => g.push((mi, ei)),
+                _ => groups.push(vec![(mi, ei)]),
+            }
+        }
+    }
+    for g in groups.iter().filter(|g| g.len() > 1) {
+        let marks: Vec<(usize, u8)> = if g.len() > 4 { vec![(0, 2), (g.len() - 2, 1)] } else { (0..g.len() - 1).map(|k| (k, 1)).collect() };
+        for (k, kind) in marks {
+            let (mi, ei) = g[k];
+            if let Event::Note(n) = &mut ms[mi].events[ei] { n.syllable_slur = kind; n.slur = false; }
+        }
+    }
+    let text_of = |m: &Measure| -> Vec<(String, bool)> {
+        m.events.iter().filter_map(|e| match e { Event::Note(n) => n.lyric.clone(), _ => None }).collect()
+    };
+    let n = ms.len();
+    let number = |k: usize| if ms[k].number > 0 { ms[k].number } else { k as u32 + 1 };
+    let digits = (0..n).map(|k| number(k).to_string().len()).max().unwrap_or(1);
+    let thai = |c: char| ('\u{0e00}'..='\u{0e7f}').contains(&c);
+    let join = |syl: &[(String, bool)], open_end: bool| -> String {
+        let mut t = String::new();
+        let mut cont = false;
+        for (x, more) in syl {
+            let glue = cont || (t.chars().last().map_or(false, thai) && x.chars().next().map_or(false, thai));
+            if !t.is_empty() && !glue { t.push(' '); }
+            t.push_str(x);
+            cont = *more;
+        }
+        if open_end && cont { t.push('-'); }
+        t
+    };
+    let mut k = 0;
+    while k < n {
+        let num = number(k).to_string();
+        let margin = format!("{}{}\u{2800}", "\u{2800}".repeat(digits - num.len()), lower_num(number(k)));
+        let mut music = String::from("\u{2800}\u{2800}");
+        let mut syl: Vec<(String, bool)> = vec![];
+        let mut prev = None;
+        let mut first = true;
+        while k < n {
+            let mut tp = prev;
+            let cells = measure_cells(&ms[k], &mut tp, p.bass, quarter);
+            let mut s2 = syl.clone();
+            s2.extend(text_of(&ms[k]));
+            let wl = format!("{margin}{}", words(&join(&s2, k + 1 < n)));
+            let fits = music.chars().count() + if first { 0 } else { 1 } + cells.chars().count() <= width && wl.chars().count() <= width;
+            if !first && !fits { break; }
+            if !first { music.push('\u{2800}'); }
+            music.push_str(&cells);
+            prev = tp; syl = s2; first = false;
+            k += 1;
+        }
+        // a word still open at the end of the parallel takes a hyphen
+        let word_line = format!("{margin}{}", words(&join(&syl, k < n)));
+        let _ = writeln!(out, "{}", word_line.trim_end_matches('\u{2800}'));
+        let _ = writeln!(out, "{}", music.trim_end_matches('\u{2800}'));
+    }
 }
 
 struct Staff<'a> { ms: &'a [Measure], sign: String, up: bool }
@@ -541,6 +625,7 @@ pub fn parse_abc(src: &str) -> Score {
                 'T' if score.title.is_empty() => score.title = v.to_string(),
                 'M' => part.time = match v { "C" => Some((0, 1)), "C|" => Some((0, 2)), _ => v.split_once('/').and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?))) },
                 'L' => if let Some((a, b)) = v.split_once('/') { unit = (a.trim().parse().unwrap_or(1), b.trim().parse().unwrap_or(8)); },
+                'w' => abc_words(&mut part, &mut m, v),
                 'K' => { part.key = abc_key(v); if v.contains("clef=bass") || v.contains("bass") { part.bass = true; } }
                 _ => {}
             }
@@ -610,8 +695,38 @@ pub fn parse_abc(src: &str) -> Score {
     }
     if !m.events.is_empty() { part.measures.push(m); }
     if let Some(last) = part.measures.last_mut() { if last.double_bar == 0 { last.double_bar = 3; } }
+    // 255 marked notes already given a place in the lyrics
+    for m in part.measures.iter_mut() { for e in m.events.iter_mut() { if let Event::Note(n) = e { if n.syllable_slur == 255 { n.syllable_slur = 0; } } } }
     score.parts.push(part);
     score
+}
+
+/// ABC `w:` lyrics, given to the notes written so far that have no syllable yet: words split by spaces,
+/// syllables by '-'; '_' holds the previous syllable on, '*' skips a note.
+fn abc_words(part: &mut Part, cur: &mut Measure, v: &str) {
+    let mut toks: Vec<(String, bool)> = vec![];
+    for word in v.split_whitespace() {
+        let parts: Vec<&str> = word.split('-').collect();
+        for (i, s) in parts.iter().enumerate() {
+            let more = i + 1 < parts.len();
+            for (j, piece) in s.split('_').enumerate() {
+                if j > 0 { toks.push(("_".into(), false)); }
+                if !piece.is_empty() { toks.push((piece.to_string(), more)); }
+            }
+        }
+    }
+    let mut it = toks.into_iter();
+    for m in part.measures.iter_mut().chain(std::iter::once(cur)) {
+        for e in m.events.iter_mut() {
+            let Event::Note(n) = e else { continue };
+            if n.rest || n.measure_rest || n.lyric.is_some() || n.syllable_slur == 255 { continue; }
+            match it.next() {
+                Some((t, _)) if t == "_" || t == "*" => n.syllable_slur = 255,
+                Some(x) => { n.lyric = Some(x); n.syllable_slur = 255; }
+                None => return,
+            }
+        }
+    }
 }
 
 fn abc_key(v: &str) -> i32 {
@@ -850,6 +965,10 @@ pub fn parse_musicxml(src: &str) -> Score {
                         };
                         if let Some((s, o)) = pitch { n.step = s; n.octave = o; }
                         n.start = start; n.duration = dur; n.triplet = triplet;
+                        if let Some(l) = e.all("lyric").find(|l| l.attr("number").map_or(true, |x| x == "1")) {
+                            let more = matches!(l.text_of("syllabic").as_deref(), Some("begin") | Some("middle"));
+                            if let Some(t) = l.text_of("text") { n.lyric = Some((t, more)); }
+                        }
                         if let Some(f) = finger { n.fingers.push((pitch_of(&n), f)); }
                         // a slur sign between slurred notes: on each note that a slur continues from
                         let open = list.iter().rev().find_map(|ev| if let Event::Note(x) = ev { Some(x.slur) } else { None }).unwrap_or(false);
@@ -1029,6 +1148,20 @@ mod tests {
 "#;
         assert_eq!(dots(&braille(&parse_musicxml(x), 40, &|t| t.to_string())),
             "3456-145-256\n2-0-46-345-46-12346-126-13\n0-0-456-345-456-12356-126-13\n0-0-45-345-45-13456-126-13");
+    }
+    #[test]
+    fn vocal_parallels() {
+        // words for the test: letters as plain braille letters, space blank, hyphen 36
+        let w = |t: &str| t.chars().map(|c| match c { ' ' => "\u{2800}".to_string(), '-' => d("36"), c => d(letter(c)) }).collect::<String>();
+        let v = |src: &str, width: usize| dots(&braille(&parse_abc(src), width, &w));
+        // word line from cell 1 (measure number, space, words), music line from cell 3 with an octave mark;
+        // a syllable on several notes: slur after each but the last
+        assert_eq!(v("L:1/8\nK:C\nC2 DEFGA2|c4 z4|]\nw:glo_ ri-a\n", 40),
+            "2-0-1245-123-135-0-1235-24-1\n0-0-5-1456-14-15-124-1245-14-125-14-246-14-0-1345-136-126-13");
+        // more than four notes: doubled slur after the first, single after the next-to-last
+        assert_eq!(v("L:1/8\nK:C\nCDEFGA2z|]\nw:o\n", 40), "2-0-135\n0-0-5-145-14-14-15-124-1245-125-14-246-1346-126-13");
+        // a word cut between parallels ends with a hyphen
+        assert_eq!(v("L:1/4\nK:C\nCDEF|GABc|]\nw:ab-cd-ef-gh-ij-kl-mn-op\n", 14).lines().next().unwrap(), "2-0-1-12-14-145-15-124-1245-125-36");
     }
     #[test]
     fn thai_notation_measures() {
