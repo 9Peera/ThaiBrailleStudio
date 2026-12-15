@@ -13,7 +13,6 @@
 //! note, a dot above or below for the octave) has no published braille standard; it is written letter by
 //! letter as Thai braille grade 1 shows those signs, a measure per group, measures separated by a blank.
 
-use std::fmt::Write as _;
 
 fn d(dots: &str) -> String { crate::cells::cells(dots).unwrap_or_default() }
 
@@ -353,12 +352,23 @@ fn letter(c: char) -> &'static str {
 /// key and time signature, and the music. A single staff is written line by line; two or three staves
 /// (keyboard, organ) bar over bar.
 pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> String {
-    let mut out = String::new();
-    if !score.title.is_empty() { let _ = writeln!(out, "{}", title(&score.title)); }
+    blocks(score, width, title).into_iter().flat_map(|b| b.lines).collect::<Vec<_>>().join("\n").trim_end().to_string()
+}
+
+/// Lines that stay together on one braille page (a parallel, a heading); `center` for headings and
+/// signatures, which are centred on the line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block { pub lines: Vec<String>, pub center: bool }
+
+/// The score as blocks: the title, then for each part its name, its key and time signature, and its music.
+pub fn blocks(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> Vec<Block> {
+    let mut out: Vec<Block> = vec![];
+    let head = |out: &mut Vec<Block>, t: String| out.push(Block { lines: vec![t], center: true });
+    if !score.title.is_empty() { head(&mut out, title(&score.title)); }
     for p in &score.parts {
-        if score.parts.len() > 1 && !p.name.is_empty() { let _ = writeln!(out, "{}", title(&p.name)); }
+        if score.parts.len() > 1 && !p.name.is_empty() { head(&mut out, title(&p.name)); }
         let sig = signature(p.key, p.time);
-        if !sig.is_empty() { let _ = writeln!(out, "{sig}"); }
+        if !sig.is_empty() { head(&mut out, sig); }
         if p.lower.is_empty() && p.measures.iter().any(|m| m.events.iter().any(|e| matches!(e, Event::Note(n) if n.lyric.is_some()))) {
             vocal(p, width, title, &mut out);
             continue;
@@ -371,7 +381,61 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
         }
         layout(p, &staves, width, &mut out);
     }
-    out.trim_end().to_string()
+    out
+}
+
+/// Braille pages of `lines` lines of `width` cells, as in braille music: the first line of every page
+/// carries the braille page number at the right (numeric indicator, upper digits) and, from page 2, the
+/// title as a running head centred with at least three blank cells on each side; headings and signatures
+/// are centred; a block (a parallel) is never divided between pages.
+pub fn pages(score: &Score, width: usize, lines: usize, title: &dyn Fn(&str) -> String) -> Vec<Vec<String>> {
+    let running = if score.title.is_empty() { String::new() } else { title(&score.title) };
+    paginate(blocks(score, width, title), width, lines, &running)
+}
+
+/// Puts blocks on pages (see [`pages`]); `running` is the running head from page 2.
+pub fn paginate(blocks: Vec<Block>, width: usize, lines: usize, running: &str) -> Vec<Vec<String>> {
+    let cap = lines.max(2) - 1;
+    let mut body: Vec<Vec<String>> = vec![vec![]];
+    for b in blocks {
+        let ls: Vec<String> = b.lines.iter().map(|l| if b.center { center(l, width) } else { l.clone() }).collect();
+        for chunk in ls.chunks(cap) {
+            if body.last().unwrap().len() + chunk.len() > cap { body.push(vec![]); }
+            body.last_mut().unwrap().extend(chunk.iter().cloned());
+        }
+    }
+    if body.len() > 1 && body.last().unwrap().is_empty() { body.pop(); }
+    body.into_iter().enumerate().map(|(i, b)| {
+        let mut page = vec![top_line(i as u32 + 1, if i == 0 { "" } else { running }, width)];
+        page.extend(b);
+        page
+    }).collect()
+}
+
+fn center(l: &str, width: usize) -> String {
+    let n = l.chars().count();
+    if n >= width { return l.to_string(); }
+    format!("{}{}", "\u{2800}".repeat((width - n) / 2), l)
+}
+
+fn top_line(page: u32, head: &str, width: usize) -> String {
+    let num = format!("{}{}", d("3456"), upper_num(page));
+    let nl = num.chars().count();
+    let room = width.saturating_sub(nl + 6);
+    let head: String = head.chars().take(room).collect();
+    let hl = head.chars().count();
+    let line = if hl == 0 { String::new() } else {
+        let start = ((width.saturating_sub(hl)) / 2).max(3).min(width.saturating_sub(nl + 3 + hl));
+        format!("{}{}", "\u{2800}".repeat(start), head)
+    };
+    let pad = width.saturating_sub(line.chars().count() + nl);
+    format!("{line}{}{num}", "\u{2800}".repeat(pad))
+}
+
+/// North American braille ASCII for braille cells (dots 1-6); other characters stay as they are.
+pub fn to_brf(cells: &str) -> String {
+    const A: &[u8] = b" A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)=";
+    cells.chars().map(|c| if ('\u{2800}'..'\u{2840}').contains(&c) { A[c as usize - 0x2800] as char } else { c }).collect()
 }
 
 /// Vocal music: parallels of a word line (cell 1: marginal measure number, a space, the words of those
@@ -379,7 +443,7 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
 /// on several notes takes the syllabic slur after each of its notes but the last; with more than four
 /// notes a doubled slur after the first note and a single one after the next-to-last. A word that goes on
 /// into the next parallel ends with a hyphen. Thai syllables are joined without a space, as Thai is printed.
-fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut String) {
+fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut Vec<Block>) {
     let quarter = if p.quarter == 0 { 384 } else { p.quarter };
     let mut ms: Vec<Measure> = p.measures.clone();
     // syllabic slurs: a note without a syllable after a sung note belongs to that syllable
@@ -443,8 +507,7 @@ fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut Strin
         }
         // a word still open at the end of the parallel takes a hyphen
         let word_line = format!("{margin}{}", words(&join(&syl, k < n)));
-        let _ = writeln!(out, "{}", word_line.trim_end_matches('\u{2800}'));
-        let _ = writeln!(out, "{}", music.trim_end_matches('\u{2800}'));
+        out.push(Block { lines: vec![word_line.trim_end_matches('\u{2800}').to_string(), music.trim_end_matches('\u{2800}').to_string()], center: false });
     }
 }
 
@@ -468,7 +531,7 @@ fn beat(p: &Part) -> u32 {
 /// A measure that does not fit goes to the next line; a measure longer than a line, or the first measure
 /// of a line that would not otherwise fit, is divided with the music hyphen (dot 5) at a point where every
 /// staff has a note boundary, between beats if possible; a measure of six cells or fewer is not divided.
-fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut String) {
+fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut Vec<Block>) {
     let quarter = if p.quarter == 0 { 384 } else { p.quarter };
     let parallel = staves.len() > 1;
     let n = staves.iter().map(|s| s.ms.len()).max().unwrap_or(0);
@@ -537,7 +600,7 @@ fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut String) {
             }
             break;
         }
-        for l in lines { let _ = writeln!(out, "{}", l.trim_end_matches('\u{2800}')); }
+        out.push(Block { lines: lines.iter().map(|l| l.trim_end_matches('\u{2800}').to_string()).collect(), center: false });
     }
 }
 
@@ -1162,6 +1225,21 @@ mod tests {
         assert_eq!(v("L:1/8\nK:C\nCDEFGA2z|]\nw:o\n", 40), "2-0-135\n0-0-5-145-14-14-15-124-1245-125-14-246-1346-126-13");
         // a word cut between parallels ends with a hyphen
         assert_eq!(v("L:1/4\nK:C\nCDEF|GABc|]\nw:ab-cd-ef-gh-ij-kl-mn-op\n", 14).lines().next().unwrap(), "2-0-1-12-14-145-15-124-1245-125-36");
+    }
+    #[test]
+    fn braille_pages() {
+        let w = |t: &str| t.chars().map(|c| match c { ' ' => "\u{2800}".to_string(), c => d(letter(c)) }).collect::<String>();
+        let score = parse_abc("T:ab\nM:4/4\nL:1/4\nK:C\nCDEF|GABc|cBAG|FEDC|]\nw:a b c d e f g h i j k l m n o p\n");
+        let pg = pages(&score, 16, 6, &w);
+        let brf: Vec<Vec<String>> = pg.iter().map(|p| p.iter().map(|l| to_brf(l)).collect()).collect();
+        // page 1: page number at the right; the title and signature centred; parallels whole
+        assert_eq!(brf[0], vec!["              #A", "       AB", "      #D4", "1 A B C D", "  \"?:$]"]);
+        // page 2: running head centred with three blanks at least on either side of it
+        assert_eq!(brf[1][0], "       AB     #B");
+        assert!(brf.iter().all(|p| p.len() <= 6));
+        // no parallel is divided: every page body has whole pairs of lines after the headings
+        assert_eq!(brf[1].len(), 5);
+        assert_eq!(brf.len(), 3);
     }
     #[test]
     fn thai_notation_measures() {

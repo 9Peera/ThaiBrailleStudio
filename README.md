@@ -116,13 +116,22 @@ cargo build --release
   - อ่านคำร้องจาก MusicXML (บทที่ 1) และ `w:` ของ ABC
   - **พยางค์ไทยต่อกันโดยไม่เว้นวรรค** เพราะไฟล์ให้พยางค์ละหนึ่งตัวโน้ตโดยไม่บอกขอบเขตคำ — รอมูลนิธิยืนยัน
 
-ยังไม่รองรับ: คำร้องหลายบท, บรรทัดต่อ (run-over) ของคำร้อง, การพลิกหน้า, การแบ่งหน้า ทดสอบ: `cargo test -p tbs music` (12 ชุด ตรวจค่าทุกจุดกับคู่มือด้วยมือ)
+- **หน้าอักษรเบรลล์:** ค่าเริ่มต้น 40 ช่อง × 25 บรรทัด
+  - บรรทัดแรกของทุกหน้ามีเลขหน้าเบรลล์ที่มุมขวาบน (เครื่องหมายตัวเลข + เลขช่องบน) ตามแบบหน้าดนตรีเบรลล์
+  - ตั้งแต่หน้า 2 มีชื่อเพลงเป็นหัวเรื่องประจำหน้า จัดกลาง เว้นอย่างน้อย 3 ช่องทั้งสองข้าง
+  - ชื่อเพลงและอัตราจังหวะจัดกลาง
+  - ไม่แยกชุด (parallel) ข้ามหน้า
+  - ส่งออกเป็น BRF (ASCII อเมริกาเหนือ, CR LF, form feed ระหว่างหน้า) พิมพ์ออกเครื่องพิมพ์เบรลล์ได้ทันที
+
+ยังไม่รองรับ: คำร้องหลายบท, บรรทัดต่อ (run-over) ของคำร้อง, เลขหน้าฉบับพิมพ์และเครื่องหมายพลิกหน้า (5-25) ทดสอบ: `cargo test -p tbs music` (13 ชุด ตรวจค่าทุกจุดกับคู่มือด้วยมือ)
 
 ```sh
 ./target/release/tbs music examples/music/sample.musicxml
 ./target/release/tbs music examples/music/scale.abc --width 32
 ./target/release/tbs music examples/music/piano.musicxml
 ./target/release/tbs music examples/music/twinkle.abc --width 24
+./target/release/tbs music examples/music/piano.musicxml --brf -o piano.brf   # 40×25, --lines/--width ปรับได้
+./target/release/tbs music song.musicxml --words th/g2   # คำร้องด้วยอักษรเบรลล์ไทยระดับ 2
 ./target/release/tbs music examples/music/thai-notation.txt --thai
 ```
 

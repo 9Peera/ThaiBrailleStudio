@@ -55,22 +55,44 @@ fn main() {
         }
         Some("parity") if args.len() >= 3 => parity(&args[1..]),
         Some("music") if args.len() >= 2 => {
-            // tbs music <file.musicxml|file.xml|file.abc|file.txt> [--thai] [--width n]
-            // titles and words are written with the Thai grade 1 rules
+            // tbs music <file.musicxml|file.xml|file.abc|file.txt> [--thai] [--width n] [--lines n] [--brf]
+            //           [--words rules] [-o file]
+            // words (titles, lyrics) are written with --words (default th/g1); --lines puts the music on
+            // braille pages; --brf writes braille ASCII pages (25 lines unless --lines) with CR LF and form feeds
             let path = &args[1];
             let src = std::fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); std::process::exit(2) });
-            let width = args.iter().position(|a| a == "--width").and_then(|i| args.get(i + 1)).and_then(|w| w.parse().ok()).unwrap_or(40);
-            let words = load("th/g1");
+            let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+            let width = opt("--width").and_then(|w| w.parse().ok()).unwrap_or(40);
+            let brf = args.iter().any(|a| a == "--brf");
+            let lines: Option<usize> = opt("--lines").and_then(|w| w.parse().ok()).or(if brf { Some(25) } else { None });
+            let words = load(&opt("--words").unwrap_or_else(|| "th/g1".into()));
             let tr = |t: &str| words.translate(t).cells;
-            let out = if args.iter().any(|a| a == "--thai") {
-                tbs::music::thai_notation(&src, &tr)
-            } else if path.ends_with(".abc") {
-                tbs::music::braille(&tbs::music::parse_abc(&src), width, &tr)
+            use tbs::music::*;
+            let (blocks, running): (Vec<Block>, String) = if args.iter().any(|a| a == "--thai") {
+                (thai_notation(&src, &tr).lines().map(|l| Block { lines: vec![l.to_string()], center: false }).collect(), String::new())
             } else {
-                tbs::music::braille(&tbs::music::parse_musicxml(&src), width, &tr)
+                let score = if path.ends_with(".abc") { parse_abc(&src) } else { parse_musicxml(&src) };
+                let running = if score.title.is_empty() { String::new() } else { tr(&score.title) };
+                (tbs::music::blocks(&score, width, &tr), running)
             };
-            let mut o = std::io::stdout().lock();
-            if writeln!(o, "{out}").and_then(|_| writeln!(o, "{}", out.lines().map(cells::dots_of).collect::<Vec<_>>().join("\n"))).is_err() { std::process::exit(0); }
+            let text = match lines {
+                Some(n) => {
+                    let pg = paginate(blocks, width, n, &running);
+                    if brf {
+                        pg.iter().map(|p| p.iter().map(|l| to_brf(l) + "\r\n").collect::<String>()).collect::<Vec<_>>().join("\x0c") + "\x0c"
+                    } else {
+                        pg.iter().map(|p| p.join("\n")).collect::<Vec<_>>().join("\n\x0c\n") + "\n"
+                    }
+                }
+                None => {
+                    let out = blocks.into_iter().flat_map(|b| b.lines).collect::<Vec<_>>().join("\n");
+                    format!("{out}\n{}\n", out.lines().map(cells::dots_of).collect::<Vec<_>>().join("\n"))
+                }
+            };
+            match opt("-o") {
+                Some(f) => std::fs::write(&f, text).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) }),
+                None => { if std::io::stdout().lock().write_all(text.as_bytes()).is_err() { std::process::exit(0); } }
+            }
         }
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
