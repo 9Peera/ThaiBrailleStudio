@@ -51,6 +51,14 @@ enum Node {
     Sub(Vec<Node>),
     /// Punctuation that ends the expression (written after the punctuation indicator).
     Punct(char),
+    /// Something written directly over an expression (bar, arrow, arc, dot): "<expr><<mark>]
+    Over(Vec<Node>, &'static str),
+    /// Binomial coefficient: (n%r)
+    Binom(Vec<Node>, Vec<Node>),
+    /// Rows of a matrix, determinant or cases: (kind, rows of cells)
+    Rows(&'static str, Vec<Vec<Vec<Node>>>),
+    /// A colon between numbers (time 12:30): _3 and the numeric indicator again
+    TimeColon,
 }
 
 fn d(dots: &str) -> String { crate::cells::cells(dots).unwrap_or_default() }
@@ -150,11 +158,50 @@ impl<'a> Parser<'a> {
                         && !(c == '.' && matches!(out.last(), Some(Node::Letter(_))) && next.is_some()) {
                         if next.is_none() { self.i += 1; out.push(Node::Punct(c)); continue; }
                     }
+                    if c == ':' {
+                        let prev_num = matches!(out.last(), Some(Node::Num(_)));
+                        let next_digit = next.map_or(false, |x| x.is_ascii_digit());
+                        if prev_num && next_digit { self.i += 1; out.push(Node::TimeColon); continue; }
+                        if out.last() == Some(&Node::Space) && next == Some(' ') { self.i += 1; out.push(Node::Sym('∶')); continue; }
+                    }
                     match self.item() { Some(n) => out.push(n), None => { self.i += 1; } }
                 }
             }
         }
         out
+    }
+
+    /// The rows of \begin{…} … \end{…}: cells separated by &, rows by \\.
+    fn rows(&mut self) -> Vec<Vec<Vec<Node>>> {
+        let mut rows = vec![vec![Vec::new()]];
+        loop {
+            match self.peek() {
+                None => break,
+                Some('&') => { self.i += 1; rows.last_mut().unwrap().push(Vec::new()); continue; }
+                Some('\\') if self.s.get(self.i + 1) == Some(&'\\') => { self.i += 2; rows.push(vec![Vec::new()]); continue; }
+                Some('\\') if self.starts("\\end") => { self.i += 4; self.arg(); break; }
+                _ => {}
+            }
+            // one item into the current cell, reusing the sequence parser for a single step
+            let start = self.i;
+            let mut sub = Parser { s: self.s.clone(), i: self.i, t: self.t };
+            let n = sub.cell_item();
+            self.i = sub.i.max(start + 1);
+            if let Some(n) = n { rows.last_mut().unwrap().last_mut().unwrap().push(n); }
+        }
+        rows.retain(|r| r.iter().any(|c| c.iter().any(|n| *n != Node::Space)));
+        for r in rows.iter_mut() { for c in r.iter_mut() { trim(c); } }
+        rows
+    }
+
+    /// One item of a matrix cell (stops before & and \\).
+    fn cell_item(&mut self) -> Option<Node> {
+        match self.peek()? {
+            ' ' | '\t' | '\n' => { self.i += 1; Some(Node::Space) }
+            '^' => { self.i += 1; Some(Node::Sup(self.arg())) }
+            '_' => { self.i += 1; Some(Node::Sub(self.arg())) }
+            _ => self.item(),
+        }
     }
 
     fn item(&mut self) -> Option<Node> {
@@ -170,7 +217,31 @@ impl<'a> Parser<'a> {
                     Node::Root(idx, b)
                 }
                 "left" | "right" | "big" | "Big" | "bigl" | "bigr" | "," | ";" | "!" | "quad" | "displaystyle" => return self.item().or(Some(Node::Space)),
-                "text" | "mathrm" | "textrm" => { let b = self.arg(); Node::Group('⧼', b) }
+                "text" | "mathrm" | "textrm" | "mbox" => { let b = self.arg(); Node::Group('⧼', b) }
+                "operatorname" => {
+                    let b = self.arg();
+                    Node::Func(b.iter().filter_map(|n| if let Node::Letter(c) = n { Some(*c) } else { None }).collect())
+                }
+                "overline" | "bar" => Node::Over(self.arg(), "156"),
+                "vec" | "overrightarrow" => Node::Over(self.arg(), "1246-135"),
+                "overleftrightarrow" => Node::Over(self.arg(), "1246-246-25-25-135"),
+                "overleftarrow" => Node::Over(self.arg(), "1246-246-25-25"),
+                "overarc" | "wideparen" | "arc" => Node::Over(self.arg(), "1246-1"),
+                "dot" | "overdot" => Node::Over(self.arg(), "16"),
+                "hat" | "widehat" => Node::Over(self.arg(), "5"),
+                "binom" | "dbinom" | "tbinom" => { let a = self.arg(); let b = self.arg(); Node::Binom(a, b) }
+                "begin" => {
+                    let env: String = self.arg().iter().filter_map(|n| if let Node::Letter(c) = n { Some(*c) } else { None }).collect();
+                    let kind: &'static str = match env.as_str() {
+                        "pmatrix" => "p", "bmatrix" => "b", "Bmatrix" => "B", "vmatrix" => "v", "Vmatrix" => "V", "cases" => "c", _ => "m",
+                    };
+                    Node::Rows(kind, self.rows())
+                }
+                "end" => { self.arg(); Node::Space }
+                "mathbb" | "mathbf" | "mathcal" | "boldsymbol" | "mathit" => {
+                    let b = self.arg();
+                    return b.into_iter().next().or(Some(Node::Space));
+                }
                 "{" => { let b = self.seq(Some('}')); Node::Group('⦃', b) }
                 "|" => Node::Sym('‖'),
                 n if self.t.functions.contains(n) => Node::Func(n.to_string()),
@@ -212,13 +283,21 @@ impl<'a> Parser<'a> {
         }
         if crate::thai2::is_thai(c) {
             let mut w = String::new();
-            while let Some(x) = self.peek() { if crate::thai2::is_thai(x) && thai_digit(x).is_none() { w.push(x); self.i += 1; } else { break; } }
+            while let Some(x) = self.peek() {
+                // a Thai abbreviation keeps its full stops (ซม. ก.ก.)
+                let dot = x == '.' && (self.s.get(self.i + 1).map_or(true, |y| !y.is_ascii_digit()));
+                if (crate::thai2::is_thai(x) && thai_digit(x).is_none()) || dot { w.push(x); self.i += 1; } else { break; }
+            }
             return Some(Node::Text(w));
         }
         self.i += 1;
         match c {
             '(' => Some(Node::Group('(', self.seq(Some(')')))),
             '[' => Some(Node::Group('[', self.seq(Some(']')))),
+            '⟨' => Some(Node::Group('⟨', self.seq(Some('⟩')))),
+            'ℕ' => Some(Node::Letter('N')), 'ℤ' => Some(Node::Letter('Z')), 'ℚ' => Some(Node::Letter('Q')),
+            'ℝ' => Some(Node::Letter('R')), 'ℂ' => Some(Node::Letter('C')),
+            '∆' => Some(Node::Greek('Δ')), 'µ' => Some(Node::Greek('μ')),
             '|' => Some(Node::Group('|', self.seq(Some('|')))),
             '√' | '∛' | '∜' => {
                 let b = self.arg();
@@ -234,10 +313,29 @@ impl<'a> Parser<'a> {
     }
 
     fn char_node(&mut self, c: char) -> Option<Node> {
+        // typed with ASCII: <= >= != +- -> <-> ... *
+        let next = self.peek();
+        let two = |p: &mut Self, ch: char| { p.i += 1; Some(Node::Sym(ch)) };
+        match (c, next) {
+            ('<', Some('=')) => return two(self, '≤'),
+            ('>', Some('=')) => return two(self, '≥'),
+            ('!', Some('=')) => return two(self, '≠'),
+            ('+', Some('-')) => return two(self, '±'),
+            ('-', Some('>')) => return two(self, '→'),
+            ('<', Some('-')) if self.s.get(self.i + 1) == Some(&'>') => { self.i += 2; return Some(Node::Sym('↔')); }
+            ('.', Some('.')) if self.s.get(self.i + 1) == Some(&'.') => { self.i += 2; return Some(Node::Sym('…')); }
+            ('*', _) => return Some(Node::Sym('·')),
+            _ => {}
+        }
         if self.t.greek.contains_key(&c) { return Some(Node::Greek(c)); }
         if c == '°' { return Some(Node::Sup(vec![Node::Sym('°')])); }
         Some(Node::Sym(c))
     }
+}
+
+fn trim(v: &mut Vec<Node>) {
+    while v.first() == Some(&Node::Space) { v.remove(0); }
+    while v.last() == Some(&Node::Space) { v.pop(); }
 }
 
 fn merge_nums(v: Vec<Node>) -> Vec<Node> {
@@ -261,6 +359,10 @@ struct Writer<'a> {
     text: &'a dyn Fn(&str) -> String,
     /// Inside the under- or overscript of a modified expression.
     in_mod: bool,
+    /// Inside something written over (Thai letters of a segment กข are written without spaces).
+    tight: bool,
+    /// Inside grouping symbols.
+    groups: usize,
 }
 
 impl<'a> Writer<'a> {
@@ -312,6 +414,22 @@ impl<'a> Writer<'a> {
                 }
                 Node::Letter(c) => {
                     let mut s = String::new();
+                    // a lower-case letter or roman numeral standing alone, not next to a sign of comparison:
+                    // the English letter indicator 5-6 (find the sum of the ;n · ;iv)
+                    if level.is_empty() && self.groups == 0 && !self.tight && c.is_ascii_lowercase()
+                        && matches!(if k > 0 { v.get(k - 1) } else { None }, None | Some(Node::Space)) {
+                        let mut e = k;
+                        while let Some(Node::Letter(x)) = v.get(e) { if x.is_ascii_lowercase() { e += 1; } else { break; } }
+                        let word: String = v[k..e].iter().map(|n| if let Node::Letter(x) = n { *x } else { ' ' }).collect();
+                        let roman = word.chars().all(|x| "ivxlcdm".contains(x));
+                        let ends = matches!(v.get(e), None | Some(Node::Space) | Some(Node::Punct(_)) | Some(Node::Sym(',')));
+                        let rel = |m: Option<&Node>| matches!(m, Some(Node::Sym(x)) if self.t.relations.contains_key(x));
+                        let near_rel = rel(if k >= 2 { v.get(k - 2) } else { None }) || rel(v.get(e + 1)) || rel(v.get(e));
+                        let alone_expr = k == 0 && e == v.len();
+                        if ends && !near_rel && !alone_expr && (word.len() == 1 || roman) && !(word.len() == 1 && k >= 2 && matches!(v.get(k - 2), Some(Node::Func(_)))) {
+                            s.push_str(&d("56"));
+                        }
+                    }
                     if c.is_ascii_uppercase() { s.push_str(&d("6")); }
                     s.push_str(&d(letter_dots(*c)));
                     self.put(&s);
@@ -388,6 +506,10 @@ impl<'a> Writer<'a> {
                         self.modified(&s, sc.0, sc.1, depth);
                         k = sc.2;
                         continue;
+                    } else if *c == ',' && !level.is_empty() {
+                        // a comma inside a script: 2-4-6 (x_{i,j} → x;i[j)
+                        self.put(&d("246"));
+                        self.prev = Prev::Other;
                     } else if let Some(s) = self.t.signs.get(c) {
                         let s = s.clone();
                         let at_start = matches!(self.prev, Prev::Start | Prev::Space);
@@ -401,10 +523,62 @@ impl<'a> Writer<'a> {
                 }
                 Node::Text(w) => {
                     if !w.starts_with('\\') {
-                        self.space();
+                        if !self.tight { self.space(); }
                         let s = (self.text)(w);
-                        self.out.push_str(&s);
-                        self.space();
+                        self.put(&s);
+                        // a unit with a power (ซม.^2) keeps the script on the word
+                        if self.tight || matches!(v.get(k + 1), Some(Node::Sup(_) | Node::Sub(_) | Node::Punct(_))) { self.prev = Prev::Other; } else { self.space(); }
+                    }
+                }
+                Node::TimeColon => {
+                    // 12:30 → #12_3#30
+                    self.put(&d("456-25"));
+                    self.prev = Prev::Start;
+                }
+                Node::Over(b, mark) => {
+                    // a single letter with a bar: the contracted form x:
+                    if let ([Node::Letter(_)], "156") = (b.as_slice(), *mark) {
+                        self.nodes(b, level, depth);
+                        self.put(&d("156"));
+                    } else {
+                        self.put(&d("5"));
+                        self.prev = Prev::Other;
+                        let t = std::mem::replace(&mut self.tight, true);
+                        self.nodes(b, level, depth);
+                        self.tight = t;
+                        self.pending = None;
+                        self.out.push_str(&d(&format!("126-{mark}-12456")));
+                    }
+                    self.prev = Prev::Other;
+                }
+                Node::Binom(a, b) => {
+                    self.put(&d("12356"));
+                    self.prev = Prev::Other;
+                    self.nodes(a, level, depth);
+                    self.put(&d("146"));
+                    self.prev = Prev::Other;
+                    self.nodes(b, level, depth);
+                    self.put(&d("23456"));
+                    self.prev = Prev::Other;
+                }
+                Node::Rows(kind, rows) => {
+                    let (o, c) = match *kind {
+                        "p" => ("6-12356", "6-23456"), "b" => ("4-6-12356", "4-6-23456"), "B" => ("46-6-12356", "46-6-23456"),
+                        "v" => ("6-1256", "6-1256"), "V" => ("6-1256-6-1256", "6-1256-6-1256"), "c" => ("46-6-12356", ""), _ => ("", ""),
+                    };
+                    for (r, row) in rows.iter().enumerate() {
+                        if r > 0 { self.pending = None; self.out.push('\n'); }
+                        self.prev = Prev::Start;
+                        // a number right after the enlarged bracket takes the numeric indicator (@,(#1 #2 #3@,))
+                        if !o.is_empty() { self.out.push_str(&d(o)); }
+                        self.groups += 1;
+                        for (k, cell) in row.iter().enumerate() {
+                            if k > 0 { self.space(); }
+                            self.nodes(cell, level, depth);
+                        }
+                        self.groups -= 1;
+                        if !c.is_empty() { self.put(&d(c)); }
+                        self.prev = Prev::Other;
                     }
                 }
                 Node::Group(open, b) => {
@@ -413,6 +587,7 @@ impl<'a> Writer<'a> {
                         '[' => (d("4-12356"), d("4-23456")),
                         '⦃' => (d("46-12356"), d("46-23456")),
                         '|' => (d("1256"), d("1256")),
+                        '⟨' => (d("4-126"), d("4-345")),
                         _ => (String::new(), String::new()),
                     };
                     if *open == '⧼' {
@@ -425,7 +600,9 @@ impl<'a> Writer<'a> {
                     } else {
                         self.put(&o);
                         self.prev = Prev::Other;
+                        self.groups += 1;
                         self.nodes(b, level, depth);
+                        self.groups -= 1;
                         self.put(&c);
                         self.prev = Prev::Other;
                     }
@@ -533,7 +710,7 @@ impl Nemeth {
         let mut p = Parser { s: expr.trim().chars().collect(), i: 0, t: self };
         let tree = p.seq(None);
         // \to inside a limit is the short arrow
-        let mut w = Writer { t: self, out: String::new(), prev: Prev::Start, pending: None, text, in_mod: false };
+        let mut w = Writer { t: self, out: String::new(), prev: Prev::Start, pending: None, text, in_mod: false, tight: false, groups: 0 };
         w.nodes(&tree, "", 0);
         w.out.trim_end_matches('\u{2800}').to_string()
     }

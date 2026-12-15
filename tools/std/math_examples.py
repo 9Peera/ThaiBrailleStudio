@@ -23,6 +23,16 @@ E = [
  ('1∶2', '#1 "1 #2'), ('1∶2 ∷ 3∶6', '#1 "1 #2 ;2 #3 "1 #6'), ('∞', ',='), ('x ∝ y^2', 'x _= y^2'), ('5!', '#5&'), ('|-3| = 3', '\\-3\\ .k #3'),
  ('(a, b)', '(a, b)'), ('∠ABC', '$[ ,a,b,c'), ('∠1', '$[ #1'), ('x+1 เมื่อ x < 0', 'x+1 mq9 x "k #0'), ('f(x)', 'f(x)'),
  ('If a = b, then ac = bc.', ',if a .k b, then ac .k bc_4'),
+ # chapter 5, further sections of the manual
+ ('\\overline{กข}', '"gk<:]'), ('\\overleftarrow{กข}', '"gk<$[33]'), ('\\overrightarrow{กข}', '"gk<$o]'), ('\\overleftrightarrow{AB}', '",a,b<$[33o]'),
+ ('5.6\\dot{783}', '#5.6"783<*]'), ('12:00-12:45', '#12_3#00-12_3#45'), ('x_{i,j}', 'x;i[j'), ('i ii iii iv v', ';i ;ii ;iii ;iv ;v'),
+ ('x-v = v', 'x-v .k v'), ('X-V = V', ',x-,v .k ,v'),
+ ('\\begin{bmatrix}1&2&3\\\\4&5&6\\\\7&8&9\\end{bmatrix}', '@,(#1 #2 #3@,)\n@,(#4 #5 #6@,)\n@,(#7 #8 #9@,)'),
+ ('\\begin{vmatrix}1&2&3\\\\4&5&6\\\\7&8&9\\end{vmatrix}', ',\\#1 #2 #3,\\\n,\\#4 #5 #6,\\\n,\\#7 #8 #9,\\'),
+ ('\\begin{cases} x+1 เมื่อ x < 0 \\\\ x+5 เมื่อ x > 0 \\end{cases}', '.,(x+1 mq9 x "k #0\n.,(x+5 mq9 x .1 #0'),
+ # Nemeth reference sheets (Texas School for the Blind and Visually Impaired)
+ ('\\overline{AB}', '",a,b<:]'), ('\\overrightarrow{AB}', '",a,b<$o]'), ('\\bar{x}', 'x:'), ('\\sum_{k=1}^{n}a_k', '".,s%k .k #1<n]a;k'),
+ ('P(A)', ',p(,a)'), ('m∠ABC', 'm$[ ,a,b,c'), ('x <= 5', 'x "k: #5'), ('a ≠ b', 'a /.k b'), ('\\binom{n}{r}', '(n%r)'), ('⟨a, b⟩', '@<a, b@>'),
 ]
 with gzip.open('golden/std2559-math.jsonl.gz', 'wt') as f:
     for t, b in E: f.write(json.dumps({'table': 'std2559-nemeth', 'text': t, 'cells': brf2uni(b)}, ensure_ascii=False) + '\n')
