@@ -8,7 +8,7 @@
 #![cfg(windows)]
 #![allow(non_snake_case)]
 
-mod addin;
+pub mod addin;
 mod settings;
 mod word;
 
@@ -59,7 +59,7 @@ impl IClassFactory_Impl for Factory_Impl {
 }
 
 #[no_mangle]
-unsafe extern "system" fn DllGetClassObject(clsid: *const GUID, iid: *const GUID, out: *mut *mut c_void) -> HRESULT {
+pub unsafe extern "system" fn DllGetClassObject(clsid: *const GUID, iid: *const GUID, out: *mut *mut c_void) -> HRESULT {
     if out.is_null() || clsid.is_null() { return E_POINTER; }
     *out = std::ptr::null_mut();
     if *clsid != CLSID_ADDIN { return CLASS_E_CLASSNOTAVAILABLE; }
@@ -68,7 +68,7 @@ unsafe extern "system" fn DllGetClassObject(clsid: *const GUID, iid: *const GUID
 }
 
 #[no_mangle]
-extern "system" fn DllCanUnloadNow() -> HRESULT {
+pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if LIVE.load(Ordering::SeqCst) == 0 { S_OK } else { S_FALSE }
 }
 

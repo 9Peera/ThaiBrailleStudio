@@ -9,7 +9,7 @@ repository.workspace = true
 
 [lib]
 name = "thai_braille_studio_word"
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tbs = { path = "../../crates/tbs", features = ["builtin-rules"] }

@@ -29,6 +29,23 @@ jobs:
         run: cargo test --release -p tbs --features builtin-rules
       - name: Word add-in, 64-bit Office
         run: cargo build --release -p tbs-word
+      - name: Word add-in, COM tests (class factory, ribbon, callbacks)
+        run: cargo test --release -p tbs-word
+      - name: Word add-in, registration for the current user
+        shell: pwsh
+        run: |
+          $dll = (Resolve-Path target/release/thai_braille_studio_word.dll).Path
+          $p = Start-Process regsvr32 -ArgumentList "/s", "`"$dll`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "regsvr32 failed: $($p.ExitCode)" }
+          $clsid = "{29952406-ACBF-4137-B2B7-BCF2DF499865}"
+          $server = (Get-ItemProperty "HKCU:\Software\Classes\CLSID\$clsid\InprocServer32")."(default)"
+          if ($server -ne $dll) { throw "InprocServer32 is '$server'" }
+          $addin = Get-ItemProperty "HKCU:\Software\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1"
+          if ($addin.LoadBehavior -ne 3) { throw "LoadBehavior is $($addin.LoadBehavior)" }
+          "registered: $server, LoadBehavior $($addin.LoadBehavior), $($addin.FriendlyName)"
+          $p = Start-Process regsvr32 -ArgumentList "/s", "/u", "`"$dll`"" -Wait -PassThru
+          if (Test-Path "HKCU:\Software\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1") { throw "not unregistered" }
+          "unregistered"
       - name: Word add-in, 32-bit Office
         run: cargo build --release -p tbs-word --target i686-pc-windows-msvc
       - name: Main program
