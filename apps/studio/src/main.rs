@@ -46,7 +46,7 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, set: String, width:
             cache.insert(set.clone(), rs);
         }
         let rs = cache.get_mut(&set).unwrap();
-        let opts = document::Options { width, lines, thai_music };
+        let opts = document::Options { width, lines, thai_music, base: std::path::Path::new(&path).parent().map(|p| p.to_path_buf()), ..Default::default() };
         let kind = match document::kind_of(&name, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",

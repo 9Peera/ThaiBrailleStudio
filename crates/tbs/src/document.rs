@@ -15,17 +15,33 @@ pub enum Kind {
     ThaiMusic,
 }
 
-/// Page size and how to read the file.
+/// Page size, layout and how to read the file.
 #[derive(Clone, Debug)]
 pub struct Options {
+    /// The text area: cells per line, lines per page (they replace the profile's).
     pub width: usize,
     pub lines: usize,
     /// Read a text file as Thai traditional notation.
     pub thai_music: bool,
+    /// Page numbers, print pages, running head, formatting, tables, notes, book.
+    pub profile: crate::format::Profile,
+    /// The folder of the document: pictures of [[ภาพนูน …]] markers are found from it.
+    pub base: Option<std::path::PathBuf>,
 }
 
 impl Default for Options {
-    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false } }
+    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None } }
+}
+
+/// A document laid out: its pages, what to check before printing, what the formatting did.
+#[derive(Clone, Debug, Default)]
+pub struct Laid {
+    pub pages: Vec<Vec<String>>,
+    /// Page labels as printed ("12", "ก2", "" for a cover), one per page.
+    pub labels: Vec<String>,
+    pub volumes: usize,
+    pub checks: Vec<String>,
+    pub report: String,
 }
 
 /// The kind of a file, by its name, else by its content.
@@ -45,28 +61,60 @@ pub fn kind_of(name: &str, bytes: &[u8], thai_music: bool) -> Kind {
 /// wrapped at a blank cell to the page width, and the braille page number stands at the right of the last
 /// line of each page, as in literary braille; the music in a text is laid out to the same width.
 pub fn pages(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Result<Vec<Vec<String>>, String> {
+    layout(set, name, bytes, opts).map(|l| l.pages)
+}
+
+/// A file laid out on braille pages (see [`pages`]), with the checks and the formatting report.
+pub fn layout(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Result<Laid, String> {
     let (width, lines) = (opts.width.max(10), opts.lines.max(3));
     set.set_music_width(width);
+    let simple = |pages: Vec<Vec<String>>| Laid { labels: (1..=pages.len()).map(|n| n.to_string()).collect(), volumes: 1, pages, ..Default::default() };
     match kind_of(name, bytes, opts.thai_music) {
         Kind::Music => {
             let score = music::read(bytes, name)?;
-            Ok(set.music_pages(&score, width, lines))
+            Ok(simple(set.music_pages(&score, width, lines)))
         }
         Kind::ThaiMusic => {
             let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
             let cells = set.translate(&format!("<โน้ตไทย>{text}</โน้ตไทย>")).cells;
             let blocks = cells.lines().map(|l| music::Block { lines: vec![l.to_string()], ..Default::default() }).collect();
-            Ok(music::paginate(blocks, width, lines, "", false))
+            Ok(simple(music::paginate(blocks, width, lines, "", false)))
         }
-        Kind::Text => Ok(text(set, &decode(bytes), opts)),
+        Kind::Text => {
+            let mut o = opts.clone();
+            o.profile.markdown = o.profile.markdown || name.to_ascii_lowercase().ends_with(".md");
+            Ok(text_layout(set, &decode(bytes), &o))
+        }
     }
 }
 
 /// The braille pages of a text (with the music and mathematics in it).
 pub fn text(set: &mut RuleSet, text: &str, opts: &Options) -> Vec<Vec<String>> {
+    text_layout(set, text, opts).pages
+}
+
+/// A text laid out by the page layout (format::layout): paragraphs, headings, page numbers, print pages,
+/// tables, notes, tactile graphics, books.
+pub fn text_layout(set: &mut RuleSet, text: &str, opts: &Options) -> Laid {
     let (width, lines) = (opts.width.max(10), opts.lines.max(3));
     set.set_music_width(width);
-    text_pages(&set.translate(&text.replace("\r\n", "\n")).cells, width, lines)
+    let p = crate::format::Profile { cells: width, lines, ..opts.profile.clone() };
+    let set: &RuleSet = set;
+    let words = if set.has_lexicon() { set } else { crate::builtin::lexicon().unwrap_or(set) };
+    let base = opts.base.clone();
+    let caption = |t: &str, w: usize| -> Vec<String> {
+        let c: Vec<char> = set.translate(t).cells.chars().collect();
+        c.chunks(w.max(1)).map(|x| x.iter().collect()).collect()
+    };
+    let graphics = |args: &str, w: usize| crate::tactile::marker_graphic(args, w, lines, base.as_deref(), &caption);
+    let f = crate::format::layout(set, words, &text.replace("\r\n", "\n"), &p, &graphics);
+    Laid {
+        pages: f.pages.iter().map(|pg| pg.lines.clone()).collect(),
+        labels: f.pages.iter().map(|pg| pg.label.clone()).collect(),
+        volumes: f.volumes.len(),
+        checks: f.checks.iter().map(|c| c.what.clone()).collect(),
+        report: f.report,
+    }
 }
 
 /// Text from bytes: UTF-8 (with or without a byte order mark), UTF-16 with a byte order mark, else Thai

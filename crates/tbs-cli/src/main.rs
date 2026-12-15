@@ -124,12 +124,33 @@ fn main() {
             if let Some(v) = opt("--title") { p.book.title = v; }
             if let Some(v) = opt("--author") { p.book.author = v; }
             let words = if set.has_lexicon() { None } else { Some(load("th/lexicon")) };
-            let f = layout(&set, words.as_ref().unwrap_or(&set), &text, &p, &no_graphics);
+            let base = std::path::Path::new(path).parent().map(|x| x.to_path_buf());
+            let lines = p.lines;
+            let graphics = |args: &str, w: usize| tbs::tactile::marker_graphic(args, w, lines, base.as_deref(), &|t: &str, w: usize| {
+                let c = set.translate(t).cells;
+                c.chars().collect::<Vec<_>>().chunks(w.max(1)).map(|x| x.iter().collect()).collect()
+            });
+            let f = layout(&set, words.as_ref().unwrap_or(&set), &text, &p, &graphics);
             for c in &f.checks { eprintln!("ตรวจ: {}{}", if c.page.is_empty() { String::new() } else { format!("[{}] ", c.page) }, c.what); }
             if !f.report.is_empty() { eprintln!("จัดรูปแบบ: {}", f.report); }
             let out = if flag("--brf") { to_brf(&f.pages) } else if flag("--pef") { to_pef(&f, p.cells, p.lines, &p.book.title, "th", false, "2026-12-15") }
                 else { f.pages.iter().map(|pg| format!("── หน้า {} (เล่ม {}) ──\n{}", if pg.label.is_empty() { "ปก".into() } else { pg.label.clone() }, pg.volume, pg.lines.join("\n"))).collect::<Vec<_>>().join("\n") + "\n" };
             match opt("-o") { Some(o) => std::fs::write(&o, out).unwrap(), None => { let _ = std::io::stdout().lock().write_all(out.as_bytes()); } }
+        }
+        Some("tactile") if args.len() >= 2 => {
+            // tbs tactile <picture> [--cells n] [--lines n] [--options "แบบ=เส้น หนา=1 …"] [--eight-dot] [--preview out.png]
+            use tbs::tactile::*;
+            let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+            let img = Gray::load(std::path::Path::new(&args[1])).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+            let (o, _) = Options::parse(&opt("--options").unwrap_or_default()).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+            let cells = opt("--cells").and_then(|x| x.parse().ok()).unwrap_or(30);
+            let lines = opt("--lines").and_then(|x| x.parse().ok()).unwrap_or(20);
+            let eight = args.iter().any(|a| a == "--eight-dot");
+            let rows = to_cells(&img, &o, cells, lines, eight);
+            let dots = to_dots(&img, &o, cells * 2, lines * if eight { 4 } else { 3 }, 3.1, 10.0 / if eight { 4.0 } else { 3.0 });
+            eprintln!("ผลภาพนูน: {}", dots.describe(0.0));
+            if let Some(p) = opt("--preview") { std::fs::write(p, dots.preview(6).png()).ok(); }
+            println!("{}", rows.join("\n"));
         }
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}

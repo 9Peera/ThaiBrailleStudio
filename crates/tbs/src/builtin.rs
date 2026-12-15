@@ -29,3 +29,9 @@ pub fn describe(name: &str) -> String {
         .map(|d| d.trim_matches('"').to_string())
         .unwrap_or_else(|| name.to_string())
 }
+
+/// The Thai lexicon (rules/th/lexicon), loaded once: word boundaries for line breaks with any rule set.
+pub fn lexicon() -> Option<&'static RuleSet> {
+    static L: std::sync::OnceLock<Option<RuleSet>> = std::sync::OnceLock::new();
+    L.get_or_init(|| load("th/lexicon").ok()).as_ref()
+}

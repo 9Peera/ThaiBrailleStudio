@@ -206,7 +206,7 @@ impl AddIn_Impl {
     fn translate_document(&self) -> Result<()> {
         let app = self.app()?;
         let text = word::document_text(&app)?;
-        let pages = self.with_set(|rs, s| tbs::document::text(rs, &text, &tbs::document::Options { width: s.width, lines: s.lines, thai_music: false }))?;
+        let pages = self.with_set(|rs, s| tbs::document::text(rs, &text, &tbs::document::Options { width: s.width, lines: s.lines, ..Default::default() }))?;
         let name = word::get(&word::object(&app, "ActiveDocument", vec![])?, "Name", vec![]).ok()
             .and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| "เอกสาร".into());
         word::braille_document(&app, &pages, &format!("{name} (อักษรเบรลล์)"))?;
@@ -224,7 +224,7 @@ impl AddIn_Impl {
         let bytes = std::fs::read(&path).map_err(|e| windows::core::Error::new(E_POINTER, format!("เปิด {path} ไม่ได้: {e}")))?;
         let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let thai = name.to_ascii_lowercase().ends_with(".txt");
-        let pages = self.with_set(|rs, s| tbs::document::pages(rs, &name, &bytes, &tbs::document::Options { width: s.width, lines: s.lines, thai_music: thai }))?
+        let pages = self.with_set(|rs, s| tbs::document::pages(rs, &name, &bytes, &tbs::document::Options { width: s.width, lines: s.lines, thai_music: thai, ..Default::default() }))?
             .map_err(|e| windows::core::Error::new(E_POINTER, e))?;
         word::braille_document(&app, &pages, &format!("{name} (อักษรเบรลล์)"))?;
         self.state.borrow_mut().last = Some((pages, name));
