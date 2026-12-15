@@ -1,5 +1,5 @@
 description = "อักษรเบรลล์ภาษาอังกฤษ EBAE (English Braille American Edition) เกรด 1"
-include = ["th/symbols", "en/ebae-g1-chars", "en/ebae-g1-marks", "en/ebae-common"]
+include = ["th/symbols", "en/ebae-g1-chars", "en/ebae-common"]
 exceptions = ["en/ebae-g1-words"]
 
 [classes]

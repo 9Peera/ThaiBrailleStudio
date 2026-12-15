@@ -1,2 +1,2 @@
-include = ["sets/th-g2-ueb-g2"]
+include = ["sets/th-g0-ebae-g1"]
 exceptions = ["_mtry"]

@@ -1,5 +1,5 @@
 description = "อักษรเบรลล์คอมพิวเตอร์ (computer braille) อักขระละ 1 เซลล์"
-include = ["th/symbols", "en/comp-chars", "en/comp-marks"]
+include = ["th/chars", "th/symbols", "en/comp-chars"]
 exceptions = ["en/comp-words"]
 
 [capitals]
@@ -15,6 +15,17 @@ sp = " \t"
 
 [chars]
 "\\" = "1256"
+# เลขไทยไม่มีเครื่องหมายตัวเลข
+"๐" = "245"
+"๑" = "1"
+"๒" = "12"
+"๓" = "14"
+"๔" = "145"
+"๕" = "15"
+"๖" = "124"
+"๗" = "1245"
+"๘" = "125"
+"๙" = "24"
 
 # ตัวเลขในอักษรเบรลล์คอมพิวเตอร์ไม่มีเครื่องหมายตัวเลข ยกเว้นเลขหลักเดียวที่อยู่ลำพัง
 [[rule]]
@@ -47,9 +58,6 @@ braille = "456 $1"
 before = "{sp}"
 after = "{sp}"
 
-[[rule]]
-match = "({thaidigit}+)"
-braille = "$1"
 
 # ขีดที่มีช่องว่าง (หรือขอบข้อความ) ทั้งสองข้าง
 
@@ -77,20 +85,3 @@ braille = "456-36"
 before = "{sp}"
 after = "{sp}"
 
-# จุดหลังคำไทยเป็นไปตามกฎไทย (ไม่ใช่จุดคอมพิวเตอร์ 4-6)
-[[rule]]
-match = "."
-braille = "256"
-before = "{thai}"
-
-[[rule]]
-match = "."
-braille = "456-256"
-before = "{thai}{thai}{thai}{thai}{thai}"
-after = "$"
-
-[[rule]]
-match = "."
-braille = "456-256"
-before = "{thai}{thai}{thai}{thai}{thai}"
-after = "{ws}"

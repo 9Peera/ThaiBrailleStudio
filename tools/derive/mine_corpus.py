@@ -11,7 +11,7 @@ import gzip, json, subprocess, sys, pathlib, argparse
 root = pathlib.Path(__file__).resolve().parents[2]
 ap = argparse.ArgumentParser()
 for a in ['table', 'set', 'out']: ap.add_argument(a)
-ap.add_argument('rounds', nargs='?', type=int, default=3); ap.add_argument('--include', default='th/g1')
+ap.add_argument('rounds', nargs='?', type=int, default=3); ap.add_argument('--include', default='th/chars')
 A = ap.parse_args()
 LOU, TABLES = '/home/claude/llinst', '/home/claude/brailletranslation/data/tables'
 def dots(s): return '-'.join(''.join(str(i + 1) for i in range(8) if (ord(c) - 0x2800) >> i & 1) or '0' for c in s)
