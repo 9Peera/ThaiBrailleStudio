@@ -6,6 +6,7 @@
 //!                                        compares with the golden corpus of version 0.3.0
 
 use flate2::read::GzDecoder;
+use std::io::Write;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -31,8 +32,9 @@ fn main() {
         Some("translate") if args.len() >= 3 => {
             let set = load(&args[1]);
             let t = set.translate(&args[2..].join(" "));
-            println!("{}", t.cells);
-            println!("{}", cells::dots_of(&t.cells));
+            // a closed pipe (| head) ends the program quietly
+            let mut o = std::io::stdout().lock();
+            if writeln!(o, "{}", t.cells).and_then(|_| writeln!(o, "{}", cells::dots_of(&t.cells))).is_err() { std::process::exit(0); }
         }
         Some("examples") if args.len() >= 2 => {
             // each example is checked against the rules of the file it is written in
@@ -59,7 +61,7 @@ fn main() {
             for line in stdin.lock().lines() {
                 let line = line.unwrap();
                 let t = set.translate(&line);
-                println!("{}", serde_json::json!({"text": line, "dots": cells::dots_of(&t.cells), "sources": t.sources}));
+                if writeln!(std::io::stdout().lock(), "{}", serde_json::json!({"text": line, "dots": cells::dots_of(&t.cells), "sources": t.sources})).is_err() { std::process::exit(0); }
             }
         }
         _ => {

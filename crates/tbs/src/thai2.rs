@@ -51,8 +51,12 @@ pub struct ThaiG2 {
     words: HashMap<Vec<char>, String>,
     attached: HashMap<Vec<char>, String>,
     phrases: HashMap<Vec<char>, String>,
-    lexicon: HashSet<Vec<char>>,
-    max_word: usize,
+    /// Dictionary words (and words with a contraction) for word segmentation.
+    lexicon: Trie,
+    /// The texts of `parts`, to find them in one walk.
+    part_trie: Trie,
+    /// Rhymes by the first character after the initial (index into `rhymes`).
+    rhyme_index: HashMap<char, Vec<usize>>,
     max_entry: usize,
     /// Kinds in use (all when empty).
     pub kinds: Vec<String>,
@@ -79,6 +83,46 @@ fn unit2(a: char, b: char) -> bool {
 
 pub type Spans = BTreeMap<usize, Span>;
 
+const LEX: u8 = 1;
+const CONTRACTED: u8 = 2;
+
+/// A character trie: finds every dictionary word that starts at a position in one walk.
+#[derive(Clone, Debug)]
+struct Trie { nodes: Vec<TrieNode> }
+#[derive(Clone, Debug, Default)]
+struct TrieNode { next: Vec<(char, u32)>, flags: u8 }
+
+impl Default for Trie { fn default() -> Self { Trie { nodes: vec![TrieNode::default()] } } }
+
+impl Trie {
+    fn insert(&mut self, w: &[char], flags: u8) {
+        let mut n = 0usize;
+        for &c in w {
+            n = match self.nodes[n].next.binary_search_by(|e| e.0.cmp(&c)) {
+                Ok(k) => self.nodes[n].next[k].1 as usize,
+                Err(k) => {
+                    let id = self.nodes.len();
+                    self.nodes.push(TrieNode::default());
+                    self.nodes[n].next.insert(k, (c, id as u32));
+                    id
+                }
+            };
+        }
+        self.nodes[n].flags |= flags;
+    }
+    /// Calls `f(length, flags)` for every word that is a prefix of `s`.
+    fn walk(&self, s: &[char], mut f: impl FnMut(usize, u8)) {
+        let mut n = 0usize;
+        for (i, c) in s.iter().enumerate() {
+            match self.nodes[n].next.binary_search_by(|e| e.0.cmp(c)) {
+                Ok(k) => n = self.nodes[n].next[k].1 as usize,
+                Err(_) => return,
+            }
+            if self.nodes[n].flags != 0 { f(i + 1, self.nodes[n].flags); }
+        }
+    }
+}
+
 impl ThaiG2 {
     pub fn is_empty(&self) -> bool { self.rhymes.is_empty() && self.parts.is_empty() && self.words.is_empty() && self.attached.is_empty() && self.phrases.is_empty() }
 
@@ -86,7 +130,9 @@ impl ThaiG2 {
         let p: Vec<char> = pattern.chars().collect();
         let dash = p.iter().position(|&c| c == '-').ok_or_else(|| format!("rhyme {pattern:?}: no '-' for the initial"))?;
         let lead = match dash { 0 => None, 1 if is_lead(p[0]) => Some(p[0]), _ => return Err(format!("rhyme {pattern:?}: only a leading vowel may stand before '-'")) };
-        self.rhymes.push(Rhyme { lead, rest: p[dash + 1..].to_vec(), cells, before, tone_free });
+        let rest = p[dash + 1..].to_vec();
+        if let Some(&c) = rest.first() { self.rhyme_index.entry(c).or_default().push(self.rhymes.len()); }
+        self.rhymes.push(Rhyme { lead, rest, cells, before, tone_free });
         Ok(())
     }
     fn add(map: &mut HashMap<Vec<char>, String>, max: &mut usize, text: &str, cells: String) {
@@ -94,15 +140,17 @@ impl ThaiG2 {
         *max = (*max).max(t.len());
         map.insert(t, cells);
     }
-    pub(crate) fn add_part(&mut self, text: &str, cells: String) { Self::add(&mut self.parts, &mut self.max_entry, text, cells) }
-    pub(crate) fn add_word(&mut self, text: &str, cells: String) { self.add_lex(text); Self::add(&mut self.words, &mut self.max_entry, text, cells) }
-    pub(crate) fn add_attached(&mut self, text: &str, cells: String) { self.add_lex(text); Self::add(&mut self.attached, &mut self.max_entry, text, cells) }
-    pub(crate) fn add_phrase(&mut self, text: &str, cells: String) { Self::add(&mut self.phrases, &mut self.max_entry, text, cells) }
+    pub(crate) fn add_part(&mut self, text: &str, cells: String) { self.part_trie.insert(&text.chars().collect::<Vec<_>>(), LEX); Self::add(&mut self.parts, &mut self.max_entry, text, cells) }
+    pub(crate) fn add_word(&mut self, text: &str, cells: String) { self.add_contracted(text); Self::add(&mut self.words, &mut self.max_entry, text, cells) }
+    pub(crate) fn add_attached(&mut self, text: &str, cells: String) { self.add_contracted(text); Self::add(&mut self.attached, &mut self.max_entry, text, cells) }
+    pub(crate) fn add_phrase(&mut self, text: &str, cells: String) { self.add_contracted(text); Self::add(&mut self.phrases, &mut self.max_entry, text, cells) }
     pub(crate) fn add_lex(&mut self, w: &str) {
         let w: Vec<char> = w.chars().collect();
-        if w.is_empty() { return; }
-        self.max_word = self.max_word.max(w.len());
-        self.lexicon.insert(w);
+        if !w.is_empty() { self.lexicon.insert(&w, LEX); }
+    }
+    fn add_contracted(&mut self, w: &str) {
+        let w: Vec<char> = w.chars().collect();
+        if !w.is_empty() { self.lexicon.insert(&w, LEX | CONTRACTED); }
     }
     fn on(&self, kind: &str) -> bool { self.kinds.is_empty() || self.kinds.iter().any(|k| k == kind) }
 
@@ -119,13 +167,12 @@ impl ThaiG2 {
                 let c = (cu, cw, ck, i);
                 if best[j].map_or(true, |o| (c.0, c.1, c.2) < (o.0, o.1, o.2)) { best[j] = Some(c); }
             };
-            for j in i + 1..=n.min(i + self.max_word) {
-                let t = &text[a + i..a + j];
-                // a word with a contraction costs nothing: a compound in the dictionary (ไม่ต้อง) is
-                // split so that its contracted words are found (ไม่|ต้อง)
-                if self.words.contains_key(t) || self.attached.contains_key(t) || self.phrases.contains_key(t) { relax(j, u, w, k - 1); }
-                else if self.lexicon.contains(t) { relax(j, u, w + 1, k); }
-            }
+            // every dictionary word starting here, in one walk down the trie; a word with a contraction
+            // costs nothing: a compound in the dictionary (ไม่ต้อง) is split so that its contracted
+            // words are found (ไม่|ต้อง)
+            self.lexicon.walk(&text[a + i..b], |len, flags| {
+                if flags & CONTRACTED != 0 { relax(i + len, u, w, k - 1); } else { relax(i + len, u, w + 1, k); }
+            });
             // a character no word covers; marks that cannot start a word go with it
             let mut j = i + 1;
             while j < n && attaches(text[a + j]) { j += 1; }
@@ -216,7 +263,9 @@ impl ThaiG2 {
             }
         }
         if self.on("part") && (i == a || !is_lead(text[i - 1])) {
-            if let Some((e, c)) = longest(&self.parts, false) {
+            let mut best = None;
+            self.part_trie.walk(&text[i..b], |len, _| best = Some(i + len));
+            if let Some((e, c)) = best.and_then(|e| self.parts.get(&text[i..e]).map(|c| (e, c.clone()))) {
                 if e >= text.len() || !attaches(text[e]) {
                     return Some(Span { end: e, pieces: vec![Piece::Cells(c)], kind: "part" });
                 }
@@ -224,6 +273,13 @@ impl ThaiG2 {
         }
         if self.on("rhyme") { return self.rhyme_at(text, a, b, i, cuts); }
         None
+    }
+
+    /// Rhymes whose rest can start at `r`: by the character there, or the one after a tone mark there.
+    fn candidates<'s>(&'s self, text: &[char], r: usize, b: usize) -> impl Iterator<Item = &'s Rhyme> + 's {
+        let first = text.get(r).filter(|_| r < b).and_then(|c| self.rhyme_index.get(c));
+        let second = if r + 1 < b && is_tone(text[r]) { self.rhyme_index.get(&text[r + 1]) } else { None };
+        first.into_iter().flatten().chain(second.into_iter().flatten()).map(move |&k| &self.rhymes[k])
     }
 
     fn rhyme_at(&self, text: &[char], a: usize, b: usize, i: usize, cuts: &HashSet<usize>) -> Option<Span> {
@@ -250,7 +306,7 @@ impl ThaiG2 {
             for n in 1..=2 {
                 let u = i + 1 + n;
                 if u > b || !text[i + 1..u].iter().all(|&x| is_consonant(x)) { break; }
-                for rh in self.rhymes.iter().filter(|r| r.lead == Some(c)) {
+                for rh in self.candidates(text, u, b).filter(|r| r.lead == Some(c)) {
                     if let Some((e, tone)) = rest(u, rh) {
                         let mut pieces = vec![];
                         if rh.before {
@@ -273,7 +329,7 @@ impl ThaiG2 {
             if i + 1 < b && unit2(c, text[i + 1]) && !after_vowel { units.push(i + 2); }
             units.push(i + 1);
             for u in units {
-                for rh in self.rhymes.iter().filter(|r| r.lead.is_none()) {
+                for rh in self.candidates(text, u, b).filter(|r| r.lead.is_none()) {
                     if let Some((e, tone)) = rest(u, rh) {
                         let mut pieces = vec![];
                         if rh.before { pieces.push(Piece::Cells(rh.cells.clone())); }
