@@ -1,3 +1,2 @@
-description = "ไทยเกรด 2 กับ ebae-g1"
-include = ["th/g2", "th/chars", "th/symbols", "en/ebae-g1-chars", "sets/th-g2-ebae-g1-marks", "en/ebae-g1"]
-exceptions = ["sets/th-g2-ebae-g1-text"]
+description = "ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ ebae-g1"
+include = ["sets/th-g1-ebae-g1", "th/lexicon", "th/std2559-g2"]

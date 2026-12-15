@@ -1,2 +1,0 @@
-description = "ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ comp"
-include = ["sets/th-g1-comp", "th/lexicon", "th/std2559-g2"]

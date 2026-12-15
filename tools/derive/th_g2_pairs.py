@@ -24,7 +24,7 @@ def old(texts):
     return [dots(x) for x in o[:len(texts)]]
 gold = dict(zip(pairs, old(pairs)))
 tbs = str(root / 'target/release/tbs')
-def run(texts, rules='th/g2'):
+def run(texts, rules='th/g2-v03'):
     p = subprocess.run([tbs, 'batch', rules], input='\n'.join(texts) + '\n', capture_output=True, text=True, cwd=root)
     return [json.loads(l) for l in p.stdout.splitlines()]
 out = root / 'rules/th/g2-context.toml'
@@ -40,7 +40,7 @@ def write(path=out, extra=None):
     path.write_text('\n'.join(L), encoding='utf-8')
 write()
 try_file, set_file = root / 'rules/th/_ctry.toml', root / 'rules/th/_g2ctry.toml'
-set_file.write_text('include = ["th/g2"]\nexceptions = ["th/_ctry"]\n', encoding='utf-8')
+set_file.write_text('include = ["th/g2-v03"]\nexceptions = ["th/_ctry"]\n', encoding='utf-8')
 for r in range(ROUNDS):
     res = run(pairs)
     wrong = {}

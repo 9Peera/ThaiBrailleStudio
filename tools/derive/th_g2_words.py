@@ -19,7 +19,7 @@ words = [w for w in alone if ' ' not in w]
 out_file = root / 'rules/th/g2-words.toml'
 
 def run(texts):
-    p = subprocess.run([str(root / 'target/release/tbs'), 'batch', 'th/g2'], input='\n'.join(texts) + '\n',
+    p = subprocess.run([str(root / 'target/release/tbs'), 'batch', 'th/g2-v03'], input='\n'.join(texts) + '\n',
                        capture_output=True, text=True, cwd=root)
     return [json.loads(l)['dots'] for l in p.stdout.splitlines()]
 
@@ -58,7 +58,7 @@ def old(texts):
     return [dots(x) for x in o[:len(texts)]]
 
 def first_diff(w):
-    p = subprocess.run([str(root / 'target/release/tbs'), 'batch', 'th/g2'], input=w + '\n', capture_output=True, text=True, cwd=root)
+    p = subprocess.run([str(root / 'target/release/tbs'), 'batch', 'th/g2-v03'], input=w + '\n', capture_output=True, text=True, cwd=root)
     j = json.loads(p.stdout); a = j['dots'].split('-'); b = alone[w].split('-'); src = j['sources']
     i = 0
     while i < min(len(a), len(b)) and a[i] == b[i]: i += 1
@@ -97,7 +97,7 @@ for rnd in range(int(sys.argv[2]) if len(sys.argv) > 2 else 3):
 # changes where the next match starts (ศึกษา|นอก, not ศึกษ|านอก). Pieces of words that are still
 # wrong are tried one at a time; a piece is kept when it fixes more words than it breaks.
 try_file, set_file = root / 'rules/th/_try.toml', root / 'rules/th/_g2try.toml'
-set_file.write_text('include = ["th/g2"]\nexceptions = ["th/_try"]\n', encoding='utf-8')
+set_file.write_text('include = ["th/g2-v03"]\nexceptions = ["th/_try"]\n', encoding='utf-8')
 def check_with(entry, ws):
     c, (a, f) = entry
     L = ['include = ["th/g1-rules"]', '[[rule]]', f'match = "{c}"', f'braille = "{a}"']

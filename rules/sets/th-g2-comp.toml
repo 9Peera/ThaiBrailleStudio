@@ -1,19 +1,2 @@
-description = "ไทยเกรด 2 กับ comp"
-include = ["th/g2", "th/chars", "th/symbols", "en/comp-chars", "sets/th-g2-comp-marks", "en/comp"]
-exceptions = ["sets/th-g2-comp-text"]
-
-[classes]
-ws = " \t"
-
-# จุดหลังคำไทยยาวตั้งแต่ 5 ตัวอักษร ตามด้วยช่องว่างหรือท้ายข้อความ (ไทยเกรด 1 และ 2)
-[[rule]]
-match = "."
-braille = "456-256"
-before = "{thai}{thai}{thai}{thai}{thai}"
-after = "$"
-
-[[rule]]
-match = "."
-braille = "456-256"
-before = "{thai}{thai}{thai}{thai}{thai}"
-after = "{ws}"
+description = "ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ comp"
+include = ["sets/th-g1-comp", "th/lexicon", "th/std2559-g2"]

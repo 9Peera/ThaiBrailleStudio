@@ -1,3 +1,2 @@
-description = "ไทยเกรด 2 กับอังกฤษ UEB เกรด 1"
+description = "ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 1"
 include = ["th/g2"]
-exceptions = ["th/g2-text-marks", "sets/th-g2-ueb-g1-text"]
