@@ -93,6 +93,44 @@ fn main() {
             let cells = set.translate(&text.replace("\r\n", "\n")).cells;
             write_braille(Err(cells), args.iter().any(|a| a == "--brf"), opt("-o"));
         }
+        Some("layout") if args.len() >= 3 => {
+            // tbs layout <rules> <text file> [--paper id] [--cells n --lines n] [--page-numbers topleft|topright|bottomright|none]
+            //            [--print-pages corner|line|both|none] [--running-head text] [--original] [--notes paragraph|chapter|end|inline]
+            //            [--tables auto|columns|listed] [--cover --contents --volume-pages n --title t --author a]
+            //            [--brf | --pef] [-o file]
+            use tbs::format::*;
+            let set = load(&args[1]);
+            let path = &args[2];
+            let text = tbs::document::decode(&std::fs::read(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); std::process::exit(2) }));
+            let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+            let flag = |name: &str| args.iter().any(|a| a == name);
+            let mut p = Profile::default();
+            if let Some(id) = opt("--paper") {
+                let paper = tbs::paper::file_papers().into_iter().find(|x| x.id == id).unwrap_or_else(|| { eprintln!("no paper {id}"); std::process::exit(2) });
+                p.cells = paper.text_cells(); p.lines = paper.text_lines();
+            }
+            if let Some(n) = opt("--cells").and_then(|x| x.parse().ok()) { p.cells = n; }
+            if let Some(n) = opt("--lines").and_then(|x| x.parse().ok()) { p.lines = n; }
+            if let Some(v) = opt("--page-numbers") { p.page_numbers = match v.as_str() { "topright" => PageNumbers::TopRight, "bottomright" => PageNumbers::BottomRight, "none" => PageNumbers::None, _ => PageNumbers::TopLeft }; }
+            if let Some(v) = opt("--print-pages") { p.print_pages = match v.as_str() { "line" => PrintPages::Line, "both" => PrintPages::Both, "none" => PrintPages::None, _ => PrintPages::Corner }; }
+            if let Some(v) = opt("--running-head") { p.running_head = v; }
+            if let Some(v) = opt("--notes") { p.notes = match v.as_str() { "chapter" => Notes::Chapter, "end" => Notes::End, "inline" => Notes::Inline, _ => Notes::Paragraph }; }
+            if let Some(v) = opt("--tables") { p.tables = match v.as_str() { "columns" => Tables::Columns, "listed" => Tables::Listed, _ => Tables::Auto }; }
+            if flag("--original") { p.mode = Mode::Original; }
+            p.markdown = path.ends_with(".md");
+            p.book.cover = flag("--cover");
+            p.book.contents = flag("--contents");
+            if let Some(n) = opt("--volume-pages").and_then(|x| x.parse().ok()) { p.book.volume_pages = n; }
+            if let Some(v) = opt("--title") { p.book.title = v; }
+            if let Some(v) = opt("--author") { p.book.author = v; }
+            let words = if set.has_lexicon() { None } else { Some(load("th/lexicon")) };
+            let f = layout(&set, words.as_ref().unwrap_or(&set), &text, &p, &no_graphics);
+            for c in &f.checks { eprintln!("ตรวจ: {}{}", if c.page.is_empty() { String::new() } else { format!("[{}] ", c.page) }, c.what); }
+            if !f.report.is_empty() { eprintln!("จัดรูปแบบ: {}", f.report); }
+            let out = if flag("--brf") { to_brf(&f.pages) } else if flag("--pef") { to_pef(&f, p.cells, p.lines, &p.book.title, "th", false, "2026-12-15") }
+                else { f.pages.iter().map(|pg| format!("── หน้า {} (เล่ม {}) ──\n{}", if pg.label.is_empty() { "ปก".into() } else { pg.label.clone() }, pg.volume, pg.lines.join("\n"))).collect::<Vec<_>>().join("\n") + "\n" };
+            match opt("-o") { Some(o) => std::fs::write(&o, out).unwrap(), None => { let _ = std::io::stdout().lock().write_all(out.as_bytes()); } }
+        }
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
             let set = load(&args[1]);

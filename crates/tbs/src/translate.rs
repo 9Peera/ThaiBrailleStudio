@@ -52,6 +52,27 @@ impl RuleSet {
         t
     }
 
+    /// This set knows Thai words (it has a lexicon): it can find word boundaries for line breaks.
+    pub fn has_lexicon(&self) -> bool { self.thai2.as_ref().map_or(false, |g| g.has_lexicon()) }
+
+    /// Places in `text` (character indices) between two Thai words, where a line may break although there
+    /// is no space (Thai is written without spaces between words).
+    pub fn word_breaks(&self, text: &[char]) -> Vec<usize> {
+        let Some(g) = self.thai2.as_ref() else { return vec![] };
+        let thai = |c: char| ('\u{0e01}'..='\u{0e4e}').contains(&c);
+        let mut out = vec![];
+        let mut i = 0;
+        while i < text.len() {
+            if !thai(text[i]) { i += 1; continue; }
+            let a = i;
+            while i < text.len() && thai(text[i]) { i += 1; }
+            let mut b: Vec<usize> = g.segment(text, a, i).into_iter().filter(|&k| k > a && k < i).collect();
+            b.sort();
+            out.extend(b);
+        }
+        out
+    }
+
     /// The line width of music inside text (rules/music/spans.toml sets 40).
     pub fn set_music_width(&mut self, width: usize) {
         if let Some(m) = self.music.as_mut() { m.width = width; }

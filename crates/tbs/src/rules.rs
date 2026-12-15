@@ -642,7 +642,7 @@ impl RuleSet {
                     let cl = &self.classes[*class];
                     let size: u32 = cl.ranges.iter().map(|(a, b)| (*b as u32).saturating_sub(*a as u32) + 1).sum();
                     if size > 4096 { return None; }
-                    return Some(cl.ranges.iter().flat_map(|(a, b)| (*a..=*b)).collect());
+                    return Some(cl.ranges.iter().flat_map(|(a, b)| *a..=*b).collect());
                 }
                 _ => return None,
             }

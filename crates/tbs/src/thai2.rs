@@ -95,6 +95,7 @@ struct TrieNode { next: Vec<(char, u32)>, flags: u8 }
 impl Default for Trie { fn default() -> Self { Trie { nodes: vec![TrieNode::default()] } } }
 
 impl Trie {
+    fn nodes_len(&self) -> usize { self.nodes.len() }
     fn insert(&mut self, w: &[char], flags: u8) {
         let mut n = 0usize;
         for &c in w {
@@ -152,6 +153,7 @@ impl ThaiG2 {
         let w: Vec<char> = w.chars().collect();
         if !w.is_empty() { self.lexicon.insert(&w, LEX | CONTRACTED); }
     }
+    pub fn has_lexicon(&self) -> bool { self.lexicon.nodes_len() > 1 }
     fn on(&self, kind: &str) -> bool { self.kinds.is_empty() || self.kinds.iter().any(|k| k == kind) }
 
     /// Word boundaries of a run of Thai text `text[a..b]`: dictionary words, fewest unknown characters

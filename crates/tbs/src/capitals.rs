@@ -39,7 +39,7 @@ impl Capitals {
         };
         let kinds: Vec<K> = text.iter().map(|&c| kind(c)).collect();
         let mut marks: BTreeMap<usize, String> = BTreeMap::new();
-        let mut put = |m: &mut BTreeMap<usize, String>, at: usize, cells: &str| m.entry(at).or_default().push_str(cells);
+        let put = |m: &mut BTreeMap<usize, String>, at: usize, cells: &str| m.entry(at).or_default().push_str(cells);
 
         // words: runs of characters other than white space
         let mut words = Vec::new();
@@ -56,7 +56,7 @@ impl Capitals {
         let mut in_passage = vec![false; words.len()];
         if self.passage_words > 0 {
             let mut run: Vec<usize> = Vec::new();
-            let mut close = |run: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, in_passage: &mut Vec<bool>| {
+            let close = |run: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, in_passage: &mut Vec<bool>| {
                 if run.len() >= self.passage_words {
                     let (s, e) = (words[run[0]], words[*run.last().unwrap()]);
                     let first = (s.0..s.1).find(|&j| kinds[j] == K::Upper).unwrap();

@@ -7,10 +7,12 @@
 pub mod builtin;
 pub mod capitals;
 pub mod document;
+pub mod format;
 pub mod cells;
 pub mod music;
 pub mod nemeth;
 pub mod normalize;
+pub mod paper;
 pub mod rules;
 pub mod thai2;
 pub mod translate;
