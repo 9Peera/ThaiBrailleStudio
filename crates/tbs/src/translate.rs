@@ -59,7 +59,8 @@ impl RuleSet {
             Some(c) => c.marks(&chars, &|k, ch| self.in_class(k, ch)),
             None => Default::default(),
         };
-        self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0, false);
+        let spans = match &self.thai2 { Some(g) => g.analyse(&chars), None => Default::default() };
+        self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0, false, &spans);
         for (at, cells) in marks {
             for ch in cells.chars() {
                 out.cells.push(ch);
@@ -110,7 +111,7 @@ impl RuleSet {
     }
 
     /// `marks`: indicator cells to write before a position (capitals); each is written once.
-    fn translate_range(&self, text: &[char], from: usize, to: usize, out: &mut Translation, exclude: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, mut prev_len: usize, capture: bool) -> usize {
+    fn translate_range(&self, text: &[char], from: usize, to: usize, out: &mut Translation, exclude: &mut Vec<usize>, marks: &mut BTreeMap<usize, String>, mut prev_len: usize, capture: bool, spans: &crate::thai2::Spans) -> usize {
         let mut pos = from;
         // rules see the text up to `to` only (a capture is translated on its own)
         let view = &text[..to];
@@ -125,6 +126,19 @@ impl RuleSet {
                 }
             }
             let m1 = out.cells.len();
+            // a Thai grade 2 contraction found before (thai2.rs): its cells, and its text pieces by the rules
+            if let Some(sp) = spans.get(&pos).filter(|s| s.end <= to) {
+                let none = crate::thai2::Spans::new();
+                for p in &sp.pieces {
+                    match p {
+                        crate::thai2::Piece::Cells(c) => for ch in c.chars() { out.cells.push(ch); out.sources.push((pos, sp.end)); },
+                        crate::thai2::Piece::Text(a, b) => { self.translate_range(text, *a, *b, out, exclude, marks, prev_len, false, &none); }
+                    }
+                }
+                prev_len = sp.end - pos;
+                pos = sp.end;
+                continue;
+            }
             // inside a capture, no other rule may wrap the whole capture again (its own rules would then be lost)
             let no_wrap = if capture && pos == from { Some(to) } else { None };
             match self.best_at(view, pos, exclude, prev_len, no_wrap) {
@@ -150,7 +164,7 @@ impl RuleSet {
                             } else if a < b && b <= end {
                                 // a capture is translated without the rule that captured it
                                 exclude.push(ri);
-                                self.translate_range(text, a, b, out, exclude, marks, prev_len, true);
+                                self.translate_range(text, a, b, out, exclude, marks, prev_len, true, spans);
                                 exclude.pop();
                             }
                         }

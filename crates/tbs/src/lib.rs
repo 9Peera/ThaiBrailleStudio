@@ -8,6 +8,7 @@ pub mod capitals;
 pub mod cells;
 pub mod normalize;
 pub mod rules;
+pub mod thai2;
 pub mod translate;
 
 pub use rules::{RuleError, RuleSet};

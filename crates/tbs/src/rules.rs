@@ -85,6 +85,55 @@ struct RuleFile {
     /// `[[pass]]`: after translating, cells `from` become `to` (same number of cells), left to right.
     #[serde(default, rename = "pass")]
     passes: Vec<FilePass>,
+    /// Thai grade 2 of the national standard (see thai2.rs).
+    #[serde(default)]
+    thai_g2: Option<FileThaiG2>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct FileThaiG2 {
+    /// Kinds in use: phrase, attached, word, part, rhyme (all when not given).
+    #[serde(default)]
+    kinds: Option<Vec<String>>,
+    /// Words for word segmentation.
+    #[serde(default)]
+    lexicon: Vec<String>,
+    #[serde(default)]
+    rhyme: Vec<FileRhyme>,
+    #[serde(default)]
+    part: Vec<FileEntry>,
+    #[serde(default)]
+    word: Vec<FileEntry>,
+    #[serde(default)]
+    attached: Vec<FileEntry>,
+    #[serde(default)]
+    phrase: Vec<FileEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileRhyme {
+    pattern: String,
+    braille: String,
+    place: String,
+    #[serde(default)]
+    tone_free: bool,
+    #[serde(default)]
+    example: Option<[String; 2]>,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileEntry {
+    text: String,
+    braille: String,
+    #[serde(default)]
+    example: Option<[String; 2]>,
+    #[serde(default)]
+    note: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -211,6 +260,10 @@ pub struct RuleSet {
     pub(crate) passes: Vec<(Vec<char>, Vec<char>)>,
     by_first: HashMap<char, Vec<usize>>,
     any_first: Vec<usize>,
+    /// Thai grade 2 of the national standard, applied before the rules (see thai2.rs).
+    pub(crate) thai2: Option<crate::thai2::ThaiG2>,
+    /// Examples of `[thai_g2]` entries: (text, dots, file).
+    pub(crate) thai2_examples: Vec<(String, String, String)>,
 }
 
 impl RuleSet {
@@ -296,6 +349,27 @@ impl RuleSet {
             if f.len() != t.len() || f.is_empty() { return Err(RuleError(format!("{name}: [[pass]] from and to need the same number of cells"))); }
             let _ = &p.note;
             self.passes.push((f, t));
+        }
+        if let Some(t) = &file.thai_g2 {
+            let g = self.thai2.get_or_insert_with(Default::default);
+            let cells = |d: &str| crate::cells::cells(d).ok_or_else(|| RuleError(format!("{name}: [thai_g2] bad dots {d:?}")));
+            if let Some(k) = &t.kinds { g.kinds = k.clone(); }
+            for w in &t.lexicon { g.add_lex(w); }
+            for r in &t.rhyme {
+                let before = match r.place.as_str() { "before" => true, "after" => false, p => return err(format!("{name}: rhyme {}: place {p:?} (before or after)", r.pattern)) };
+                g.add_rhyme(&r.pattern, cells(&r.braille)?, before, r.tone_free).map_err(|e| RuleError(format!("{name}: {e}")))?;
+                if let Some([a, b]) = &r.example { self.thai2_examples.push((a.clone(), b.clone(), name.to_string())); }
+                let _ = &r.note;
+            }
+            for (list, kind) in [(&t.part, 0), (&t.word, 1), (&t.attached, 2), (&t.phrase, 3)] {
+                for e in list {
+                    let c = cells(&e.braille)?;
+                    match kind { 0 => g.add_part(&e.text, c), 1 => g.add_word(&e.text, c), 2 => g.add_attached(&e.text, c), _ => g.add_phrase(&e.text, c) }
+                    let [a, b] = e.example.clone().unwrap_or([e.text.clone(), e.braille.clone()]);
+                    self.thai2_examples.push((a, b, name.to_string()));
+                    let _ = &e.note;
+                }
+            }
         }
         if let Some(w) = &file.words {
             self.words = Some(WordBounds { lead: CharClass::parse(&w.lead), trail: CharClass::parse(&w.trail), space: CharClass::parse(&w.space) });
@@ -620,7 +694,11 @@ impl RuleSet {
 
     /// Every example of every rule: (rule source, pattern, text, expected cells).
     pub fn examples(&self) -> Vec<(String, String, String, String)> {
-        self.rules.iter().flat_map(|r| r.examples.iter().map(move |(t, c)| (r.source.clone(), r.pattern.clone(), t.clone(), c.clone()))).collect()
+        let mut v: Vec<_> = self.rules.iter().flat_map(|r| r.examples.iter().map(move |(t, c)| (r.source.clone(), r.pattern.clone(), t.clone(), c.clone()))).collect();
+        for (t, d, src) in &self.thai2_examples {
+            v.push((src.clone(), "[thai_g2]".into(), t.clone(), crate::cells::cells(d).unwrap_or_default()));
+        }
+        v
     }
 }
 
