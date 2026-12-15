@@ -2,7 +2,7 @@
 A line starting with two spaces, or a table row, starts a new paragraph; other lines continue the previous one."""
 import re
 HEADER = re.compile(r'^#[a-j]+\s{3,}u39m5om')
-def paragraphs(path):
+def paragraphs(path, join=''):
     paras, cur = [], None
     for raw in open(path, encoding='latin1'):
         l = raw.rstrip('\r\n').lstrip('\f')
@@ -14,6 +14,6 @@ def paragraphs(path):
             if cur is not None: paras.append(cur)
             cur = l.strip()
         else:
-            cur += l.strip()
+            cur += join + l.strip()
     if cur is not None: paras.append(cur)
     return paras

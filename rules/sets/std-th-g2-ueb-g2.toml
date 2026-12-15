@@ -1,0 +1,3 @@
+description = "ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 2"
+include = ["sets/th-g1-ueb-g2", "th/lexicon", "th/std2559-g2"]
+exceptions = ["en/ueb-g2-std"]
