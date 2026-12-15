@@ -68,16 +68,14 @@ fn main() {
             let words = load(&opt("--words").unwrap_or_else(|| "th/g1".into()));
             let tr = |t: &str| words.translate(t).cells;
             use tbs::music::*;
-            let (blocks, running): (Vec<Block>, String) = if args.iter().any(|a| a == "--thai") {
-                (thai_notation(&src, &tr).lines().map(|l| Block { lines: vec![l.to_string()], center: false }).collect(), String::new())
-            } else {
-                let score = if path.ends_with(".abc") { parse_abc(&src) } else { parse_musicxml(&src) };
-                let running = if score.title.is_empty() { String::new() } else { tr(&score.title) };
-                (tbs::music::blocks(&score, width, &tr), running)
+            let thai = args.iter().any(|a| a == "--thai");
+            let score = if thai { None } else if path.ends_with(".abc") { Some(parse_abc(&src)) } else { Some(parse_musicxml(&src)) };
+            let thai_blocks = || -> Vec<Block> {
+                thai_notation(&src, &tr).lines().map(|l| Block { lines: vec![l.to_string()], ..Default::default() }).collect()
             };
             let text = match lines {
                 Some(n) => {
-                    let pg = paginate(blocks, width, n, &running);
+                    let pg = match &score { Some(s) => pages(s, width, n, &tr), None => paginate(thai_blocks(), width, n, "", false) };
                     if brf {
                         pg.iter().map(|p| p.iter().map(|l| to_brf(l) + "\r\n").collect::<String>()).collect::<Vec<_>>().join("\x0c") + "\x0c"
                     } else {
@@ -85,7 +83,8 @@ fn main() {
                     }
                 }
                 None => {
-                    let out = blocks.into_iter().flat_map(|b| b.lines).collect::<Vec<_>>().join("\n");
+                    let bl = match &score { Some(s) => tbs::music::blocks(s, width, &tr), None => thai_blocks() };
+                    let out = bl.into_iter().flat_map(|b| b.lines).collect::<Vec<_>>().join("\n");
                     format!("{out}\n{}\n", out.lines().map(cells::dots_of).collect::<Vec<_>>().join("\n"))
                 }
             };

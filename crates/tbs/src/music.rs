@@ -73,6 +73,8 @@ pub struct Measure {
     pub number: u32,
     /// Notes carry their start times (MusicXML), so voices may have gaps.
     pub timed: bool,
+    /// A print page turn before this measure: the number of the print page it begins.
+    pub turn: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -96,6 +98,8 @@ pub struct Part {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Score {
     pub title: String,
+    /// The source numbers its print pages (page turns are shown, and the print page on every braille page).
+    pub print_pages: bool,
     pub parts: Vec<Part>,
 }
 
@@ -357,20 +361,52 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
 
 /// Lines that stay together on one braille page (a parallel, a heading); `center` for headings and
 /// signatures, which are centred on the line.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Block { pub lines: Vec<String>, pub center: bool }
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Block {
+    pub lines: Vec<String>,
+    pub center: bool,
+    /// The print page in effect where the block begins.
+    pub print: u32,
+    /// Print page turns inside the block: (part, measure, new print page).
+    pub turns: Vec<(usize, usize, u32)>,
+}
+
+/// Print page state while blocks are written: the part, the current print page, and the turns that take a
+/// page number (on a braille page with two or more turns).
+struct Print<'a> { part: usize, cur: u32, numbered: &'a std::collections::HashSet<(usize, usize)> }
+
+impl Print<'_> {
+    /// The turnover sign 5-25 before measure `k` (with the new page number, numeric indicator and upper
+    /// digits, when `number`), then a space.
+    fn sign(&self, m: Option<&Measure>, k: usize, always_number: bool) -> String {
+        match m.and_then(|m| m.turn) {
+            Some(pg) => {
+                let num = if always_number || self.numbered.contains(&(self.part, k)) { format!("{}{}", d("3456"), upper_num(pg)) } else { String::new() };
+                format!("{}{num}\u{2800}", d("5-25"))
+            }
+            None => String::new(),
+        }
+    }
+}
 
 /// The score as blocks: the title, then for each part its name, its key and time signature, and its music.
 pub fn blocks(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> Vec<Block> {
+    blocks_numbered(score, width, title, &Default::default())
+}
+
+/// Blocks, with the turnover signs of the measures in `numbered` ((part, measure)) followed by the page number.
+fn blocks_numbered(score: &Score, width: usize, title: &dyn Fn(&str) -> String, numbered: &std::collections::HashSet<(usize, usize)>) -> Vec<Block> {
     let mut out: Vec<Block> = vec![];
-    let head = |out: &mut Vec<Block>, t: String| out.push(Block { lines: vec![t], center: true });
-    if !score.title.is_empty() { head(&mut out, title(&score.title)); }
-    for p in &score.parts {
-        if score.parts.len() > 1 && !p.name.is_empty() { head(&mut out, title(&p.name)); }
+    let head = |out: &mut Vec<Block>, t: String, print: u32| out.push(Block { lines: vec![t], center: true, print, ..Default::default() });
+    if !score.title.is_empty() { head(&mut out, title(&score.title), 1); }
+    for (pi, p) in score.parts.iter().enumerate() {
+        // every part starts again from the first print page
+        let mut pr = Print { part: pi, cur: 1, numbered };
+        if score.parts.len() > 1 && !p.name.is_empty() { head(&mut out, title(&p.name), pr.cur); }
         let sig = signature(p.key, p.time);
-        if !sig.is_empty() { head(&mut out, sig); }
+        if !sig.is_empty() { head(&mut out, sig, pr.cur); }
         if p.lower.is_empty() && p.measures.iter().any(|m| m.events.iter().any(|e| matches!(e, Event::Note(n) if n.lyric.is_some()))) {
-            vocal(p, width, title, &mut out);
+            vocal(p, width, title, &mut out, &mut pr);
             continue;
         }
         let mut staves = vec![Staff { ms: &p.measures, sign: String::new(), up: p.bass }];
@@ -379,7 +415,7 @@ pub fn blocks(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> Ve
             staves.push(Staff { ms: &p.lower, sign: d("456-345"), up: true });
             if !p.pedal.is_empty() { staves.push(Staff { ms: &p.pedal, sign: d("45-345"), up: true }); }
         }
-        layout(p, &staves, width, &mut out);
+        layout(p, &staves, width, &mut out, &mut pr);
     }
     out
 }
@@ -388,28 +424,60 @@ pub fn blocks(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> Ve
 /// carries the braille page number at the right (numeric indicator, upper digits) and, from page 2, the
 /// title as a running head centred with at least three blank cells on each side; headings and signatures
 /// are centred; a block (a parallel) is never divided between pages.
+///
+/// When the source numbers its print pages, the first line also carries the print page at the left (5-25,
+/// numeric indicator, upper digits; two or more print pages joined by a hyphen, the numeric indicator not
+/// repeated), and a turnover sign stands at each page turn: with the new page number only when the braille
+/// page has two turns or more (in vocal music always).
 pub fn pages(score: &Score, width: usize, lines: usize, title: &dyn Fn(&str) -> String) -> Vec<Vec<String>> {
     let running = if score.title.is_empty() { String::new() } else { title(&score.title) };
-    paginate(blocks(score, width, title), width, lines, &running)
+    let mut numbered = std::collections::HashSet::new();
+    let mut last = vec![];
+    // the numbers lengthen lines, which can move turns to other braille pages: repeat until it settles
+    for _ in 0..4 {
+        let (pg, turns) = paginate_ex(blocks_numbered(score, width, title, &numbered), width, lines, &running, score.print_pages);
+        let next: std::collections::HashSet<(usize, usize)> = turns.iter().filter(|t| t.len() >= 2).flatten().map(|t| (t.0, t.1)).collect();
+        last = pg;
+        if next == numbered { break; }
+        numbered = next;
+    }
+    last
 }
 
-/// Puts blocks on pages (see [`pages`]); `running` is the running head from page 2.
-pub fn paginate(blocks: Vec<Block>, width: usize, lines: usize, running: &str) -> Vec<Vec<String>> {
+/// Puts blocks on pages (see [`pages`]); `running` is the running head from page 2; `print` shows the print
+/// page of each braille page.
+pub fn paginate(blocks: Vec<Block>, width: usize, lines: usize, running: &str, print: bool) -> Vec<Vec<String>> {
+    paginate_ex(blocks, width, lines, running, print).0
+}
+
+fn paginate_ex(blocks: Vec<Block>, width: usize, lines: usize, running: &str, print: bool) -> (Vec<Vec<String>>, Vec<Vec<(usize, usize, u32)>>) {
     let cap = lines.max(2) - 1;
-    let mut body: Vec<Vec<String>> = vec![vec![]];
+    // per page: lines, print page at the top, turns
+    let mut body: Vec<(Vec<String>, u32, Vec<(usize, usize, u32)>)> = vec![(vec![], blocks.first().map_or(1, |b| b.print.max(1)), vec![])];
     for b in blocks {
         let ls: Vec<String> = b.lines.iter().map(|l| if b.center { center(l, width) } else { l.clone() }).collect();
-        for chunk in ls.chunks(cap) {
-            if body.last().unwrap().len() + chunk.len() > cap { body.push(vec![]); }
-            body.last_mut().unwrap().extend(chunk.iter().cloned());
+        for (ci, chunk) in ls.chunks(cap).enumerate() {
+            if body.last().unwrap().0.len() + chunk.len() > cap { body.push((vec![], b.print.max(1), vec![])); }
+            let pg = body.last_mut().unwrap();
+            if pg.0.is_empty() { pg.1 = b.print.max(1); }
+            pg.0.extend(chunk.iter().cloned());
+            if ci == 0 { pg.2.extend(b.turns.iter().cloned()); }
         }
     }
-    if body.len() > 1 && body.last().unwrap().is_empty() { body.pop(); }
-    body.into_iter().enumerate().map(|(i, b)| {
-        let mut page = vec![top_line(i as u32 + 1, if i == 0 { "" } else { running }, width)];
+    if body.len() > 1 && body.last().unwrap().0.is_empty() { body.pop(); }
+    let turns: Vec<Vec<(usize, usize, u32)>> = body.iter().map(|b| b.2.clone()).collect();
+    let pages = body.into_iter().enumerate().map(|(i, (b, first, t))| {
+        let print_ref = if print {
+            let last = t.iter().map(|x| x.2).max().unwrap_or(first).max(first);
+            let mut s = format!("{}{}{}", d("5-25"), d("3456"), upper_num(first));
+            if last > first { s.push_str(&d("36")); s.push_str(&upper_num(last)); }
+            s
+        } else { String::new() };
+        let mut page = vec![top_line(i as u32 + 1, if i == 0 { "" } else { running }, &print_ref, width)];
         page.extend(b);
         page
-    }).collect()
+    }).collect();
+    (pages, turns)
 }
 
 fn center(l: &str, width: usize) -> String {
@@ -418,17 +486,22 @@ fn center(l: &str, width: usize) -> String {
     format!("{}{}", "\u{2800}".repeat((width - n) / 2), l)
 }
 
-fn top_line(page: u32, head: &str, width: usize) -> String {
+/// The first line of a braille page: the print page reference at the left (if any), the running head
+/// centred with at least three blank cells on either side, the braille page number at the right.
+fn top_line(page: u32, head: &str, print_ref: &str, width: usize) -> String {
     let num = format!("{}{}", d("3456"), upper_num(page));
-    let nl = num.chars().count();
-    let room = width.saturating_sub(nl + 6);
+    let (nl, ll) = (num.chars().count(), print_ref.chars().count());
+    let left_gap = if ll == 0 { 3 } else { ll + 3 };
+    let room = width.saturating_sub(nl + 3 + left_gap);
     let head: String = head.chars().take(room).collect();
     let hl = head.chars().count();
-    let line = if hl == 0 { String::new() } else {
-        let start = ((width.saturating_sub(hl)) / 2).max(3).min(width.saturating_sub(nl + 3 + hl));
-        format!("{}{}", "\u{2800}".repeat(start), head)
-    };
-    let pad = width.saturating_sub(line.chars().count() + nl);
+    let mut line = print_ref.to_string();
+    if hl > 0 {
+        let start = ((width.saturating_sub(hl)) / 2).max(left_gap).min(width.saturating_sub(nl + 3 + hl));
+        line.push_str(&"\u{2800}".repeat(start.saturating_sub(ll)));
+        line.push_str(&head);
+    }
+    let pad = width.saturating_sub(line.chars().count() + nl).max(1);
     format!("{line}{}{num}", "\u{2800}".repeat(pad))
 }
 
@@ -443,7 +516,7 @@ pub fn to_brf(cells: &str) -> String {
 /// on several notes takes the syllabic slur after each of its notes but the last; with more than four
 /// notes a doubled slur after the first note and a single one after the next-to-last. A word that goes on
 /// into the next parallel ends with a hyphen. Thai syllables are joined without a space, as Thai is printed.
-fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut Vec<Block>) {
+fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut Vec<Block>, pr: &mut Print) {
     let quarter = if p.quarter == 0 { 384 } else { p.quarter };
     let mut ms: Vec<Measure> = p.measures.clone();
     // syllabic slurs: a note without a syllable after a sung note belongs to that syllable
@@ -492,9 +565,12 @@ fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut Vec<B
         let mut syl: Vec<(String, bool)> = vec![];
         let mut prev = None;
         let mut first = true;
+        let print = pr.cur;
+        let mut turns = vec![];
         while k < n {
             let mut tp = prev;
-            let cells = measure_cells(&ms[k], &mut tp, p.bass, quarter);
+            // a page turn is shown in the music line only, always with the new page number
+            let cells = pr.sign(Some(&ms[k]), k, true) + &measure_cells(&ms[k], &mut tp, p.bass, quarter);
             let mut s2 = syl.clone();
             s2.extend(text_of(&ms[k]));
             let wl = format!("{margin}{}", words(&join(&s2, k + 1 < n)));
@@ -503,11 +579,12 @@ fn vocal(p: &Part, width: usize, words: &dyn Fn(&str) -> String, out: &mut Vec<B
             if !first { music.push('\u{2800}'); }
             music.push_str(&cells);
             prev = tp; syl = s2; first = false;
+            if let Some(pg) = ms[k].turn { turns.push((pr.part, k, pg)); pr.cur = pg; }
             k += 1;
         }
         // a word still open at the end of the parallel takes a hyphen
         let word_line = format!("{margin}{}", words(&join(&syl, k < n)));
-        out.push(Block { lines: vec![word_line.trim_end_matches('\u{2800}').to_string(), music.trim_end_matches('\u{2800}').to_string()], center: false });
+        out.push(Block { lines: vec![word_line.trim_end_matches('\u{2800}').to_string(), music.trim_end_matches('\u{2800}').to_string()], center: false, print, turns });
     }
 }
 
@@ -531,7 +608,7 @@ fn beat(p: &Part) -> u32 {
 /// A measure that does not fit goes to the next line; a measure longer than a line, or the first measure
 /// of a line that would not otherwise fit, is divided with the music hyphen (dot 5) at a point where every
 /// staff has a note boundary, between beats if possible; a measure of six cells or fewer is not divided.
-fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut Vec<Block>) {
+fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut Vec<Block>, pr: &mut Print) {
     let quarter = if p.quarter == 0 { 384 } else { p.quarter };
     let parallel = staves.len() > 1;
     let n = staves.iter().map(|s| s.ms.len()).max().unwrap_or(0);
@@ -558,21 +635,29 @@ fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut Vec<Block>) {
         let head = lines[0].chars().count();
         let mut prevs: Vec<Option<i32>> = vec![None; staves.len()];
         let mut first = true;
+        let print = pr.cur;
+        let mut turns = vec![];
         while k < n {
             let cur = lines[0].chars().count();
             let sep = if first { 0 } else { 1 };
+            // a page turn before the measure: the turnover sign in every line of the parallel, aligned
+            let starting = from.iter().all(|&f| f == 0);
+            let sign = if starting { pr.sign(staves[0].ms.get(k), k, false) } else { String::new() };
+            let turn = if starting { staves[0].ms.get(k).and_then(|m| m.turn) } else { None };
             let render = |prevs: &mut Vec<Option<i32>>, from: &[usize], to: Option<&[usize]>| -> Vec<String> {
                 (0..staves.len()).map(|si| {
                     let m = get(si, k);
                     let t = to.map(|t| t[si]).unwrap_or(m.events.len());
-                    measure_slice(m, from[si], t, &mut prevs[si], staves[si].up, quarter)
+                    sign.clone() + &measure_slice(m, from[si], t, &mut prevs[si], staves[si].up, quarter)
                 }).collect()
             };
+            let mut record = |turns: &mut Vec<(usize, usize, u32)>| if let Some(pg) = turn { turns.push((pr.part, k, pg)); pr.cur = pg; };
             let mut tp = prevs.clone();
             let whole = render(&mut tp, &from, None);
             let w = whole.iter().map(|c| c.chars().count()).max().unwrap_or(0);
             if cur + sep + w <= width {
                 push_aligned(&mut lines, &whole, w, first, None);
+                record(&mut turns);
                 prevs = tp; from.iter_mut().for_each(|f| *f = 0); k += 1; first = false;
                 continue;
             }
@@ -582,25 +667,27 @@ fn layout(p: &Part, staves: &[Staff], width: usize, out: &mut Vec<Block>) {
             let short = fresh <= 6;
             if !first && (fresh <= width - head || short) { break; }
             // divide the measure
-            let room = width.saturating_sub(cur + sep + 1);
+            let room = width.saturating_sub(cur + sep + 1 + sign.chars().count());
             let split = if short { None } else { split_point(staves, k, &from, &prevs, room, bt, quarter, &empty) };
             if let Some(to) = split {
                 let mut tp = prevs.clone();
                 let part = render(&mut tp, &from, Some(&to));
                 let w = part.iter().map(|c| c.chars().count()).max().unwrap_or(0);
                 push_aligned(&mut lines, &part, w, first, Some(d("5")));
+                record(&mut turns);
                 from = to;
                 break;
             }
             if first {
                 // nothing better: the measure runs past the line width
                 push_aligned(&mut lines, &whole, w, first, None);
+                record(&mut turns);
                 prevs = tp; from.iter_mut().for_each(|f| *f = 0); k += 1; first = false;
                 continue;
             }
             break;
         }
-        out.push(Block { lines: lines.iter().map(|l| l.trim_end_matches('\u{2800}').to_string()).collect(), center: false });
+        out.push(Block { lines: lines.iter().map(|l| l.trim_end_matches('\u{2800}').to_string()).collect(), center: false, print, turns });
     }
 }
 
@@ -679,7 +766,16 @@ pub fn parse_abc(src: &str) -> Score {
     let mut staccato = false;
     let mut accent = false;
     let mut finger: Option<u8> = None;
+    let mut page = 1u32;
+    let mut pending_turn: Option<u32> = None;
     for raw in src.lines() {
+        // %%newpage: a print page turn before the next measure
+        if raw.trim_start().starts_with("%%newpage") {
+            page = raw.trim_start()[9..].trim().parse().unwrap_or(page + 1);
+            pending_turn = Some(page);
+            score.print_pages = true;
+            continue;
+        }
         let line = raw.split('%').next().unwrap_or("");
         let t = line.trim();
         if t.len() > 1 && t.as_bytes()[1] == b':' && t.as_bytes()[0].is_ascii_alphabetic() && !t.starts_with("|:") {
@@ -737,6 +833,7 @@ pub fn parse_abc(src: &str) -> Score {
                 '-' => { if let Some(Event::Note(n)) = m.events.last_mut() { n.tie = true; } i += 1; }
                 '"' => { let j = c[i + 1..].iter().position(|&x| x == '"').map(|p| i + 2 + p).unwrap_or(c.len()); i = j; }
                 _ if "ABCDEFGabcdefg^_=zZx[".contains(ch) => {
+                    if m.events.is_empty() { if let Some(t) = pending_turn.take() { m.turn = Some(t); } }
                     for w in pending_dyn.drain(..) { m.events.push(Event::Dynamic(w)); }
                     let (mut n, j) = abc_note(&c, i, unit);
                     if tuplet_left > 0 {
@@ -938,7 +1035,21 @@ pub fn parse_musicxml(src: &str) -> Score {
         let mut tuplet_count = 0;
         let mut staves = 1;
         let mut first_measure = true;
+        let mut page = 1u32;
         for mx in p.all("measure") {
+            // <print new-page="yes" page-number="n"/>: a print page turn before this measure
+            let mut turn = None;
+            for pe in mx.all("print") {
+                let num = pe.attr("page-number").and_then(|x| x.trim().parse::<u32>().ok());
+                if pe.attr("new-page") == Some("yes") && !first_measure {
+                    page = num.unwrap_or(page + 1);
+                    turn = Some(page);
+                    score.print_pages = true;
+                } else if let Some(n) = num {
+                    page = n;
+                    score.print_pages = true;
+                }
+            }
             // one measure per staff; per staff the first voice met is the main one
             let num: u32 = mx.attr("number").and_then(|x| x.parse().ok()).unwrap_or(0);
             let mut ms = vec![Measure { number: num, timed: true, ..Default::default() }; 3];
@@ -1042,6 +1153,7 @@ pub fn parse_musicxml(src: &str) -> Score {
                 }
             }
             first_measure = false;
+            for m in ms.iter_mut() { m.turn = turn; }
             let pedal = ms.pop().unwrap();
             let lower = ms.pop().unwrap();
             part.measures.push(ms.pop().unwrap());
@@ -1240,6 +1352,25 @@ mod tests {
         // no parallel is divided: every page body has whole pairs of lines after the headings
         assert_eq!(brf[1].len(), 5);
         assert_eq!(brf.len(), 3);
+    }
+    #[test]
+    fn print_page_turns() {
+        let w = |t: &str| t.chars().map(|c| match c { ' ' => "\u{2800}".to_string(), c => d(letter(c)) }).collect::<String>();
+        let src = "M:4/4\nL:1/4\nK:C\nCDEF|GABc|\n%%newpage\ncBAG|FEDC|\n%%newpage\nCEGc|cGEC|]\n";
+        let brf = |lines: usize| -> Vec<Vec<String>> { pages(&parse_abc(src), 30, lines, &w).iter().map(|p| p.iter().map(|l| to_brf(l)).collect()).collect() };
+        // one braille page with two turns: print pages 1-3 at the upper left (numeric indicator not repeated),
+        // every turnover sign followed by its page number
+        let one = brf(8);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0][0], "\"3#A-C                      #A");
+        assert_eq!(one[0][2], "\"?:$] \\[W? \"3#B ?W[\\ ]$:?");
+        assert_eq!(one[0][3], "\"3#C \"?$\\.? ?\"\\$?<K");
+        // a braille page with one turn: no number with the sign; the print page range of each braille page
+        let two = brf(3);
+        assert_eq!(two[0][0], "\"3#A-B                      #A");
+        assert_eq!(two[0][2], "\"?:$] \\[W? \"3 ?W[\\ ]$:?");
+        assert_eq!(two[1][0], "\"3#B-C                      #B");
+        assert_eq!(two[1][1], "\"3 \"?$\\.? ?\"\\$?<K");
     }
     #[test]
     fn thai_notation_measures() {
