@@ -91,6 +91,23 @@ struct RuleFile {
     /// Mathematics in Nemeth Code (see nemeth.rs).
     #[serde(default)]
     math: Option<FileMath>,
+    /// Braille music (see music.rs).
+    #[serde(default)]
+    music: Option<FileMusic>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct FileMusic {
+    /// The whole text is music in this notation: "abc", "musicxml" or "thai".
+    #[serde(default)]
+    whole: Option<String>,
+    /// Music in ordinary text: [opening, closing, notation].
+    #[serde(default)]
+    delimiters: Vec<[String; 3]>,
+    /// Cells per line.
+    #[serde(default)]
+    width: Option<usize>,
 }
 
 #[derive(Deserialize, Default)]
@@ -299,6 +316,8 @@ pub struct RuleSet {
     pub(crate) thai2_examples: Vec<(String, String, String)>,
     /// Mathematics in Nemeth Code (see nemeth.rs).
     pub(crate) math: Option<crate::nemeth::Nemeth>,
+    /// Braille music (see music.rs).
+    pub(crate) music: Option<crate::music::MusicConf>,
 }
 
 impl RuleSet {
@@ -384,6 +403,13 @@ impl RuleSet {
             if f.len() != t.len() || f.is_empty() { return Err(RuleError(format!("{name}: [[pass]] from and to need the same number of cells"))); }
             let _ = &p.note;
             self.passes.push((f, t));
+        }
+        if let Some(m) = &file.music {
+            let g = self.music.get_or_insert_with(Default::default);
+            let notation = |n: &str| crate::music::Notation::parse(n).ok_or_else(|| RuleError(format!("{name}: [music] unknown notation {n:?}")));
+            if let Some(w) = &m.whole { g.whole = Some(notation(w)?); }
+            for [o, c, n] in &m.delimiters { g.delimiters.push((o.clone(), c.clone(), notation(n)?)); }
+            if let Some(w) = m.width { g.width = w; }
         }
         if let Some(m) = &file.math {
             let g = self.math.get_or_insert_with(Default::default);

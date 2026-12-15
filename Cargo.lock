@@ -169,6 +169,7 @@ dependencies = [
 name = "tbs"
 version = "1.0.0-dev"
 dependencies = [
+ "flate2",
  "serde",
  "toml",
 ]

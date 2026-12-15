@@ -55,43 +55,43 @@ fn main() {
         }
         Some("parity") if args.len() >= 3 => parity(&args[1..]),
         Some("music") if args.len() >= 2 => {
-            // tbs music <file.musicxml|file.xml|file.abc|file.txt> [--thai] [--width n] [--lines n] [--brf]
-            //           [--words rules] [-o file]
-            // words (titles, lyrics) are written with --words (default th/g1); --lines puts the music on
-            // braille pages; --brf writes braille ASCII pages (25 lines unless --lines) with CR LF and form feeds
+            // tbs music <file.mxl|file.musicxml|file.xml|file.abc|file.txt> [--set rules] [--thai] [--width n]
+            //           [--lines n] [--brf] [-o file]
+            // titles and lyrics are written with the rule set (--set, default th/g1; --words is the same);
+            // --lines puts the music on braille pages; --brf writes braille ASCII pages (25 lines unless --lines)
             let path = &args[1];
-            let src = std::fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); std::process::exit(2) });
+            let bytes = std::fs::read(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); std::process::exit(2) });
             let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
             let width = opt("--width").and_then(|w| w.parse().ok()).unwrap_or(40);
             let brf = args.iter().any(|a| a == "--brf");
             let lines: Option<usize> = opt("--lines").and_then(|w| w.parse().ok()).or(if brf { Some(25) } else { None });
-            let words = load(&opt("--words").unwrap_or_else(|| "th/g1".into()));
-            let tr = |t: &str| words.translate(t).cells;
+            let set = load(&opt("--set").or_else(|| opt("--words")).unwrap_or_else(|| "th/g1".into()));
             use tbs::music::*;
             let thai = args.iter().any(|a| a == "--thai");
-            let score = if thai { None } else if path.ends_with(".abc") { Some(parse_abc(&src)) } else { Some(parse_musicxml(&src)) };
+            let score = if thai { None } else {
+                Some(read(&bytes, path).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) }))
+            };
             let thai_blocks = || -> Vec<Block> {
-                thai_notation(&src, &tr).lines().map(|l| Block { lines: vec![l.to_string()], ..Default::default() }).collect()
+                let src = String::from_utf8_lossy(&bytes);
+                set.translate(&format!("<โน้ตไทย>{src}</โน้ตไทย>")).cells.lines().map(|l| Block { lines: vec![l.to_string()], ..Default::default() }).collect()
             };
-            let text = match lines {
-                Some(n) => {
-                    let pg = match &score { Some(s) => pages(s, width, n, &tr), None => paginate(thai_blocks(), width, n, "", false) };
-                    if brf {
-                        pg.iter().map(|p| p.iter().map(|l| to_brf(l) + "\r\n").collect::<String>()).collect::<Vec<_>>().join("\x0c") + "\x0c"
-                    } else {
-                        pg.iter().map(|p| p.join("\n")).collect::<Vec<_>>().join("\n\x0c\n") + "\n"
-                    }
-                }
-                None => {
-                    let bl = match &score { Some(s) => tbs::music::blocks(s, width, &tr), None => thai_blocks() };
-                    let out = bl.into_iter().flat_map(|b| b.lines).collect::<Vec<_>>().join("\n");
-                    format!("{out}\n{}\n", out.lines().map(cells::dots_of).collect::<Vec<_>>().join("\n"))
-                }
+            let pages_or_lines: Result<Vec<Vec<String>>, String> = match (lines, &score) {
+                (Some(n), Some(s)) => Ok(set.music_pages(s, width, n)),
+                (Some(n), None) => Ok(paginate(thai_blocks(), width, n, "", false)),
+                (None, Some(s)) => Err(set.music(s, width)),
+                (None, None) => Err(thai_blocks().into_iter().flat_map(|b| b.lines).collect::<Vec<_>>().join("\n")),
             };
-            match opt("-o") {
-                Some(f) => std::fs::write(&f, text).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) }),
-                None => { if std::io::stdout().lock().write_all(text.as_bytes()).is_err() { std::process::exit(0); } }
-            }
+            write_braille(pages_or_lines, brf, opt("-o"));
+        }
+        Some("file") if args.len() >= 3 => {
+            // tbs file <rules> <text file> [--brf] [-o file]: a whole text, line by line, with the music and
+            // mathematics in it (see rules/music/spans.toml and the [math] delimiters)
+            let set = load(&args[1]);
+            let path = &args[2];
+            let text = std::fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); std::process::exit(2) });
+            let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+            let cells = set.translate(&text.replace("\r\n", "\n")).cells;
+            write_braille(Err(cells), args.iter().any(|a| a == "--brf"), opt("-o"));
         }
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
@@ -148,5 +148,20 @@ fn parity(args: &[String]) {
     for k in keys {
         let (ok, bad) = stats[&k];
         println!("{k} → {}: {ok}/{} = {:.2}%", map[&k], ok + bad, 100.0 * ok as f64 / (ok + bad).max(1) as f64);
+    }
+}
+
+/// Writes braille: pages (Ok) or plain lines (Err); as braille ASCII with --brf (CR LF, a form feed after
+/// every page), else as Unicode braille followed by the dots of every line; to a file with -o.
+fn write_braille(out: Result<Vec<Vec<String>>, String>, brf: bool, file: Option<String>) {
+    let text = match (out, brf) {
+        (Ok(pg), true) => pg.iter().map(|p| p.iter().map(|l| tbs::music::to_brf(l) + "\r\n").collect::<String>() + "\x0c").collect::<String>(),
+        (Ok(pg), false) => pg.iter().map(|p| p.join("\n")).collect::<Vec<_>>().join("\n\x0c\n") + "\n",
+        (Err(s), true) => s.lines().map(|l| tbs::music::to_brf(l) + "\r\n").collect(),
+        (Err(s), false) => format!("{s}\n{}\n", s.lines().map(cells::dots_of).collect::<Vec<_>>().join("\n")),
+    };
+    match file {
+        Some(f) => std::fs::write(&f, text).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) }),
+        None => { if std::io::stdout().lock().write_all(text.as_bytes()).is_err() { std::process::exit(0); } }
     }
 }

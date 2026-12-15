@@ -52,6 +52,17 @@ impl RuleSet {
         t
     }
 
+    /// A score in braille music; titles and lyrics are written with these rules (uncontracted, as the
+    /// music code asks), lines of `width` cells joined by '\n'.
+    pub fn music(&self, score: &crate::music::Score, width: usize) -> String {
+        crate::music::braille(score, width, &|w| self.translate_words(w))
+    }
+
+    /// A score on braille pages of `lines` lines (see music::pages).
+    pub fn music_pages(&self, score: &crate::music::Score, width: usize, lines: usize) -> Vec<Vec<String>> {
+        crate::music::pages(score, width, lines, &|w| self.translate_words(w))
+    }
+
     /// Words inside mathematics (Thai, English text): the ordinary rules, without math or contractions.
     fn translate_words(&self, w: &str) -> String {
         let chars: Vec<char> = w.chars().collect();
@@ -65,10 +76,26 @@ impl RuleSet {
     pub(crate) fn translate_raw(&self, text: &str) -> Translation {
         let chars: Vec<char> = text.chars().collect();
         let mut out = Translation::default();
+        // music spans are found first: their letters are notes, not words, and take no capital signs
+        let music_spans = match &self.music { Some(m) if m.whole.is_none() => m.spans(&chars), _ => vec![] };
+        let mut masked: Option<Vec<char>> = None;
+        for &(o, _, _, c, _) in &music_spans {
+            let v = masked.get_or_insert_with(|| chars.clone());
+            for ch in &mut v[o..c] { *ch = ' '; }
+        }
         let mut marks = match &self.capitals {
-            Some(c) => c.marks(&chars, &|k, ch| self.in_class(k, ch)),
+            Some(c) => c.marks(masked.as_deref().unwrap_or(&chars), &|k, ch| self.in_class(k, ch)),
             None => Default::default(),
         };
+        if let Some(m) = self.music.as_ref() {
+            if let Some(n) = m.whole {
+                // a music-only rule set: the whole text is music
+                let cells = crate::music::render(text, n, m.line_width(), &|w| self.translate_words(w));
+                out.sources = cells.chars().map(|_| (0, chars.len())).collect();
+                out.cells = cells;
+                return out;
+            }
+        }
         if let Some(m) = self.math.as_ref().filter(|m| m.whole) {
             // a math-only rule set: the whole text is one expression
             let cells = m.translate(text, &|w| self.translate_words(w));
@@ -84,6 +111,22 @@ impl RuleSet {
                 let expr: String = chars[s..e].iter().collect();
                 let cells = m.translate(&expr, &|w| self.translate_words(w));
                 spans.insert(o, crate::thai2::Span { end: c, pieces: vec![crate::thai2::Piece::Cells(cells)], kind: "math" });
+            }
+        }
+        if let Some(m) = &self.music {
+            for (o, s, e, c, n) in music_spans {
+                let inner: Vec<usize> = spans.range(o..c).map(|(&k, _)| k).collect();
+                for k in inner { spans.remove(&k); }
+                let src: String = chars[s..e].iter().collect();
+                let cells = crate::music::render(&src, n, m.line_width(), &|w| self.translate_words(w));
+                spans.insert(o, crate::thai2::Span { end: c, pieces: vec![crate::thai2::Piece::Cells(cells)], kind: "music" });
+            }
+        }
+        // line breaks stay line breaks
+        let covered = |i: usize, spans: &crate::thai2::Spans| spans.range(..=i).next_back().map_or(false, |(&k, sp)| k <= i && i < sp.end);
+        for i in 0..chars.len() {
+            if (chars[i] == '\n' || chars[i] == '\r') && !covered(i, &spans) {
+                spans.insert(i, crate::thai2::Span { end: i + 1, pieces: vec![crate::thai2::Piece::Cells(chars[i].to_string())], kind: "line" });
             }
         }
         self.translate_range(&chars, 0, chars.len(), &mut out, &mut Vec::new(), &mut marks, 0, false, &spans);

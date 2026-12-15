@@ -1,3 +1,3 @@
 description = "ไทยเกรด 0 กับ ebae-g2"
-include = ["th/g0-rules", "th/chars", "th/symbols", "en/ebae-g2-chars", "sets/th-g0-ebae-g2-marks", "en/ebae-g2", "math/nemeth-data"]
+include = ["th/g0-rules", "th/chars", "th/symbols", "en/ebae-g2-chars", "sets/th-g0-ebae-g2-marks", "en/ebae-g2", "math/nemeth-data", "music/spans"]
 exceptions = ["th/g0-context", "sets/th-g0-ebae-g2-text"]

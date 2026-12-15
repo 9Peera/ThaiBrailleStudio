@@ -1165,6 +1165,130 @@ pub fn parse_musicxml(src: &str) -> Score {
     score
 }
 
+// ───────────────────────────── In the translator ─────────────────────────────
+
+/// Which notation a text holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notation { Abc, MusicXml, Thai }
+
+impl Notation {
+    pub fn parse(s: &str) -> Option<Notation> {
+        match s.to_ascii_lowercase().as_str() { "abc" => Some(Notation::Abc), "musicxml" | "xml" => Some(Notation::MusicXml), "thai" => Some(Notation::Thai), _ => None }
+    }
+}
+
+/// Music in a rule set (`[music]`): the whole text is music, or music stands between delimiters in ordinary
+/// text (an ABC tune in a lesson). Words of the music (titles, lyrics) are written with the set's own rules.
+#[derive(Clone, Debug, Default)]
+pub struct MusicConf {
+    pub whole: Option<Notation>,
+    pub delimiters: Vec<(String, String, Notation)>,
+    /// Cells per line (40 when 0).
+    pub width: usize,
+}
+
+impl MusicConf {
+    /// Music spans: (open, start, end, close, notation) in characters.
+    pub fn spans(&self, text: &[char]) -> Vec<(usize, usize, usize, usize, Notation)> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        'outer: while i < text.len() {
+            for (o, c, n) in &self.delimiters {
+                let o: Vec<char> = o.chars().collect();
+                let c: Vec<char> = c.chars().collect();
+                if text[i..].starts_with(&o) {
+                    let s = i + o.len();
+                    if let Some(e) = (s..text.len()).find(|&e| text[e..].starts_with(&c)) {
+                        out.push((i, s, e, e + c.len(), *n));
+                        i = e + c.len();
+                        continue 'outer;
+                    }
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+
+    pub fn line_width(&self) -> usize { if self.width == 0 { 40 } else { self.width } }
+}
+
+/// Music text in a notation as braille lines joined by '\n'.
+pub fn render(src: &str, notation: Notation, width: usize, words: &dyn Fn(&str) -> String) -> String {
+    let src = src.trim_matches(|c| c == '\n' || c == '\r');
+    match notation {
+        Notation::Thai => thai_notation(src, words),
+        Notation::Abc => braille(&parse_abc(src), width, words),
+        Notation::MusicXml => braille(&parse_musicxml(src), width, words),
+    }
+}
+
+/// Reads a music file: compressed MusicXML (.mxl), MusicXML, or ABC (by its name, else by its content).
+pub fn read(bytes: &[u8], name: &str) -> Result<Score, String> {
+    let lower = name.to_ascii_lowercase();
+    if bytes.starts_with(b"PK\x03\x04") || lower.ends_with(".mxl") {
+        return Ok(parse_musicxml(&mxl_root(bytes)?));
+    }
+    let text = String::from_utf8_lossy(bytes);
+    let text = text.trim_start_matches('\u{feff}');
+    if lower.ends_with(".abc") || (!text.trim_start().starts_with('<') && text.lines().any(|l| l.starts_with("K:"))) {
+        Ok(parse_abc(text))
+    } else if text.contains("<score-partwise") {
+        Ok(parse_musicxml(text))
+    } else if text.contains("<score-timewise") {
+        Err("score-timewise MusicXML is not supported; save the score as partwise MusicXML".into())
+    } else {
+        Err(format!("{name}: not MusicXML or ABC"))
+    }
+}
+
+/// The score file inside a compressed MusicXML (.mxl) zip: the rootfile named in META-INF/container.xml,
+/// else the first .xml or .musicxml file outside META-INF.
+fn mxl_root(zip: &[u8]) -> Result<String, String> {
+    let files = unzip(zip)?;
+    let get = |n: &str| files.iter().find(|(k, _)| k == n).map(|(_, v)| String::from_utf8_lossy(v).into_owned());
+    if let Some(c) = get("META-INF/container.xml") {
+        let x = parse_xml(&c);
+        fn find(x: &X) -> Option<String> {
+            if x.name == "rootfile" { return x.attr("full-path").map(|s| s.to_string()); }
+            x.kids.iter().find_map(find)
+        }
+        if let Some(t) = find(&x).and_then(|path| get(&path)) { return Ok(t); }
+    }
+    files.iter().find(|(k, _)| !k.starts_with("META-INF/") && (k.ends_with(".xml") || k.ends_with(".musicxml")))
+        .map(|(_, v)| String::from_utf8_lossy(v).into_owned()).ok_or_else(|| "no score in the .mxl file".to_string())
+}
+
+/// The files of a zip archive (stored or deflated), from its central directory.
+fn unzip(z: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    use std::io::Read;
+    let u16_at = |o: usize| -> Option<usize> { z.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize) };
+    let u32_at = |o: usize| -> Option<usize> { z.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize) };
+    let bad = || "damaged .mxl (zip) file".to_string();
+    let eocd = (0..z.len().saturating_sub(21)).rev().find(|&i| z[i..].starts_with(b"PK\x05\x06")).ok_or_else(bad)?;
+    let count = u16_at(eocd + 10).ok_or_else(bad)?;
+    let mut at = u32_at(eocd + 16).ok_or_else(bad)?;
+    let mut out = vec![];
+    for _ in 0..count {
+        if !z.get(at..).map_or(false, |r| r.starts_with(b"PK\x01\x02")) { return Err(bad()); }
+        let method = u16_at(at + 10).ok_or_else(bad)?;
+        let csize = u32_at(at + 20).ok_or_else(bad)?;
+        let (nlen, xlen, clen) = (u16_at(at + 28).ok_or_else(bad)?, u16_at(at + 30).ok_or_else(bad)?, u16_at(at + 32).ok_or_else(bad)?);
+        let local = u32_at(at + 42).ok_or_else(bad)?;
+        let name = String::from_utf8_lossy(z.get(at + 46..at + 46 + nlen).ok_or_else(bad)?).into_owned();
+        at += 46 + nlen + xlen + clen;
+        let data_at = local + 30 + u16_at(local + 26).ok_or_else(bad)? + u16_at(local + 28).ok_or_else(bad)?;
+        let data = z.get(data_at..data_at + csize).ok_or_else(bad)?;
+        let bytes = match method {
+            0 => data.to_vec(),
+            8 => { let mut v = vec![]; flate2::read::DeflateDecoder::new(data).read_to_end(&mut v).map_err(|_| bad())?; v }
+            _ => continue,
+        };
+        out.push((name, bytes));
+    }
+    Ok(out)
+}
+
 // ───────────────────────────── Thai notation ─────────────────────────────
 
 /// Thai traditional notation (ด ร ม ฟ ซ ล ท, - for a beat without a new note; ห้อง separated by spaces or |)

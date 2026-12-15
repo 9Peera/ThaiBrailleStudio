@@ -1,3 +1,3 @@
 description = "อักษรเบรลล์ไทยเกรด 0"
-include = ["th/g0-rules", "math/nemeth-data"]
+include = ["th/g0-rules", "math/nemeth-data", "music/spans"]
 exceptions = ["th/g0-context", "th/g0-context-marks"]
