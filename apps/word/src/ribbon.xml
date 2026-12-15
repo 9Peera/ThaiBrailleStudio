@@ -1,0 +1,29 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab id="tbs1Tab" label="อักษรเบรลล์ 1.0" keytip="B1">
+        <group id="tbs1Translate" label="แปล">
+          <button id="tbs1Document" label="แปลเอกสารนี้" size="large" imageMso="FilePrintPreview" keytip="T"
+                  screentip="แปลเอกสารนี้เป็นอักษรเบรลล์" supertip="สร้างเอกสารใหม่เป็นอักษรเบรลล์ แบ่งหน้าตามขนาดที่ตั้งไว้ โน้ตดนตรีและคณิตศาสตร์ในเอกสารก็แปลด้วย"
+                  onAction="OnTranslate" />
+          <button id="tbs1Music" label="เปิดโน้ตดนตรี…" size="large" imageMso="FileOpen" keytip="M"
+                  screentip="แปลไฟล์โน้ตดนตรีเป็นอักษรเบรลล์" supertip="MusicXML (.musicxml, .xml, .mxl), ABC (.abc) หรือโน้ตไทยในไฟล์ข้อความ (.txt)"
+                  onAction="OnOpenMusic" />
+        </group>
+        <group id="tbs1Output" label="บันทึก">
+          <button id="tbs1Brf" label="บันทึก BRF…" size="large" imageMso="FileSaveAs" keytip="S"
+                  screentip="บันทึกอักษรเบรลล์สำหรับเครื่องพิมพ์อักษรเบรลล์" onAction="OnSaveBrf" />
+        </group>
+        <group id="tbs1Settings" label="ตั้งค่า">
+          <dropDown id="tbs1Set" label="ชุดกฎ" keytip="G" sizeString="ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 2"
+                    getItemCount="GetSetCount" getItemLabel="GetSetLabel" getSelectedItemIndex="GetSetIndex" onAction="OnSetChanged" />
+          <editBox id="tbs1Width" label="ช่องต่อบรรทัด" keytip="W" sizeString="000" getText="GetWidth" onChange="OnWidth" />
+          <editBox id="tbs1Lines" label="บรรทัดต่อหน้า" keytip="L" sizeString="000" getText="GetLines" onChange="OnLines" />
+        </group>
+        <group id="tbs1Help" label="ช่วยเหลือ">
+          <button id="tbs1About" label="เกี่ยวกับ" imageMso="Help" keytip="A" onAction="OnAbout" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

@@ -1,0 +1,29 @@
+[package]
+name = "tbs-word"
+description = "Thai Braille Studio for Microsoft Word: a COM add-in with a braille ribbon tab"
+version = "1.0.0-dev"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "thai_braille_studio_word"
+crate-type = ["cdylib"]
+
+[dependencies]
+tbs = { path = "../../crates/tbs", features = ["builtin-rules"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.61"
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+  "Win32_System_Registry",
+  "Win32_System_LibraryLoader",
+  "Win32_System_SystemServices",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Controls_Dialogs",
+] }

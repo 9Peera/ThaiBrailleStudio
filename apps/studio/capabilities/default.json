@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window: core events and the open/save dialogs",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
+}

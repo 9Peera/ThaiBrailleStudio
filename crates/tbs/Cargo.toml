@@ -11,3 +11,7 @@ repository.workspace = true
 serde.workspace = true
 toml.workspace = true
 flate2.workspace = true
+
+[features]
+# The rule files of rules/ compiled into the program (tbs::builtin), for programs that ship as one file.
+builtin-rules = []

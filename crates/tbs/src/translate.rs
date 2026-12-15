@@ -52,6 +52,11 @@ impl RuleSet {
         t
     }
 
+    /// The line width of music inside text (rules/music/spans.toml sets 40).
+    pub fn set_music_width(&mut self, width: usize) {
+        if let Some(m) = self.music.as_mut() { m.width = width; }
+    }
+
     /// A score in braille music; titles and lyrics are written with these rules (uncontracted, as the
     /// music code asks), lines of `width` cells joined by '\n'.
     pub fn music(&self, score: &crate::music::Score, width: usize) -> String {

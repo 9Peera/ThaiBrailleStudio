@@ -1,0 +1,21 @@
+[package]
+name = "thai-braille-studio"
+description = "Thai Braille Studio: translate text and music to braille, preview braille pages, save BRF"
+version = "1.0.0-dev"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "thai-braille-studio"
+path = "src/main.rs"
+
+[dependencies]
+tbs = { path = "../../crates/tbs", features = ["builtin-rules"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

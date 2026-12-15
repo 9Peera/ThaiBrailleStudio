@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thai Braille Studio</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Thai Braille Studio</h1>
+    <div class="toolbar" role="toolbar" aria-label="คำสั่งหลัก">
+      <button id="open" type="button" aria-keyshortcuts="Control+O">เปิดไฟล์… <kbd>Ctrl+O</kbd></button>
+      <button id="save" type="button" aria-keyshortcuts="Control+S" disabled>บันทึก BRF… <kbd>Ctrl+S</kbd></button>
+      <button id="save-txt" type="button" disabled>บันทึกเป็นข้อความอักษรเบรลล์…</button>
+    </div>
+  </header>
+
+  <form id="settings" aria-label="การตั้งค่าการแปล">
+    <label>ชุดกฎ
+      <select id="set"></select>
+    </label>
+    <label>ช่องต่อบรรทัด
+      <input id="width" type="number" min="10" max="100" value="40" inputmode="numeric">
+    </label>
+    <label>บรรทัดต่อหน้า
+      <input id="lines" type="number" min="3" max="60" value="25" inputmode="numeric">
+    </label>
+    <label class="check">
+      <input id="thai-music" type="checkbox"> ไฟล์ข้อความนี้เป็นโน้ตไทย (ด ร ม ฟ ซ ล ท)
+    </label>
+    <label class="check">
+      <input id="show-dots" type="checkbox"> แสดงเป็นเลขจุด
+    </label>
+  </form>
+
+  <p id="status" role="status" aria-live="polite">เปิดไฟล์ข้อความ (.txt), โน้ตดนตรี MusicXML (.musicxml, .xml, .mxl) หรือ ABC (.abc) เพื่อแปลเป็นอักษรเบรลล์</p>
+
+  <main id="pages" aria-label="หน้าอักษรเบรลล์" tabindex="-1"></main>
+</body>
+</html>
