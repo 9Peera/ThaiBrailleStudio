@@ -6,6 +6,7 @@
 
 pub mod capitals;
 pub mod cells;
+pub mod music;
 pub mod nemeth;
 pub mod normalize;
 pub mod rules;

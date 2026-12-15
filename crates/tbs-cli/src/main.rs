@@ -54,6 +54,24 @@ fn main() {
             if bad > 0 { std::process::exit(1) }
         }
         Some("parity") if args.len() >= 3 => parity(&args[1..]),
+        Some("music") if args.len() >= 2 => {
+            // tbs music <file.musicxml|file.xml|file.abc|file.txt> [--thai] [--width n]
+            // titles and words are written with the Thai grade 1 rules
+            let path = &args[1];
+            let src = std::fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("{path}: {e}"); std::process::exit(2) });
+            let width = args.iter().position(|a| a == "--width").and_then(|i| args.get(i + 1)).and_then(|w| w.parse().ok()).unwrap_or(40);
+            let words = load("th/g1");
+            let tr = |t: &str| words.translate(t).cells;
+            let out = if args.iter().any(|a| a == "--thai") {
+                tbs::music::thai_notation(&src, &tr)
+            } else if path.ends_with(".abc") {
+                tbs::music::braille(&tbs::music::parse_abc(&src), width, &tr)
+            } else {
+                tbs::music::braille(&tbs::music::parse_musicxml(&src), width, &tr)
+            };
+            let mut o = std::io::stdout().lock();
+            if writeln!(o, "{out}").and_then(|_| writeln!(o, "{}", out.lines().map(cells::dots_of).collect::<Vec<_>>().join("\n"))).is_err() { std::process::exit(0); }
+        }
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
             let set = load(&args[1]);
