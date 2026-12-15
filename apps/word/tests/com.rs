@@ -56,7 +56,8 @@ fn ribbon_and_callbacks() {
     // the ribbon
     let ribbon: IRibbonExtensibility = unk.cast().expect("IRibbonExtensibility");
     let mut xml = BSTR::new();
-    unsafe { ribbon.GetCustomUI(std::ptr::null(), &mut xml).ok().expect("GetCustomUI") };
+    // through the vtable, as Office calls it
+    unsafe { (Interface::vtable(&ribbon).GetCustomUI)(ribbon.as_raw(), std::ptr::null(), &mut xml).ok().expect("GetCustomUI") };
     let xml = xml.to_string();
     assert!(xml.contains("อักษรเบรลล์ 1.0") && xml.contains("OnOpenMusic") && xml.contains("OnTranslate"));
     // the callbacks the ribbon names are all known
@@ -79,11 +80,13 @@ fn ribbon_and_callbacks() {
 fn connects_and_disconnects() {
     let unk = create();
     let ext: IDTExtensibility2 = unk.cast().expect("IDTExtensibility2");
+    let vt = Interface::vtable(&ext);
+    let this = ext.as_raw();
     unsafe {
-        assert!(ext.OnConnection(std::ptr::null_mut(), 1, std::ptr::null_mut(), std::ptr::null_mut()).is_ok());
-        assert!(ext.OnStartupComplete(std::ptr::null_mut()).is_ok());
-        assert!(ext.OnBeginShutdown(std::ptr::null_mut()).is_ok());
-        assert!(ext.OnDisconnection(0, std::ptr::null_mut()).is_ok());
+        assert!((vt.OnConnection)(this, std::ptr::null_mut(), 1, std::ptr::null_mut(), std::ptr::null_mut()).is_ok());
+        assert!((vt.OnStartupComplete)(this, std::ptr::null_mut()).is_ok());
+        assert!((vt.OnBeginShutdown)(this, std::ptr::null_mut()).is_ok());
+        assert!((vt.OnDisconnection)(this, 0, std::ptr::null_mut()).is_ok());
     }
     // the object is alive: the DLL must stay loaded
     assert_eq!(DllCanUnloadNow(), S_FALSE);
