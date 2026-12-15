@@ -6,9 +6,10 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::atomic::Ordering;
 
-use windows::core::{implement, interface, Result, BSTR, GUID, HRESULT, PCWSTR, VARIANT};
+use windows::core::{implement, interface, Result, BSTR, GUID, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME, E_NOTIMPL, E_POINTER, S_OK};
-use windows::Win32::System::Com::{IDispatch, IDispatch_Impl, ITypeInfo, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, SAFEARRAY};
+use windows::Win32::System::Com::{IDispatch, IDispatch_Impl, IDispatch_Vtbl, ITypeInfo, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, SAFEARRAY};
+use windows::Win32::System::Variant::VARIANT;
 
 use crate::settings::Settings;
 use crate::word;
@@ -115,38 +116,39 @@ impl IDispatch_Impl for AddIn_Impl {
 
     fn Invoke(&self, id: i32, _riid: *const GUID, _lcid: u32, _flags: DISPATCH_FLAGS, params: *const DISPPARAMS, result: *mut VARIANT, _excep: *mut EXCEPINFO, _arg_err: *mut u32) -> Result<()> {
         // arguments arrive last first: args(0) is the last one
-        let args: Vec<VARIANT> = unsafe {
-            if params.is_null() || (*params).rgvarg.is_null() { vec![] } else { std::slice::from_raw_parts((*params).rgvarg, (*params).cArgs as usize).to_vec() }
+        let args: &[VARIANT] = unsafe {
+            if params.is_null() || (*params).rgvarg.is_null() { &[] } else { std::slice::from_raw_parts((*params).rgvarg, (*params).cArgs as usize) }
         };
         let arg = |k: usize| args.get(k);
-        let ret = |v: VARIANT| { if !result.is_null() { unsafe { *result = v } } };
+        // the result belongs to the caller: written without dropping what was there, and not cleared here
+        let ret = |v: word::Var| { if !result.is_null() { unsafe { result.write(std::ptr::read(&v.0)) }; std::mem::forget(v); } };
         // a panic must not cross into Word
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
             match id {
                 101 => self.translate_document(),
                 102 => self.open_music(),
                 103 => self.save_brf(),
-                104 => { ret(VARIANT::from(tbs::builtin::CHOICES.len() as i32)); Ok(()) }
+                104 => { ret(word::int(tbs::builtin::CHOICES.len() as i32)); Ok(()) }
                 105 => {
-                    let i = arg(0).and_then(|v| i32::try_from(v).ok()).unwrap_or(0).max(0) as usize;
+                    let i = arg(0).and_then(|v| word::as_i32(v).ok()).unwrap_or(0).max(0) as usize;
                     let name = tbs::builtin::CHOICES.get(i).copied().unwrap_or("");
                     ret(word::text_var(&tbs::builtin::describe(name)));
                     Ok(())
                 }
                 106 => {
                     let set = self.settings().set;
-                    ret(VARIANT::from(tbs::builtin::CHOICES.iter().position(|c| *c == set).unwrap_or(0) as i32));
+                    ret(word::int(tbs::builtin::CHOICES.iter().position(|c| *c == set).unwrap_or(0) as i32));
                     Ok(())
                 }
                 107 => {
-                    let i = arg(0).and_then(|v| i32::try_from(v).ok()).unwrap_or(0).max(0) as usize;
+                    let i = arg(0).and_then(|v| word::as_i32(v).ok()).unwrap_or(0).max(0) as usize;
                     if let Some(name) = tbs::builtin::CHOICES.get(i) { self.update(|s| s.set = name.to_string()); }
                     Ok(())
                 }
                 108 => { ret(word::text_var(&self.settings().width.to_string())); Ok(()) }
                 110 => { ret(word::text_var(&self.settings().lines.to_string())); Ok(()) }
                 109 | 111 => {
-                    let text = arg(0).and_then(|v| BSTR::try_from(v).ok()).map(|b| b.to_string()).unwrap_or_default();
+                    let text = arg(0).and_then(|v| word::as_string(v).ok()).unwrap_or_default();
                     match text.trim().parse::<usize>() {
                         Ok(n) if id == 109 => self.update(|s| s.width = n.clamp(10, 100)),
                         Ok(n) => self.update(|s| s.lines = n.clamp(3, 60)),
@@ -205,8 +207,8 @@ impl AddIn_Impl {
         let app = self.app()?;
         let text = word::document_text(&app)?;
         let pages = self.with_set(|rs, s| tbs::document::text(rs, &text, &tbs::document::Options { width: s.width, lines: s.lines, thai_music: false }))?;
-        let name = word::get(&word::object(&app, "ActiveDocument", &[])?, "Name", &[]).ok()
-            .and_then(|v| BSTR::try_from(&v).ok()).map(|b| b.to_string()).unwrap_or_else(|| "เอกสาร".into());
+        let name = word::get(&word::object(&app, "ActiveDocument", vec![])?, "Name", vec![]).ok()
+            .and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| "เอกสาร".into());
         word::braille_document(&app, &pages, &format!("{name} (อักษรเบรลล์)"))?;
         self.state.borrow_mut().last = Some((pages, name));
         Ok(())

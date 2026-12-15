@@ -15,8 +15,8 @@ mod word;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 
-use windows::core::{implement, IUnknown, Interface, Ref, Result, GUID, HRESULT, HSTRING, PCWSTR};
-use windows::Win32::Foundation::{BOOL, CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_POINTER, HINSTANCE, HMODULE, S_FALSE, S_OK, TRUE};
+use windows::core::{implement, IUnknown, Interface, Ref, Result, BOOL, GUID, HRESULT, HSTRING, PCWSTR};
+use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_POINTER, HINSTANCE, HMODULE, S_FALSE, S_OK};
 use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows::Win32::System::Registry::{RegDeleteTreeW, RegSetKeyValueW, HKEY, HKEY_CURRENT_USER, REG_DWORD, REG_SZ};
@@ -37,7 +37,7 @@ pub(crate) static LIVE: AtomicUsize = AtomicUsize::new(0);
 #[no_mangle]
 extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> BOOL {
     if reason == DLL_PROCESS_ATTACH { MODULE.store(module.0 as isize, Ordering::Relaxed); }
-    TRUE
+    BOOL(1)
 }
 
 #[implement(IClassFactory)]
