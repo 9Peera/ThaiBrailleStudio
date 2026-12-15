@@ -43,6 +43,10 @@ match = "\\(เอ"
 braille = "2356-124-135"
 
 [[rule]]
+match = "...."
+braille = "0"
+
+[[rule]]
 match = "5 ๆ"
 braille = "3456-15-0-2"
 
@@ -143,6 +147,10 @@ match = "ข้าเ"
 braille = "13-256-16-124"
 
 [[rule]]
+match = "ค.1"
+braille = "136-3456-46-1"
+
+[[rule]]
 match = "ครัว"
 braille = "136-1235-345-2456"
 
@@ -165,6 +173,10 @@ braille = "136-256-1356"
 [[rule]]
 match = "ง."
 braille = "12456-256"
+
+[[rule]]
+match = "ง..."
+braille = "12456-6-6-6"
 
 [[rule]]
 match = "งตัว"
@@ -271,6 +283,14 @@ match = "จ."
 braille = "245-256"
 
 [[rule]]
+match = "จ..."
+braille = "245-6-6-6"
+
+[[rule]]
+match = "จ.ม."
+braille = "245-46-134-256"
+
+[[rule]]
 match = "ชั่ว"
 braille = "346-345-35-2456"
 
@@ -363,8 +383,16 @@ match = "ถั่ว"
 braille = "2345-345-35-2456"
 
 [[rule]]
+match = "ท.1"
+braille = "23456-3456-46-1"
+
+[[rule]]
 match = "ทั่ว"
 braille = "23456-345-35-2456"
+
+[[rule]]
+match = "นง"
+braille = "1345-12456"
 
 [[rule]]
 match = "นตัว"
@@ -477,6 +505,10 @@ braille = "1345-256-1356-134-345-1345"
 [[rule]]
 match = "น้ำเ"
 braille = "1345-256-1356-124"
+
+[[rule]]
+match = "บง"
+braille = "1236-12456"
 
 [[rule]]
 match = "บตัว"
@@ -655,6 +687,14 @@ match = "ย่ำ"
 braille = "13456-35-1356"
 
 [[rule]]
+match = "ย์ฯ"
+braille = "13456-356-56-23"
+
+[[rule]]
+match = "รง"
+braille = "1235-12456"
+
+[[rule]]
 match = "รน้ำ"
 braille = "1235-1345-256-1356"
 
@@ -691,6 +731,10 @@ match = "ร์\\?"
 braille = "1235-356-236"
 
 [[rule]]
+match = "ร์ฯ"
+braille = "1235-356-56-23"
+
+[[rule]]
 match = "ลเม"
 braille = "123-124-134"
 
@@ -713,6 +757,10 @@ braille = "2456-345-2456"
 [[rule]]
 match = "วเต"
 braille = "2456-124-1256"
+
+[[rule]]
+match = "ส.1"
+braille = "234-3456-46-1"
 
 [[rule]]
 match = "สน้ำ"
@@ -801,6 +849,10 @@ braille = "135-124-234"
 [[rule]]
 match = "อเห"
 braille = "135-124-125"
+
+[[rule]]
+match = "ฯลฯ"
+braille = "56-23-56-123-56-23"
 
 [[rule]]
 match = "ะก"
@@ -893,6 +945,10 @@ braille = "345-1345-1345"
 [[rule]]
 match = "ัย\\?"
 braille = "345-13456-236"
+
+[[rule]]
+match = "ัส ฤ"
+braille = "345-234-0-56-1235-2"
 
 [[rule]]
 match = "าง,"
@@ -2103,6 +2159,10 @@ match = "่."
 braille = "35-256"
 
 [[rule]]
+match = "่..."
+braille = "35-6-6-6"
+
+[[rule]]
 match = "่ต"
 braille = "35-1256"
 
@@ -2195,6 +2255,18 @@ match = "์ค"
 braille = "356-136"
 
 [[rule]]
+match = "์จ"
+braille = "356-245"
+
+[[rule]]
+match = "์ช"
+braille = "356-346"
+
+[[rule]]
+match = "์ซ"
+braille = "356-2346"
+
+[[rule]]
 match = "์ด"
 braille = "356-145"
 
@@ -2207,12 +2279,36 @@ match = "์ท"
 braille = "356-23456"
 
 [[rule]]
+match = "์ธ"
+braille = "356-356-23456"
+
+[[rule]]
 match = "์น"
 braille = "356-1345"
 
 [[rule]]
+match = "์ป"
+braille = "356-12346"
+
+[[rule]]
+match = "์ฟ"
+braille = "356-1246"
+
+[[rule]]
 match = "์ม"
 braille = "356-134"
+
+[[rule]]
+match = "์ล"
+braille = "356-123"
+
+[[rule]]
+match = "์ว"
+braille = "356-2456"
+
+[[rule]]
+match = "์ส"
+braille = "356-234"
 
 [[rule]]
 match = "์เค"

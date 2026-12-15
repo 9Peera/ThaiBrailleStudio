@@ -507,6 +507,10 @@ match = "st\""
 braille = "234-2345-356"
 
 [[rule]]
+match = "กฟ"
+braille = "1245-1246"
+
+[[rule]]
 match = "กร"
 braille = "1245-1235"
 
@@ -525,6 +529,10 @@ braille = "136-134"
 [[rule]]
 match = "คส"
 braille = "136-234"
+
+[[rule]]
+match = "คอ"
+braille = "136-135"
 
 [[rule]]
 match = "คอร์ป."
@@ -629,6 +637,10 @@ braille = "12346-234"
 [[rule]]
 match = "ผบ"
 braille = "1234-1236"
+
+[[rule]]
+match = "พข"
+braille = "1456-13"
 
 [[rule]]
 match = "พอร์ท"
@@ -897,6 +909,10 @@ braille = "6-1456-235-2"
 [[rule]]
 match = "เรียล."
 braille = "1235-12356-123-256"
+
+[[rule]]
+match = "เรือ:"
+braille = "1235-12345-25"
 
 [[rule]]
 match = "เสีย,"

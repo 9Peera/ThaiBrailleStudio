@@ -2759,6 +2759,10 @@ match = "ร!"
 braille = "1235-235"
 
 [[rule]]
+match = "ร\""
+braille = "1235-356"
+
+[[rule]]
 match = "ร,"
 braille = "1235-2"
 
@@ -3037,6 +3041,10 @@ braille = "2456-125-345-2456"
 [[rule]]
 match = "วะ."
 braille = "2456-1-256"
+
+[[rule]]
+match = "วะ..."
+braille = "2456-1-6-6-6"
 
 [[rule]]
 match = "วัว"
@@ -3457,6 +3465,10 @@ braille = "1-0-2"
 [[rule]]
 match = "ะ!"
 braille = "1-235"
+
+[[rule]]
+match = "ะ\""
+braille = "1-356"
 
 [[rule]]
 match = "ะ,"
@@ -3931,6 +3943,10 @@ match = "ำ."
 braille = "1356-256"
 
 [[rule]]
+match = "ำ..."
+braille = "1356-6-6-6"
+
+[[rule]]
 match = "ำเน"
 braille = "1356-124-1345"
 
@@ -4061,6 +4077,10 @@ braille = "23-236"
 [[rule]]
 match = "ีต"
 braille = "23-1256"
+
+[[rule]]
+match = "ีย"
+braille = "23-13456"
 
 [[rule]]
 match = "ียผ"
@@ -6153,6 +6173,10 @@ braille = "35-0-2"
 [[rule]]
 match = "่!"
 braille = "35-235"
+
+[[rule]]
+match = "่\""
+braille = "35-356"
 
 [[rule]]
 match = "่,"
