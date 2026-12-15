@@ -1,40 +1,31 @@
-// Thai Braille Studio: the window. The translation runs in the program (src/main.rs).
+// Thai Braille Studio: the window. The translation, layout and printing run in the program (src/main.rs).
 'use strict';
 
 const { invoke } = window.__TAURI__.core;
 const dialog = window.__TAURI__.dialog;
 const $ = (id) => document.getElementById(id);
 
-const state = { path: null, result: null };
+const state = { path: null, result: null, view: null, tactilePath: null, tactileRows: [] };
 const KIND = { text: 'ข้อความ', music: 'โน้ตดนตรีสากล', 'thai-music': 'โน้ตไทย' };
 
 function say(text) { $('status').textContent = text; }
 
-function settings() {
-  const num = (id, lo, hi, def) => {
-    const v = parseInt($(id).value, 10);
-    return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def;
-  };
-  return {
-    set: $('set').value,
-    width: num('width', 10, 100, 40),
-    lines: num('lines', 3, 60, 25),
-    thaiMusic: $('thai-music').checked,
-  };
-}
+// ───────── pages ─────────
 
 function render() {
   const main = $('pages');
   main.replaceChildren();
   const r = state.result;
-  if (!r) return;
+  const box = $('checks-box');
+  if (!r) { box.hidden = true; return; }
   const pages = $('show-dots').checked ? r.dots : r.pages;
   pages.forEach((page, i) => {
     const sec = document.createElement('section');
     sec.className = 'page';
     const h = document.createElement('h2');
     h.id = `page-${i + 1}`;
-    h.textContent = `หน้า ${i + 1} จาก ${pages.length}`;
+    const label = r.labels[i] === '' ? 'ปก' : r.labels[i];
+    h.textContent = `หน้า ${label} (ลำดับที่ ${i + 1} จาก ${pages.length})`;
     sec.setAttribute('aria-labelledby', h.id);
     const pre = document.createElement('pre');
     pre.className = $('show-dots').checked ? 'dots' : 'braille';
@@ -42,23 +33,27 @@ function render() {
     sec.append(h, pre);
     main.append(sec);
   });
+  const ul = $('checks');
+  ul.replaceChildren(...r.checks.map((c) => { const li = document.createElement('li'); li.textContent = c; return li; }));
+  box.hidden = r.checks.length === 0;
+  $('area').textContent = r.area;
 }
 
 async function convert() {
   if (!state.path) return;
-  const s = settings();
   say('กำลังแปล…');
   try {
-    const r = await invoke('convert', { path: state.path, set: s.set, width: s.width, lines: s.lines, thaiMusic: s.thaiMusic });
+    const r = await invoke('convert', { path: state.path, thaiMusic: $('thai-music').checked });
     state.result = r;
     render();
     document.title = `${r.name} — Thai Braille Studio`;
-    $('save').disabled = $('save-txt').disabled = false;
-    say(`แปล ${r.name} (${KIND[r.kind]}) แล้ว ได้ ${r.pages.length} หน้า`);
+    for (const id of ['save', 'print']) $(id).disabled = false;
+    const extra = [r.volumes > 1 ? `${r.volumes} เล่ม` : '', r.checks.length ? `ควรตรวจ ${r.checks.length} เรื่อง` : '', r.report ? `จัดรูปแบบ: ${r.report}` : ''].filter(Boolean).join(' · ');
+    say(`แปล ${r.name} (${KIND[r.kind]}) แล้ว ได้ ${r.pages.length} หน้า${extra ? ' · ' + extra : ''}`);
   } catch (e) {
     state.result = null;
     render();
-    $('save').disabled = $('save-txt').disabled = true;
+    for (const id of ['save', 'print']) $(id).disabled = true;
     say(`แปลไม่สำเร็จ: ${e}`);
   }
 }
@@ -71,7 +66,6 @@ async function openFile() {
       { name: 'ไฟล์ที่แปลได้', extensions: ['txt', 'md', 'musicxml', 'xml', 'mxl', 'abc'] },
       { name: 'โน้ตดนตรี', extensions: ['musicxml', 'xml', 'mxl', 'abc'] },
       { name: 'ข้อความ', extensions: ['txt', 'md'] },
-      { name: 'ทุกไฟล์', extensions: ['*'] },
     ],
   });
   if (!path) return;
@@ -80,45 +74,234 @@ async function openFile() {
   $('pages').focus();
 }
 
-async function saveFile(format) {
+async function saveFile() {
   if (!state.result) return;
   const base = state.result.name.replace(/\.[^.]+$/, '');
   const path = await dialog.save({
-    defaultPath: `${base}.${format}`,
-    filters: format === 'brf'
-      ? [{ name: 'อักษรเบรลล์สำหรับเครื่องพิมพ์ (BRF)', extensions: ['brf'] }]
-      : [{ name: 'ข้อความอักษรเบรลล์ (Unicode)', extensions: ['txt'] }],
+    defaultPath: `${base}.brf`,
+    filters: [
+      { name: 'อักษรเบรลล์สำหรับเครื่องพิมพ์ (BRF)', extensions: ['brf'] },
+      { name: 'Portable Embosser Format (PEF)', extensions: ['pef'] },
+      { name: 'ข้อความอักษรเบรลล์ (Unicode)', extensions: ['txt'] },
+    ],
   });
   if (!path) return;
+  const format = path.toLowerCase().endsWith('.pef') ? 'pef' : path.toLowerCase().endsWith('.txt') ? 'txt' : 'brf';
   try {
-    await invoke('save', { path, pages: state.result.pages, format });
+    await invoke('save', { path, pages: state.result.pages, format, title: base });
     say(`บันทึก ${path} แล้ว`);
-  } catch (e) {
-    say(`บันทึกไม่สำเร็จ: ${e}`);
+  } catch (e) { say(`บันทึกไม่สำเร็จ: ${e}`); }
+}
+
+// ───────── settings ─────────
+
+function fieldsOf(form) { return [...form.elements].filter((e) => e.name); }
+
+function getPath(obj, path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj); }
+function setPath(obj, path, v) {
+  const ks = path.split('.');
+  const last = ks.pop();
+  const o = ks.reduce((x, k) => x[k], obj);
+  o[last] = v;
+}
+
+function fillPapers(form, view) {
+  const e = view.embossers.find((x) => x.id === form.embosser.value) || view.embossers[0];
+  form.paper.replaceChildren(...e.papers.map((p) => new Option(p.label, p.id)));
+  if (e.papers.some((p) => p.id === view.settings.paper)) form.paper.value = view.settings.paper;
+  form.duplex.disabled = !e.duplex;
+}
+
+async function fillPrinters(form, view) {
+  let list = [];
+  try { list = await invoke('printers'); } catch (_) { list = []; }
+  for (const name of ['printer', 'graphics_printer']) {
+    const sel = form[name];
+    const current = view.settings[name];
+    const opts = [new Option('(ยังไม่ได้เลือก)', '')].concat(list.map((p) => new Option(p, p)));
+    if (current && !list.includes(current)) opts.push(new Option(`${current} (ไม่พบในเครื่องนี้)`, current));
+    sel.replaceChildren(...opts);
+    sel.value = current || '';
   }
 }
 
-async function start() {
-  const choices = await invoke('choices');
-  for (const c of choices) {
-    const o = document.createElement('option');
-    o.value = c.name;
-    o.textContent = c.label;
-    $('set').append(o);
+function showView(view) {
+  state.view = view;
+  const form = $('settings-form');
+  form.rules.replaceChildren(...view.rules.map((c) => new Option(c.label, c.name)));
+  const groups = new Map();
+  for (const e of view.embossers) {
+    const key = e.maker || 'ไฟล์';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
   }
+  form.embosser.replaceChildren(...[...groups].map(([maker, list]) => {
+    const g = document.createElement('optgroup');
+    g.label = maker;
+    g.append(...list.map((e) => new Option(e.name, e.id)));
+    return g;
+  }));
+  for (const el of fieldsOf(form)) {
+    if (el.name === 'paper' || el.name === 'printer' || el.name === 'graphics_printer') continue;
+    const v = getPath(view.settings, el.name);
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  }
+  fillPapers(form, view);
+  $('settings-area').textContent = view.area;
+  $('area').textContent = view.area;
+}
+
+function readForm() {
+  const form = $('settings-form');
+  const s = structuredClone(state.view.settings);
+  for (const el of fieldsOf(form)) {
+    const old = getPath(s, el.name);
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (typeof old === 'number') v = Number(v) || 0;
+    setPath(s, el.name, v);
+  }
+  return s;
+}
+
+async function openSettings() {
+  const view = state.view || await invoke('settings_get');
+  showView(view);
+  await fillPrinters($('settings-form'), view);
+  $('settings-dialog').showModal();
+}
+
+async function saveSettings() {
+  try {
+    const view = await invoke('settings_set', { settings: readForm() });
+    showView(view);
+    say(`บันทึกการตั้งค่าแล้ว · ${view.area}`);
+    await convert();
+  } catch (e) { say(`บันทึกการตั้งค่าไม่สำเร็จ: ${e}`); }
+}
+
+// ───────── print ─────────
+
+async function planPrint() {
+  if (!state.result) return;
+  try {
+    const plan = await invoke('print_plan', { labels: state.result.labels, selection: $('print-pages').value });
+    $('print-summary').textContent = plan.summary;
+    $('print-panel').textContent = plan.panel;
+    $('print-count').textContent = `จะพิมพ์ ${plan.pages} หน้า` + (state.result.checks.length ? ` · ยังมีเรื่องที่ควรตรวจ ${state.result.checks.length} เรื่อง` : '');
+    $('print-go').disabled = plan.pages === 0 || !plan.ready;
+  } catch (e) {
+    $('print-count').textContent = String(e);
+    $('print-go').disabled = true;
+  }
+}
+
+async function openPrint() {
+  if (!state.result) return;
+  await planPrint();
+  $('print-dialog').showModal();
+  $('print-pages').select();
+}
+
+async function doPrint() {
+  say('กำลังส่งพิมพ์…');
+  try {
+    const msg = await invoke('print', { pages: state.result.pages, labels: state.result.labels, selection: $('print-pages').value, title: state.result.name });
+    say(msg);
+  } catch (e) { say(`พิมพ์ไม่สำเร็จ: ${e}`); }
+}
+
+// ───────── tactile graphics ─────────
+
+function tactileOptions() {
+  const w = [];
+  if ($('t-mode').value) w.push($('t-mode').value);
+  if ($('t-threshold').value) w.push(`เข้ม=${$('t-threshold').value}`);
+  if (Number($('t-thicken').value) > 0) w.push(`หนา=${$('t-thicken').value}`);
+  if ($('t-invert').checked) w.push('กลับสี');
+  if ($('t-speck').value !== '' && Number($('t-speck').value) !== 2) w.push(`ลบจุด=${$('t-speck').value}`);
+  return w.join(' ');
+}
+
+async function pickPicture() {
+  const path = await dialog.open({ multiple: false, filters: [{ name: 'ภาพ', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'tif', 'tiff', 'webp'] }] });
+  if (!path) return;
+  state.tactilePath = path;
+  $('t-file').textContent = path;
+  $('t-hires').disabled = false;
+  await previewPicture();
+}
+
+async function previewPicture() {
+  if (!state.tactilePath) { $('t-result').textContent = 'เลือกภาพก่อน'; return; }
+  try {
+    const v = await invoke('tactile_preview', {
+      path: state.tactilePath, options: tactileOptions(), cells: Number($('t-cells').value) || 30,
+      lines: Number($('t-lines').value) || 20, caption: $('t-caption').value,
+    });
+    state.tactileRows = v.rows;
+    $('t-image').src = v.preview;
+    $('t-image').hidden = false;
+    $('t-cells-view').textContent = v.rows.join('\n');
+    $('t-marker').value = v.marker;
+    $('t-result').textContent = `ผลภาพนูน: ${v.description} · ${v.rows.length} บรรทัด`;
+    for (const id of ['t-copy', 't-brf', 't-print']) $(id).disabled = v.rows.length === 0;
+  } catch (e) { $('t-result').textContent = `ทำภาพนูนไม่สำเร็จ: ${e}`; }
+}
+
+async function tactileOut(to) {
+  try {
+    $('t-result').textContent = await invoke('tactile_output', { rows: state.tactileRows, caption: $('t-caption').value, to });
+  } catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+}
+
+// ───────── start ─────────
+
+async function start() {
+  showView(await invoke('settings_get'));
   $('open').addEventListener('click', openFile);
-  $('save').addEventListener('click', () => saveFile('brf'));
-  $('save-txt').addEventListener('click', () => saveFile('txt'));
-  $('settings').addEventListener('submit', (e) => e.preventDefault());
-  for (const id of ['set', 'width', 'lines', 'thai-music']) $(id).addEventListener('change', convert);
+  $('save').addEventListener('click', saveFile);
+  $('print').addEventListener('click', openPrint);
+  $('settings').addEventListener('click', openSettings);
+  $('tactile').addEventListener('click', () => $('tactile-dialog').showModal());
+  $('thai-music').addEventListener('change', convert);
   $('show-dots').addEventListener('change', render);
+
+  const sf = $('settings-form');
+  sf.embosser.addEventListener('change', () => fillPapers(sf, state.view));
+  $('settings-dialog').addEventListener('close', () => { if ($('settings-dialog').returnValue === 'save') saveSettings(); });
+
+  $('print-pages').addEventListener('input', planPrint);
+  $('print-dialog').addEventListener('close', () => { if ($('print-dialog').returnValue === 'print') doPrint(); });
+
+  $('t-pick').addEventListener('click', pickPicture);
+  $('t-preview').addEventListener('click', previewPicture);
+  $('t-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('t-marker').value); $('t-result').textContent = 'คัดลอกเครื่องหมายแล้ว วางในเอกสารตรงที่ต้องการให้มีภาพ'; }
+    catch (_) { $('t-marker').focus(); $('t-marker').select(); $('t-result').textContent = 'เลือกเครื่องหมายไว้แล้ว กด Ctrl+C เพื่อคัดลอก'; }
+  });
+  $('t-brf').addEventListener('click', async () => {
+    const path = await dialog.save({ defaultPath: 'ภาพนูน.brf', filters: [{ name: 'BRF', extensions: ['brf'] }] });
+    if (path) await tactileOut(path);
+  });
+  $('t-print').addEventListener('click', () => tactileOut('print'));
+  $('t-hires').addEventListener('click', async () => {
+    try { $('t-result').textContent = await invoke('tactile_hires', { path: state.tactilePath, options: tactileOptions(), caption: $('t-caption').value, test: false }); }
+    catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+  });
+  $('t-test').addEventListener('click', async () => {
+    try { $('t-result').textContent = await invoke('tactile_hires', { path: '', options: '', caption: '', test: true }); }
+    catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+  });
+
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'o') { e.preventDefault(); openFile(); }
-    if (k === 's' && state.result) { e.preventDefault(); saveFile('brf'); }
+    else if (k === 's' && state.result) { e.preventDefault(); saveFile(); }
+    else if (k === 'p' && state.result) { e.preventDefault(); openPrint(); }
+    else if (k === 'g') { e.preventDefault(); $('tactile-dialog').showModal(); }
+    else if (k === ',') { e.preventDefault(); openSettings(); }
   });
-  // a file the program was opened with (double-click on a score)
   const first = await invoke('initial_file');
   if (first) { state.path = first; await convert(); }
 }

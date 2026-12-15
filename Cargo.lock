@@ -3176,6 +3176,7 @@ dependencies = [
  "flate2",
  "image",
  "serde",
+ "serde_json",
  "toml 0.8.23",
 ]
 
@@ -3187,6 +3188,15 @@ dependencies = [
  "serde",
  "serde_json",
  "tbs",
+]
+
+[[package]]
+name = "tbs-print"
+version = "1.0.0-dev"
+dependencies = [
+ "tbs",
+ "windows 0.61.3",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -3216,6 +3226,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tbs",
+ "tbs-print",
 ]
 
 [[package]]

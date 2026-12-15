@@ -37,3 +37,25 @@ main { padding: 0 1rem 2rem; display: flex; flex-wrap: wrap; gap: 1rem; outline:
 pre { margin: 0; white-space: pre; }
 pre.braille { font-family: "Segoe UI Symbol", "DejaVu Sans Mono", "Noto Sans Symbols 2", monospace; font-size: 1.35rem; line-height: 1.25; }
 pre.dots { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.85rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); }
+.muted { color: var(--muted); font-size: 0.9rem; }
+.warn { color: #9a3b00; }
+@media (prefers-color-scheme: dark) { .warn { color: #ffb37a; } }
+#checks-box { margin: 0 1rem 0.5rem; padding: 0.5rem 0.9rem; border: 1px solid #d9a441; border-radius: 8px; background: color-mix(in srgb, #f5c04f 12%, var(--page)); }
+#checks-box h2 { font-size: 0.95rem; margin: 0 0 0.3rem; }
+#checks-box ul { margin: 0; padding-inline-start: 1.2rem; }
+dialog { max-width: min(760px, 94vw); max-height: 90vh; border: 1px solid var(--line); border-radius: 10px; background: var(--page); color: var(--fg); padding: 1rem 1.25rem; }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+dialog form { display: block; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 0.9rem; padding: 0.6rem 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; }
+legend { font-weight: 600; padding: 0 0.3rem; }
+input[type=text], textarea { font: inherit; color: var(--fg); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; min-width: 16rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.row { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.6rem; }
+dialog label { margin-bottom: 0.4rem; }
+.tactile-view { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin: 0.5rem 0; }
+.tactile-view img { max-width: 320px; border: 1px solid var(--line); background: #fff; }
+dialog select, dialog input, dialog textarea { max-width: 100%; }
+fieldset { min-width: 0; }
+fieldset > label { max-width: 100%; }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tbs", "crates/tbs-cli", "apps/studio", "apps/word"]
+members = ["crates/tbs", "crates/tbs-cli", "crates/tbs-print", "apps/studio", "apps/word"]
 
 [workspace.package]
 version = "1.0.0-dev"

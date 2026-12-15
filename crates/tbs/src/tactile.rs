@@ -386,7 +386,7 @@ impl Page {
         let (w, h) = p.grid_size(top);
         let (wi, hi) = (w as isize, h as isize);
         let mut g = Dots::new(w, h);
-        let mut line = |g: &mut Dots, ax: f64, ay: f64, bx: f64, by: f64, step: usize| {
+        let line = |g: &mut Dots, ax: f64, ay: f64, bx: f64, by: f64, step: usize| {
             let n = (bx - ax).abs().max((by - ay).abs()) as usize;
             let mut i = 0;
             while i <= n {

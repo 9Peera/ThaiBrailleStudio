@@ -14,6 +14,7 @@ pub mod nemeth;
 pub mod normalize;
 pub mod paper;
 pub mod rules;
+pub mod settings;
 pub mod tactile;
 pub mod thai2;
 pub mod translate;

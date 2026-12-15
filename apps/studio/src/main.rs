@@ -1,13 +1,15 @@
 //! Thai Braille Studio 1.0: open a text, a score (MusicXML, .mxl, ABC) or Thai notation, see its braille
-//! pages, save them as BRF. The rules are built into the program (tbs feature builtin-rules).
+//! pages, emboss them or save them as BRF/PEF; settings for the embosser, paper, layout and book; tactile
+//! graphics from pictures. The rules are built into the program (tbs feature builtin-rules).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
-use tbs::{builtin, cells, document, RuleSet};
+use serde::{Deserialize, Serialize};
+use tbs::settings::{select_pages, Settings};
+use tbs::{builtin, cells, document, paper, tactile, RuleSet};
 
 /// Rule sets loaded so far (loading the lexicon takes a moment, so each set is loaded once).
 #[derive(Default, Clone)]
@@ -16,53 +18,215 @@ struct Sets(Arc<Mutex<HashMap<String, RuleSet>>>);
 #[derive(Serialize)]
 struct Choice { name: String, label: String }
 
-/// The rule sets offered, the first being the default.
+#[derive(Serialize)]
+struct PaperView { id: String, label: String }
+
+#[derive(Serialize)]
+struct EmbosserView { id: String, name: String, maker: String, duplex: bool, driver: bool, papers: Vec<PaperView> }
+
+#[derive(Serialize)]
+struct SettingsView { settings: Settings, rules: Vec<Choice>, embossers: Vec<EmbosserView>, area: String }
+
+fn view(s: Settings) -> SettingsView {
+    let area = s.area().summary();
+    SettingsView {
+        rules: builtin::CHOICES.iter().map(|n| Choice { name: n.to_string(), label: builtin::describe(n) }).collect(),
+        embossers: paper::embossers().into_iter().map(|e| EmbosserView {
+            id: e.id.into(), name: e.name.into(), maker: e.maker.into(), duplex: e.duplex, driver: e.through_driver(),
+            papers: e.papers.iter().map(|p| PaperView { id: p.id.into(), label: p.label() }).collect(),
+        }).collect(),
+        area, settings: s,
+    }
+}
+
 #[tauri::command]
-fn choices() -> Vec<Choice> {
-    builtin::CHOICES.iter().map(|n| Choice { name: n.to_string(), label: builtin::describe(n) }).collect()
+fn settings_get() -> SettingsView { view(Settings::load()) }
+
+/// Saves the settings; returns them with the text area worked out again.
+#[tauri::command]
+fn settings_set(settings: Settings) -> Result<SettingsView, String> {
+    let mut s = settings;
+    let e = s.embosser();
+    if !e.papers.iter().any(|p| p.id == s.paper) { s.paper = e.papers[0].id.into(); }
+    s.save()?;
+    Ok(view(s))
 }
 
 #[derive(Serialize)]
 struct Converted {
     /// "text", "music" or "thai-music"
     kind: &'static str,
-    /// File name without its folder.
     name: String,
-    /// Braille pages (Unicode braille), and the same as dot numbers.
     pages: Vec<Vec<String>>,
     dots: Vec<Vec<String>>,
+    labels: Vec<String>,
+    volumes: usize,
+    checks: Vec<String>,
+    report: String,
+    area: String,
 }
 
-/// Reads a file and lays it out on braille pages with a rule set.
+fn with_set<T>(sets: &Sets, name: &str, f: impl FnOnce(&mut RuleSet) -> T) -> Result<T, String> {
+    let mut cache = sets.0.lock().map_err(|_| "ชุดกฎใช้งานไม่ได้".to_string())?;
+    if !cache.contains_key(name) {
+        let rs = builtin::load(name).map_err(|e| format!("โหลดชุดกฎ {name} ไม่ได้: {e}"))?;
+        cache.insert(name.to_string(), rs);
+    }
+    Ok(f(cache.get_mut(name).unwrap()))
+}
+
+/// Reads a file and lays it out on braille pages with the settings.
 #[tauri::command]
-async fn convert(sets: tauri::State<'_, Sets>, path: String, set: String, width: usize, lines: usize, thai_music: bool) -> Result<Converted, String> {
+async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -> Result<Converted, String> {
     let sets = sets.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let s = Settings::load();
         let bytes = std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
-        let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut cache = sets.0.lock().map_err(|_| "ชุดกฎใช้งานไม่ได้".to_string())?;
-        if !cache.contains_key(&set) {
-            let rs = builtin::load(&set).map_err(|e| format!("โหลดชุดกฎ {set} ไม่ได้: {e}"))?;
-            cache.insert(set.clone(), rs);
-        }
-        let rs = cache.get_mut(&set).unwrap();
-        let opts = document::Options { width, lines, thai_music, base: std::path::Path::new(&path).parent().map(|p| p.to_path_buf()), ..Default::default() };
+        let p = std::path::Path::new(&path);
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let opts = s.options(p.parent().map(|x| x.to_path_buf()), thai_music);
         let kind = match document::kind_of(&name, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",
             document::Kind::ThaiMusic => "thai-music",
         };
-        let pages = document::pages(rs, &name, &bytes, &opts)?;
-        let dots = pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
-        Ok(Converted { kind, name, pages, dots })
+        let laid = with_set(&sets, &s.rules, |rs| document::layout(rs, &name, &bytes, &opts))??;
+        let dots = laid.pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
+        Ok(Converted { kind, name, dots, labels: laid.labels, volumes: laid.volumes, checks: laid.checks, report: laid.report, area: s.area().summary(), pages: laid.pages })
     }).await.map_err(|e| e.to_string())?
 }
 
-/// Saves pages: "brf" (braille ASCII for embossers) or "txt" (Unicode braille).
+/// Saves pages: "brf" (braille ASCII for embossers), "pef" (Portable Embosser Format) or "txt" (Unicode braille).
 #[tauri::command]
-fn save(path: String, pages: Vec<Vec<String>>, format: String) -> Result<(), String> {
-    let text = if format == "txt" { document::to_unicode(&pages) } else { document::to_brf(&pages) };
+fn save(path: String, pages: Vec<Vec<String>>, format: String, title: String) -> Result<(), String> {
+    let text = match format.as_str() {
+        "txt" => document::to_unicode(&pages),
+        "pef" => {
+            let s = Settings::load();
+            let a = s.area();
+            let f = tbs::format::Formatted { pages: pages.iter().map(|p| tbs::format::Page { lines: p.clone(), ..Default::default() }).collect(), ..Default::default() };
+            tbs::format::to_pef(&f, a.cells, a.lines, &title, "th", s.duplex, "")
+        }
+        _ => document::to_brf(&pages),
+    };
     std::fs::write(&path, text).map_err(|e| format!("บันทึกไม่ได้: {e}"))
+}
+
+#[tauri::command]
+fn printers() -> Vec<String> { tbs_print::printers() }
+
+#[derive(Serialize)]
+struct PrintPlan { ready: bool, pages: usize, summary: String, panel: String }
+
+/// What a print would do: the pages chosen, the paper and margins, what to set on the embosser.
+#[tauri::command]
+fn print_plan(labels: Vec<String>, selection: String) -> Result<PrintPlan, String> {
+    let s = Settings::load();
+    let chosen = select_pages(&selection, &labels)?;
+    let e = s.embosser();
+    let a = s.area();
+    let how = if e.id == "generic" { "ยังไม่ได้เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่า".to_string() } else { format!("{} บน {}", e.name, a.paper.label()) };
+    let panel = if e.id == "generic" { "เลือกรุ่นเครื่องพิมพ์และคิวพิมพ์ในหน้าตั้งค่าก่อน (Ctrl+,)".to_string() }
+        else if s.printer.is_empty() { "ยังไม่ได้เลือกเครื่องพิมพ์ใน Windows (คิวพิมพ์) ในหน้าตั้งค่า".to_string() }
+        else if e.sends_layout() || e.through_driver() { String::new() }
+        else { format!("ตั้งขนาดหน้าที่เครื่องเป็น {} ตัวอักษร × {} บรรทัด", a.paper.cells, a.paper.lines) };
+    let ready = e.id != "generic" && !s.printer.is_empty();
+    Ok(PrintPlan { ready, pages: chosen.len(), summary: format!("{how} · {} · {} ชุด{}", a.summary(), s.copies.max(1), if s.duplex && e.duplex { " · สองหน้า" } else { "" }), panel })
+}
+
+/// Embosses the chosen pages with the settings' embosser and print queue.
+#[tauri::command]
+async fn print(pages: Vec<Vec<String>>, labels: Vec<String>, selection: String, title: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = Settings::load();
+        let chosen: Vec<Vec<String>> = select_pages(&selection, &labels)?.into_iter().map(|i| pages[i].clone()).collect();
+        let e = s.embosser();
+        if e.id == "generic" { return Err("เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่าก่อน".into()); }
+        if e.through_driver() {
+            let a = s.area();
+            let p = &a.paper;
+            let left = (p.width_mm - p.cells as f64 * paper::CELL_MM) / 2.0 + a.left as f64 * paper::CELL_MM;
+            let top = (p.height_mm - p.lines as f64 * paper::LINE_MM) / 2.0 + a.top as f64 * paper::LINE_MM;
+            let dots = tbs_print::braille_dot_pages(&chosen, p.width_mm, p.height_mm, left, top);
+            for _ in 0..s.copies.max(1) { tbs_print::draw(&s.printer, &title, &dots)?; }
+        } else {
+            let (bytes, times, _) = s.job(&chosen)?;
+            tbs_print::send_raw(&s.printer, &title, &bytes, times)?;
+        }
+        Ok(format!("ส่ง {} หน้าไปที่ {} แล้ว", chosen.len(), s.printer))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize, Deserialize)]
+struct TactileView { rows: Vec<String>, preview: String, description: String, marker: String }
+
+fn base64(bytes: &[u8]) -> String {
+    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::new();
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 { s.push(if k <= c.len() { T[(n >> (18 - 6 * k) & 63) as usize] as char } else { '=' }); }
+    }
+    s
+}
+
+/// A picture as a braille graphic: its rows, a preview, a description and the marker for a document.
+#[tauri::command]
+fn tactile_preview(path: String, options: String, cells: usize, lines: usize, caption: String) -> Result<TactileView, String> {
+    let img = tactile::Gray::load(std::path::Path::new(&path))?;
+    let (o, _) = tactile::Options::parse(&options)?;
+    let rows = tactile::to_cells(&img, &o, cells.max(2), lines.max(1), false);
+    let dots = tactile::to_dots(&img, &o, cells.max(2) * 2, lines.max(1) * 3, 3.1, 10.0 / 3.0);
+    let quoted = if path.contains(' ') { format!("\"{path}\"") } else { path.clone() };
+    let words = o.words();
+    let marker = format!("[[ภาพนูน {quoted}{}{}{}]]", if words.is_empty() { "" } else { " " }, words, if caption.trim().is_empty() { String::new() } else { format!(" {}", caption.trim()) });
+    Ok(TactileView { rows, preview: format!("data:image/png;base64,{}", base64(&dots.preview(6).png())), description: dots.describe(0.0), marker })
+}
+
+/// A braille graphic embossed (rows of cells, caption first) or saved as BRF.
+#[tauri::command]
+async fn tactile_output(sets: tauri::State<'_, Sets>, rows: Vec<String>, caption: String, to: String) -> Result<String, String> {
+    let sets = sets.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = Settings::load();
+        let a = s.area();
+        let mut lines: Vec<String> = vec![];
+        if !caption.trim().is_empty() {
+            let c = with_set(&sets, &s.rules, |rs| rs.translate(caption.trim()).cells)?;
+            let ch: Vec<char> = c.chars().collect();
+            lines.extend(ch.chunks(a.cells.max(1)).map(|x| x.iter().collect::<String>()));
+        }
+        lines.extend(rows);
+        let pages: Vec<Vec<String>> = lines.chunks(a.lines.max(1)).map(|c| c.to_vec()).collect();
+        if to == "print" {
+            let (bytes, times, _) = s.job(&pages)?;
+            tbs_print::send_raw(&s.printer, "ภาพนูน", &bytes, times)?;
+            Ok(format!("ส่งภาพนูน {} หน้าไปที่ {} แล้ว", pages.len(), s.printer))
+        } else {
+            std::fs::write(&to, document::to_brf(&pages)).map_err(|e| e.to_string())?;
+            Ok(format!("บันทึก {to} แล้ว"))
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// A picture embossed at high resolution through the graphics printer's driver (or its test page).
+#[tauri::command]
+async fn tactile_hires(sets: tauri::State<'_, Sets>, path: String, options: String, caption: String, test: bool) -> Result<String, String> {
+    let sets = sets.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = Settings::load();
+        let p = s.area().paper;
+        let pitch = if s.graphics_pitch > 0.5 { s.graphics_pitch } else { 2.0 };
+        let caption_cells = with_set(&sets, &s.rules, |rs| rs.translate(if test { "หน้าทดสอบภาพนูน" } else { caption.trim() }).cells)?;
+        let page = if test { tactile::Page::test(&caption_cells, p.width_mm, p.height_mm, pitch) } else {
+            let img = tactile::Gray::load(std::path::Path::new(&path))?;
+            let (o, _) = tactile::Options::parse(&options)?;
+            tactile::Page::picture(&img, &o, &caption_cells, p.width_mm, p.height_mm, pitch)
+        };
+        let printer = if s.graphics_printer.is_empty() { s.printer.clone() } else { s.graphics_printer.clone() };
+        tbs_print::draw(&printer, "ภาพนูน", &[page])?;
+        Ok(format!("ส่งภาพความละเอียดสูงไปที่ {printer} แล้ว"))
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// A file given when the program started (double-clicking a .musicxml, .mxl or .abc file).
@@ -75,7 +239,17 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![choices, convert, save, initial_file])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn base64_encodes() {
+        assert_eq!(super::base64(b"Man"), "TWFu");
+        assert_eq!(super::base64(b"Ma"), "TWE=");
+        assert_eq!(super::base64(b"M"), "TQ==");
+    }
 }

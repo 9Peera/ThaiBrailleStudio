@@ -12,31 +12,162 @@
     <h1>Thai Braille Studio</h1>
     <div class="toolbar" role="toolbar" aria-label="คำสั่งหลัก">
       <button id="open" type="button" aria-keyshortcuts="Control+O">เปิดไฟล์… <kbd>Ctrl+O</kbd></button>
-      <button id="save" type="button" aria-keyshortcuts="Control+S" disabled>บันทึก BRF… <kbd>Ctrl+S</kbd></button>
-      <button id="save-txt" type="button" disabled>บันทึกเป็นข้อความอักษรเบรลล์…</button>
+      <button id="print" type="button" aria-keyshortcuts="Control+P" disabled>พิมพ์อักษรเบรลล์… <kbd>Ctrl+P</kbd></button>
+      <button id="save" type="button" aria-keyshortcuts="Control+S" disabled>บันทึก… <kbd>Ctrl+S</kbd></button>
+      <button id="tactile" type="button" aria-keyshortcuts="Control+G">ภาพนูน… <kbd>Ctrl+G</kbd></button>
+      <button id="settings" type="button" aria-keyshortcuts="Control+Comma">ตั้งค่า… <kbd>Ctrl+,</kbd></button>
     </div>
   </header>
 
-  <form id="settings" aria-label="การตั้งค่าการแปล">
-    <label>ชุดกฎ
-      <select id="set"></select>
-    </label>
-    <label>ช่องต่อบรรทัด
-      <input id="width" type="number" min="10" max="100" value="40" inputmode="numeric">
-    </label>
-    <label>บรรทัดต่อหน้า
-      <input id="lines" type="number" min="3" max="60" value="25" inputmode="numeric">
-    </label>
-    <label class="check">
-      <input id="thai-music" type="checkbox"> ไฟล์ข้อความนี้เป็นโน้ตไทย (ด ร ม ฟ ซ ล ท)
-    </label>
-    <label class="check">
-      <input id="show-dots" type="checkbox"> แสดงเป็นเลขจุด
-    </label>
-  </form>
+  <div class="bar">
+    <label class="check"><input id="thai-music" type="checkbox"> ไฟล์ข้อความนี้เป็นโน้ตไทย (ด ร ม ฟ ซ ล ท)</label>
+    <label class="check"><input id="show-dots" type="checkbox"> แสดงเป็นเลขจุด</label>
+    <span id="area" class="muted"></span>
+  </div>
 
-  <p id="status" role="status" aria-live="polite">เปิดไฟล์ข้อความ (.txt), โน้ตดนตรี MusicXML (.musicxml, .xml, .mxl) หรือ ABC (.abc) เพื่อแปลเป็นอักษรเบรลล์</p>
+  <p id="status" role="status" aria-live="polite">เปิดไฟล์ข้อความ (.txt, .md), โน้ตดนตรี MusicXML (.musicxml, .xml, .mxl) หรือ ABC (.abc) เพื่อแปลเป็นอักษรเบรลล์</p>
+  <section id="checks-box" hidden aria-labelledby="checks-title">
+    <h2 id="checks-title">ควรตรวจก่อนพิมพ์</h2>
+    <ul id="checks"></ul>
+  </section>
 
   <main id="pages" aria-label="หน้าอักษรเบรลล์" tabindex="-1"></main>
+
+  <!-- settings -->
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" id="settings-form">
+      <h2 id="settings-title">ตั้งค่า</h2>
+      <fieldset>
+        <legend>การแปล</legend>
+        <label>ชุดกฎ <select name="rules"></select></label>
+        <label>การจัดรูปแบบ
+          <select name="formatting"><option value="auto">จัดรูปแบบอัตโนมัติ (แนะนำ)</option><option value="original">ตามต้นฉบับ</option></select>
+        </label>
+        <label>ย่อหน้า (ช่อง) <input name="indent" type="number" min="0" max="10"></label>
+      </fieldset>
+      <fieldset>
+        <legend>เครื่องพิมพ์อักษรเบรลล์และกระดาษ</legend>
+        <label>รุ่นเครื่องพิมพ์ <select name="embosser"></select></label>
+        <label>ชนิดกระดาษ <select name="paper"></select></label>
+        <label>เครื่องพิมพ์ใน Windows (คิวพิมพ์) <select name="printer"></select></label>
+        <label class="check"><input name="duplex" type="checkbox"> พิมพ์สองหน้า</label>
+        <label>จำนวนชุด <input name="copies" type="number" min="1" max="99"></label>
+      </fieldset>
+      <fieldset>
+        <legend>ขนาดและตำแหน่งข้อความ</legend>
+        <label>ตัวอักษรต่อบรรทัด (0 = ตามกระดาษ) <input name="cells" type="number" min="0" max="100"></label>
+        <label>บรรทัดต่อหน้า (0 = ตามกระดาษ) <input name="lines" type="number" min="0" max="60"></label>
+        <label>ตำแหน่งแนวนอน
+          <select name="horizontal"><option value="paper">ขอบซ้ายตามกระดาษ</option><option value="centre">กึ่งกลาง</option><option value="start">ชิดซ้าย</option><option value="end">ชิดขวา</option><option value="custom">กำหนดขอบซ้ายเอง</option></select>
+        </label>
+        <label>ขอบซ้าย (ช่อง) <input name="left" type="number" min="0" max="20"></label>
+        <label>ตำแหน่งแนวตั้ง
+          <select name="vertical"><option value="paper">ขอบบนตามกระดาษ</option><option value="centre">กึ่งกลาง</option><option value="start">ชิดบน</option><option value="end">ชิดล่าง</option><option value="custom">กำหนดขอบบนเอง</option></select>
+        </label>
+        <label>ขอบบน (บรรทัด) <input name="top" type="number" min="0" max="20"></label>
+        <p id="settings-area" class="muted" role="status" aria-live="polite"></p>
+      </fieldset>
+      <fieldset>
+        <legend>เลขหน้าและหัวกระดาษ</legend>
+        <label>เลขหน้าอักษรเบรลล์
+          <select name="page_numbers"><option value="topleft">มุมซ้ายบน</option><option value="topright">มุมขวาบน</option><option value="bottomright">มุมขวาล่าง</option><option value="none">ไม่ใส่</option></select>
+        </label>
+        <label>หน้าอ้างอิงตาดี ([[หน้า 12]])
+          <select name="print_pages"><option value="corner">มุมบนของหน้าอักษรเบรลล์</option><option value="line">บรรทัดคั่นหน้า</option><option value="both">ทั้งสองแบบ</option><option value="none">ไม่แสดง</option></select>
+        </label>
+        <label>หัวกระดาษ <input name="running_head" type="text"></label>
+        <label class="check"><input name="running_head_first_page" type="checkbox"> แสดงหัวกระดาษในหน้าแรกด้วย</label>
+      </fieldset>
+      <fieldset>
+        <legend>ตารางและเชิงอรรถ</legend>
+        <label>ตาราง
+          <select name="tables"><option value="auto">อัตโนมัติ</option><option value="columns">เป็นคอลัมน์เสมอ</option><option value="listed">เรียงเป็นรายการ</option></select>
+        </label>
+        <label>เชิงอรรถ
+          <select name="notes"><option value="paragraph">หลังย่อหน้าที่อ้างถึง</option><option value="chapter">ท้ายบท</option><option value="end">รวมไว้ท้ายเอกสาร</option><option value="inline">แทรกในข้อความ</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>หนังสือ</legend>
+        <label class="check"><input name="book.cover" type="checkbox"> มีหน้าปกทุกเล่ม</label>
+        <label class="check"><input name="book.contents" type="checkbox"> มีสารบัญทุกเล่ม</label>
+        <label>หัวเรื่องในสารบัญ
+          <select name="book.contents_levels"><option value="1">ระดับ 1</option><option value="2">ระดับ 1–2</option><option value="3">ระดับ 1–3</option></select>
+        </label>
+        <label>หน้าต่อเล่ม (0 = ไม่แบ่งเล่ม) <input name="book.volume_pages" type="number" min="0" max="200"></label>
+        <label class="check"><input name="book.restart_numbers" type="checkbox"> เลขหน้าเริ่ม 1 ใหม่ทุกเล่ม</label>
+        <label>ชื่อเรื่อง <input name="book.title" type="text"></label>
+        <label>ผู้แต่ง <input name="book.author" type="text"></label>
+        <label>ผู้ผลิต <input name="book.producer" type="text"></label>
+        <label>ผู้ถอด <input name="book.transcriber" type="text"></label>
+        <label>ผู้ตรวจทาน <input name="book.proofreader" type="text"></label>
+        <label>ปีที่ผลิต <input name="book.year" type="text"></label>
+        <label>หมายเหตุผู้ถอด <textarea name="book.note" rows="3"></textarea></label>
+      </fieldset>
+      <fieldset>
+        <legend>ภาพนูนความละเอียดสูง</legend>
+        <label>เครื่องพิมพ์สำหรับภาพความละเอียดสูง (ไดรเวอร์ของเครื่อง) <select name="graphics_printer"></select></label>
+        <label>ระยะห่างจุดภาพ (มม.) <input name="graphics_pitch" type="number" min="1" max="5" step="0.1"></label>
+      </fieldset>
+      <div class="buttons">
+        <button value="save" id="settings-save">บันทึก</button>
+        <button value="cancel" formnovalidate>ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- print -->
+  <dialog id="print-dialog" aria-labelledby="print-title">
+    <form method="dialog" id="print-form">
+      <h2 id="print-title">ส่งพิมพ์อักษรเบรลล์</h2>
+      <p id="print-summary"></p>
+      <p id="print-panel" class="warn"></p>
+      <label>หน้าที่จะพิมพ์ <input id="print-pages" type="text" value="ทั้งหมด" aria-describedby="print-pages-help"></label>
+      <p id="print-pages-help" class="muted">ทั้งหมด, 12- (ตั้งแต่หน้า 12), 3, 7, 15-16 หรือ ก2</p>
+      <p id="print-count" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button value="print" id="print-go">พิมพ์</button>
+        <button value="cancel" formnovalidate>ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- tactile graphics -->
+  <dialog id="tactile-dialog" aria-labelledby="tactile-title">
+    <form method="dialog" id="tactile-form">
+      <h2 id="tactile-title">ภาพนูน</h2>
+      <div class="row">
+        <button type="button" id="t-pick">เลือกภาพ…</button>
+        <span id="t-file" class="muted">ยังไม่ได้เลือกภาพ</span>
+      </div>
+      <label>รูปแบบ
+        <select id="t-mode"><option value="">อัตโนมัติ (แผนภาพ แผนที่)</option><option value="แบบ=เส้น">ลายเส้น (ภาพถ่าย ภาพระบายสี)</option><option value="แบบ=พื้นที่">พื้นที่ทึบ (ภาพเงา แผนภูมิแท่ง)</option></select>
+      </label>
+      <label>ความเข้ม (ว่าง = เลือกจากภาพ) <input id="t-threshold" type="number" min="1" max="254"></label>
+      <label class="check"><input id="t-invert" type="checkbox"> กลับสี (เส้นสีอ่อนบนพื้นเข้ม)</label>
+      <label>เพิ่มความหนาเส้น (จุด) <input id="t-thicken" type="number" min="0" max="5" value="0"></label>
+      <label>ลบกลุ่มจุดเล็กกว่า (จุด) <input id="t-speck" type="number" min="0" max="50" value="2"></label>
+      <label>ความกว้าง (ช่อง) <input id="t-cells" type="number" min="2" max="100" value="30"></label>
+      <label>ความสูงไม่เกิน (บรรทัด) <input id="t-lines" type="number" min="1" max="60" value="20"></label>
+      <label>ชื่อภาพ <input id="t-caption" type="text"></label>
+      <div class="buttons">
+        <button type="button" id="t-preview">ดูผล</button>
+      </div>
+      <p id="t-result" role="status" aria-live="polite"></p>
+      <div class="tactile-view">
+        <img id="t-image" alt="ภาพตัวอย่างจุดนูน" hidden>
+        <pre id="t-cells-view" class="braille" aria-label="ภาพนูนเป็นอักษรเบรลล์"></pre>
+      </div>
+      <label>เครื่องหมายสำหรับวางในเอกสาร <input id="t-marker" type="text" readonly></label>
+      <div class="buttons">
+        <button type="button" id="t-copy" disabled>คัดลอกเครื่องหมาย</button>
+        <button type="button" id="t-brf" disabled>บันทึก BRF…</button>
+        <button type="button" id="t-print" disabled>พิมพ์ภาพนูน</button>
+        <button type="button" id="t-hires" disabled>พิมพ์ความละเอียดสูง</button>
+        <button type="button" id="t-test">พิมพ์หน้าทดสอบ</button>
+        <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
