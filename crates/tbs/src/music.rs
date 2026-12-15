@@ -4,7 +4,10 @@
 //! Notation, WBU 1996; Music Braille Code 2015, BANA, endorsed by ICEB): note cells that carry pitch and
 //! value, octave marks by the interval rule, accidentals, dots, key and time signatures, a blank cell
 //! between measures, intervals for chords, ties, slurs, triplets, repeats, dynamics as word signs.
-//! Input: MusicXML (a single staff or the first voice of each part) or ABC notation.
+//! Keyboard music (two staves) is written bar over bar: parallels of a right-hand and a left-hand line with
+//! hand signs, measures aligned, the measure number in the margin; right-hand chords read down, left-hand
+//! (and bass clef) chords read up. More voices in a staff are joined with the full-measure in-accord sign.
+//! Input: MusicXML (every staff and voice of each part) or ABC notation.
 //!
 //! Thai traditional notation (โน้ตไทย ด ร ม ฟ ซ ล ท, four beats to a measure, - for a beat with no new
 //! note, a dot above or below for the octave) has no published braille standard; it is written letter by
@@ -53,6 +56,10 @@ pub struct Measure {
     pub repeat_end: bool,
     /// light-light (2) or final light-heavy (3) bar line at the end.
     pub double_bar: u8,
+    /// Further voices of the same staff (written after a full-measure in-accord sign).
+    pub voices: Vec<Vec<Event>>,
+    /// The printed measure number (0: count from the start).
+    pub number: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -63,6 +70,10 @@ pub struct Part {
     /// (beats, beat type); (0, 1) common time, (0, 2) cut time.
     pub time: Option<(u32, u32)>,
     pub measures: Vec<Measure>,
+    /// The second staff (left hand of keyboard music); empty for a single staff.
+    pub lower: Vec<Measure>,
+    /// A single staff in bass clef: chords read up.
+    pub bass: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -112,10 +123,26 @@ pub fn signature(key: i32, time: Option<(u32, u32)>) -> String {
 }
 
 /// The braille of one measure; `prev` is the last pitch written (diatonic number), None at a line start.
-fn measure_cells(m: &Measure, prev: &mut Option<i32>) -> String {
+fn measure_cells(m: &Measure, prev: &mut Option<i32>, up: bool) -> String {
     let mut s = String::new();
     if m.repeat_start { s.push_str(&d("126-2356")); }
-    for e in &m.events {
+    events_cells(&m.events, prev, up, &mut s);
+    for v in &m.voices {
+        // full-measure in-accord: each voice starts with an octave mark, and so does the next measure
+        s.push_str(&d("126-345"));
+        *prev = None;
+        events_cells(v, prev, up, &mut s);
+        *prev = None;
+    }
+    if m.repeat_end { s.push_str(&d("126-23")); }
+    match m.double_bar { 3 => s.push_str(&d("126-13")), 2 => s.push_str(&d("126-13-3")), _ => {} }
+    s
+}
+
+/// Notes of one voice. In a chord the written note is the top one and intervals read down, or with `up`
+/// (left hand, bass clef) the bottom one and intervals read up.
+fn events_cells(events: &[Event], prev: &mut Option<i32>, up: bool, s: &mut String) {
+    for e in events {
         match e {
             Event::Dynamic(w) => {
                 s.push_str(&d("345"));
@@ -131,10 +158,9 @@ fn measure_cells(m: &Measure, prev: &mut Option<i32>) -> String {
                     for _ in 0..n.dots { s.push_str(&d("3")); }
                     continue;
                 }
-                // in a chord the top note is written, the others as intervals downward
                 let mut all = vec![(n.step, n.octave, n.accidental)];
                 all.extend(n.chord.iter().cloned());
-                all.sort_by_key(|&(st, o, _)| -(o * 7 + st as i32));
+                all.sort_by_key(|&(st, o, _)| { let p = o * 7 + st as i32; if up { p } else { -p } });
                 let (step, oct, acc) = all[0];
                 let pitch = oct * 7 + step as i32;
                 if let Some(a) = acc { s.push_str(&accidental(a)); }
@@ -150,7 +176,7 @@ fn measure_cells(m: &Measure, prev: &mut Option<i32>) -> String {
                 for _ in 0..n.dots { s.push_str(&d("3")); }
                 for &(st, o, a) in &all[1..] {
                     if let Some(a) = a { s.push_str(&accidental(a)); }
-                    let dist = pitch - (o * 7 + st as i32);
+                    let dist = (pitch - (o * 7 + st as i32)).abs();
                     if dist > 7 { s.push_str(&octave_mark(o)); }
                     s.push_str(&interval(dist));
                 }
@@ -160,9 +186,6 @@ fn measure_cells(m: &Measure, prev: &mut Option<i32>) -> String {
             }
         }
     }
-    if m.repeat_end { s.push_str(&d("126-23")); }
-    match m.double_bar { 3 => s.push_str(&d("126-13")), 2 => s.push_str(&d("126-13-3")), _ => {} }
-    s
 }
 
 fn letter(c: char) -> &'static str {
@@ -183,18 +206,19 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
         if score.parts.len() > 1 && !p.name.is_empty() { let _ = writeln!(out, "{}", title(&p.name)); }
         let sig = signature(p.key, p.time);
         if !sig.is_empty() { let _ = writeln!(out, "{sig}"); }
+        if !p.lower.is_empty() { bar_over_bar(p, width, &mut out); continue; }
         let mut line = String::new();
         let mut prev: Option<i32> = None;
         for m in &p.measures {
             let mut try_prev = prev;
-            let cells = measure_cells(m, &mut try_prev);
+            let cells = measure_cells(m, &mut try_prev, p.bass);
             let len = line.chars().count() + if line.is_empty() { 0 } else { 1 } + cells.chars().count();
             if !line.is_empty() && len > width {
                 let _ = writeln!(out, "{line}");
                 line.clear();
                 // a new line starts with an octave mark
                 let mut fresh = None;
-                let cells = measure_cells(m, &mut fresh);
+                let cells = measure_cells(m, &mut fresh, p.bass);
                 line.push_str(&cells);
                 prev = fresh;
                 continue;
@@ -206,6 +230,45 @@ pub fn braille(score: &Score, width: usize, title: &dyn Fn(&str) -> String) -> S
         if !line.is_empty() { let _ = writeln!(out, "{line}"); }
     }
     out.trim_end().to_string()
+}
+
+/// Keyboard music bar over bar. Each parallel is a right-hand line (measure number in the margin, then the
+/// right-hand sign) over a left-hand line (left-hand sign under the right-hand sign); each measure begins
+/// in the same column in both lines; every line of a parallel starts with an octave mark.
+fn bar_over_bar(p: &Part, width: usize, out: &mut String) {
+    let n = p.measures.len().max(p.lower.len());
+    let empty = Measure::default();
+    let (rh, lh) = (d("46-345"), d("456-345"));
+    // marginal measure numbers: lower-cell digits without numeric indicator, right-aligned so that the
+    // hand signs of every parallel stand in the same column, then a space
+    let number = |k: usize| p.measures.get(k).map(|m| m.number).filter(|&x| x > 0).unwrap_or(k as u32 + 1);
+    let digits = (0..n).map(|k| number(k).to_string().len()).max().unwrap_or(1);
+    let mut k = 0;
+    while k < n {
+        let num = number(k).to_string();
+        let margin = format!("{}{}\u{2800}", "\u{2800}".repeat(digits - num.len()), lower_num(number(k)));
+        let indent = margin.chars().count();
+        let (mut top, mut bottom) = (format!("{margin}{rh}"), format!("{}{lh}", "\u{2800}".repeat(indent)));
+        let (mut pr, mut pl) = (None, None);
+        let mut first = true;
+        while k < n {
+            let (mut tr, mut tl) = (pr, pl);
+            let a = measure_cells(p.measures.get(k).unwrap_or(&empty), &mut tr, false);
+            let b = measure_cells(p.lower.get(k).unwrap_or(&empty), &mut tl, true);
+            let w = a.chars().count().max(b.chars().count());
+            let sep = if first { 0 } else { 1 };
+            if !first && top.chars().count() + sep + w > width { break; }
+            for (line, cells) in [(&mut top, &a), (&mut bottom, &b)] {
+                if !first { line.push('\u{2800}'); }
+                line.push_str(cells);
+                for _ in cells.chars().count()..w { line.push('\u{2800}'); }
+            }
+            pr = tr; pl = tl; first = false;
+            k += 1;
+        }
+        let _ = writeln!(out, "{}", top.trim_end_matches('\u{2800}'));
+        let _ = writeln!(out, "{}", bottom.trim_end_matches('\u{2800}'));
+    }
 }
 
 // ───────────────────────────── ABC notation ─────────────────────────────
@@ -242,7 +305,7 @@ pub fn parse_abc(src: &str) -> Score {
                 'T' if score.title.is_empty() => score.title = v.to_string(),
                 'M' => part.time = match v { "C" => Some((0, 1)), "C|" => Some((0, 2)), _ => v.split_once('/').and_then(|(a, b)| Some((a.trim().parse().ok()?, b.trim().parse().ok()?))) },
                 'L' => if let Some((a, b)) = v.split_once('/') { unit = (a.trim().parse().unwrap_or(1), b.trim().parse().unwrap_or(8)); },
-                'K' => part.key = abc_key(v),
+                'K' => { part.key = abc_key(v); if v.contains("clef=bass") || v.contains("bass") { part.bass = true; } }
                 _ => {}
             }
             continue;
@@ -456,13 +519,20 @@ pub fn parse_musicxml(src: &str) -> Score {
     for p in sp.all("part") {
         let mut part = Part { name: names.iter().find(|(id, _)| Some(id.as_str()) == p.attr("id")).map(|x| x.1.clone()).unwrap_or_default(), ..Default::default() };
         let mut tuplet_count = 0;
+        let mut staves = 1;
+        let mut first_measure = true;
         for mx in p.all("measure") {
-            let mut m = Measure::default();
-            let mut voice1: Option<String> = None;
+            // one measure per staff; per staff the first voice met is the main one
+            let mut ms = vec![Measure::default(), Measure::default()];
+            let num: u32 = mx.attr("number").and_then(|x| x.parse().ok()).unwrap_or(0);
+            ms[0].number = num; ms[1].number = num;
+            let mut voice_ids: [Vec<String>; 2] = [vec![], vec![]];
             for e in &mx.kids {
+                let staff = e.text_of("staff").and_then(|x| x.parse::<usize>().ok()).unwrap_or(1).clamp(1, 2) - 1;
                 match e.name.as_str() {
                     "attributes" => {
-                        if part.measures.is_empty() && m.events.is_empty() {
+                        if let Some(st) = e.text_of("staves").and_then(|x| x.parse().ok()) { staves = st; }
+                        if first_measure {
                             if let Some(f) = e.find(&["key", "fifths"]) { part.key = f.text.trim().parse().unwrap_or(0); }
                             if let Some(t) = e.child("time") {
                                 part.time = match t.attr("symbol") {
@@ -470,25 +540,32 @@ pub fn parse_musicxml(src: &str) -> Score {
                                     _ => Some((t.text_of("beats").and_then(|x| x.parse().ok()).unwrap_or(4), t.text_of("beat-type").and_then(|x| x.parse().ok()).unwrap_or(4))),
                                 };
                             }
+                            for c in e.all("clef") {
+                                if c.attr("number").map_or(true, |n| n == "1") && c.text_of("sign").as_deref() == Some("F") { part.bass = true; }
+                            }
                         }
                     }
                     "direction" => {
                         if let Some(dy) = e.find(&["direction-type", "dynamics"]) {
-                            if let Some(k) = dy.kids.first() { m.events.push(Event::Dynamic(k.name.clone())); }
+                            if let Some(k) = dy.kids.first() { ms[staff].events.push(Event::Dynamic(k.name.clone())); }
                         }
                     }
                     "barline" => {
-                        if let Some(r) = e.child("repeat") {
-                            if r.attr("direction") == Some("forward") { m.repeat_start = true; } else { m.repeat_end = true; }
+                        for m in ms.iter_mut() {
+                            if let Some(r) = e.child("repeat") {
+                                if r.attr("direction") == Some("forward") { m.repeat_start = true; } else { m.repeat_end = true; }
+                            }
+                            match e.text_of("bar-style").as_deref() { Some("light-heavy") => m.double_bar = 3, Some("light-light") => m.double_bar = 2, _ => {} }
                         }
-                        match e.text_of("bar-style").as_deref() { Some("light-heavy") => m.double_bar = 3, Some("light-light") => m.double_bar = 2, _ => {} }
                     }
                     "note" => {
-                        // the first voice (and first staff) only
-                        let v = e.text_of("voice").unwrap_or_else(|| "1".into());
-                        if voice1.is_none() { voice1 = Some(v.clone()); }
-                        if Some(&v) != voice1.as_ref() || e.text_of("staff").map_or(false, |s| s != "1") { continue; }
                         if e.child("grace").is_some() { continue; }
+                        let v = e.text_of("voice").unwrap_or_else(|| "1".into());
+                        let ids = &mut voice_ids[staff];
+                        let vi = match ids.iter().position(|x| *x == v) { Some(i) => i, None => { ids.push(v); ids.len() - 1 } };
+                        let m = &mut ms[staff];
+                        while m.voices.len() + 1 <= vi { m.voices.push(vec![]); }
+                        let list = if vi == 0 { &mut m.events } else { &mut m.voices[vi - 1] };
                         let pitch = e.child("pitch").map(|p| {
                             let step = "CDEFGAB".find(p.text_of("step").unwrap_or_default().as_str()).unwrap_or(0) as u8;
                             (step, p.text_of("octave").and_then(|x| x.parse().ok()).unwrap_or(4))
@@ -507,7 +584,7 @@ pub fn parse_musicxml(src: &str) -> Score {
                         let triplet = e.find(&["time-modification", "actual-notes"]).map(|x| x.text.trim() == "3").unwrap_or(false);
                         let measure_rest = e.child("rest").map_or(false, |r| r.attr("measure") == Some("yes")) || (e.child("rest").is_some() && e.child("type").is_none());
                         if e.child("chord").is_some() {
-                            if let (Some(Event::Note(prev)), Some((s, o))) = (m.events.last_mut(), pitch) { prev.chord.push((s, o, acc)); }
+                            if let (Some(Event::Note(prev)), Some((s, o))) = (list.last_mut(), pitch) { prev.chord.push((s, o, acc)); }
                             continue;
                         }
                         let triplet_start = triplet && tuplet_count % 3 == 0;
@@ -520,15 +597,17 @@ pub fn parse_musicxml(src: &str) -> Score {
                         };
                         if let Some((s, o)) = pitch { n.step = s; n.octave = o; }
                         // a slur sign between slurred notes: on each note that a slur continues from
-                        let open = m.events.iter().rev().find_map(|ev| if let Event::Note(x) = ev { Some(x.slur) } else { None }).unwrap_or(false);
-                        n.slur = slur_start || (open && !slur_stop);
-                        if slur_stop { n.slur = false; }
-                        m.events.push(Event::Note(n));
+                        let open = list.iter().rev().find_map(|ev| if let Event::Note(x) = ev { Some(x.slur) } else { None }).unwrap_or(false);
+                        n.slur = (slur_start || open) && !slur_stop;
+                        list.push(Event::Note(n));
                     }
                     _ => {}
                 }
             }
-            part.measures.push(m);
+            first_measure = false;
+            let lower = ms.pop().unwrap();
+            part.measures.push(ms.pop().unwrap());
+            if staves > 1 { part.lower.push(lower); }
         }
         score.parts.push(part);
     }
@@ -598,6 +677,29 @@ mod tests {
           <barline><bar-style>light-heavy</bar-style></barline></measure></part></score-partwise>"#;
         assert_eq!(dots(&braille(&parse_musicxml(x), 40, &|t| t.to_string())),
             "126-126-46-14\n345-134-124-5-2456-3-14-145-135-4-14-0-156-1236-236-146-5-12345-126-13");
+    }
+    #[test]
+    fn keyboard_bar_over_bar() {
+        let note = |st: u8, o: i32, v: u8, ch: Vec<(u8, i32, Option<i8>)>| Event::Note(Note { step: st, octave: o, value: v, chord: ch, ..Default::default() });
+        let mut v2 = Measure::default();
+        v2.events = vec![note(3, 4, 0, vec![])];
+        v2.voices = vec![vec![note(0, 4, 1, vec![]), note(1, 4, 1, vec![])]];
+        v2.double_bar = 3;
+        let mut lh2 = Measure::default();
+        lh2.events = vec![note(3, 2, 0, vec![])];
+        lh2.double_bar = 3;
+        let p = Part {
+            time: Some((4, 4)),
+            measures: vec![Measure { events: vec![note(2, 5, 1, vec![(0, 5, None)]), note(4, 4, 1, vec![])], ..Default::default() }, v2],
+            lower: vec![Measure { events: vec![note(0, 3, 0, vec![(4, 3, None)])], ..Default::default() }, lh2],
+            ..Default::default()
+        };
+        let got = dots(&braille(&Score { parts: vec![p], ..Default::default() }, 40, &|t| t.to_string()));
+        // RH: E5 over C5 (3rd down), G4 a 6th below → mark; in-accord F4 / C4 D4. LH: C3 with G3 a 5th up; F2 a 5th
+        // below into another octave → mark. Measure 2 starts in the same column in both lines.
+        assert_eq!(got, "3456-145-256\n\
+            2-0-46-345-46-1234-346-5-1235-0-123456-126-345-5-1345-135-126-13\n\
+            0-0-456-345-456-13456-35-0-0-0-45-123456-126-13");
     }
     #[test]
     fn thai_notation_measures() {
