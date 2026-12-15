@@ -11,7 +11,7 @@ use windows::Win32::System::Com::{IDispatch, DISPATCH_FLAGS, DISPATCH_METHOD, DI
 use windows::Win32::System::Ole::DISPID_PROPERTYPUT;
 use windows::Win32::System::Variant::{VariantChangeType, VariantClear, VAR_CHANGE_FLAGS, VARENUM, VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_I4};
 use windows::Win32::UI::Controls::Dialogs::{GetSaveFileNameW, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW};
-use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK};
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO};
 
 const LOCALE_USER_DEFAULT: u32 = 0x0400;
 
@@ -181,6 +181,12 @@ pub fn save_brf_path(suggested: &str) -> Option<String> {
 pub fn message(text: &str, warning: bool) {
     let (t, c) = (HSTRING::from(text), HSTRING::from(super::NAME_FOR_MESSAGES));
     unsafe { MessageBoxW(None, &t, &c, MB_OK | if warning { MB_ICONWARNING } else { MB_ICONINFORMATION }); }
+}
+
+/// A yes/no question; true for yes.
+pub fn confirm(text: &str) -> bool {
+    let (t, c) = (HSTRING::from(text), HSTRING::from(super::NAME_FOR_MESSAGES));
+    unsafe { MessageBoxW(None, &t, &c, MB_YESNO | MB_ICONQUESTION) == IDYES }
 }
 
 /// The IDispatch an Office pointer argument holds (borrowed; a new reference is taken).

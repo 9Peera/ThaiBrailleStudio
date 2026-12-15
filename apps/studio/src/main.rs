@@ -235,11 +235,17 @@ fn initial_file() -> Option<String> {
     std::env::args().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
 }
 
+/// What the program was asked to open with (the Word add-in's buttons): "settings", "tactile" or nothing.
+#[tauri::command]
+fn initial_action() -> Option<String> {
+    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), _ => None })
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

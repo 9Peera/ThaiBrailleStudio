@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tbs = { path = "../../crates/tbs", features = ["builtin-rules"] }
+tbs-print = { path = "../../crates/tbs-print" }
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.61"

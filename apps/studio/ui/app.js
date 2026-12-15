@@ -304,6 +304,9 @@ async function start() {
   });
   const first = await invoke('initial_file');
   if (first) { state.path = first; await convert(); }
+  const action = await invoke('initial_action');
+  if (action === 'settings') openSettings();
+  else if (action === 'tactile') $('tactile-dialog').showModal();
 }
 
 start();

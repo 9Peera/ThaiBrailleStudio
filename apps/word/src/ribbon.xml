@@ -10,15 +10,23 @@
                   screentip="แปลไฟล์โน้ตดนตรีเป็นอักษรเบรลล์" supertip="MusicXML (.musicxml, .xml, .mxl), ABC (.abc) หรือโน้ตไทยในไฟล์ข้อความ (.txt)"
                   onAction="OnOpenMusic" />
         </group>
-        <group id="tbs1Output" label="บันทึก">
+        <group id="tbs1Output" label="พิมพ์และบันทึก">
+          <button id="tbs1Emboss" label="พิมพ์อักษรเบรลล์" size="large" imageMso="FilePrint" keytip="E"
+                  screentip="ส่งเอกสารนี้ไปเครื่องพิมพ์อักษรเบรลล์" supertip="ใช้เครื่องพิมพ์ กระดาษ และขอบตามการตั้งค่า บอกจำนวนหน้าและสิ่งที่ควรตรวจก่อนส่ง"
+                  onAction="OnEmboss" />
           <button id="tbs1Brf" label="บันทึก BRF…" size="large" imageMso="FileSaveAs" keytip="S"
                   screentip="บันทึกอักษรเบรลล์สำหรับเครื่องพิมพ์อักษรเบรลล์" onAction="OnSaveBrf" />
+          <button id="tbs1Tactile" label="ภาพนูน…" size="large" imageMso="PictureInsertFromFile" keytip="N"
+                  screentip="ทำภาพนูนจากไฟล์ภาพ" supertip="เปิดเครื่องมือภาพนูนในโปรแกรม Thai Braille Studio แล้ววางเครื่องหมาย [[ภาพนูน …]] ในเอกสาร"
+                  onAction="OnTactile" />
         </group>
         <group id="tbs1Settings" label="ตั้งค่า">
           <dropDown id="tbs1Set" label="ชุดกฎ" keytip="G" sizeString="ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 2"
                     getItemCount="GetSetCount" getItemLabel="GetSetLabel" getSelectedItemIndex="GetSetIndex" onAction="OnSetChanged" />
-          <editBox id="tbs1Width" label="ช่องต่อบรรทัด" keytip="W" sizeString="000" getText="GetWidth" onChange="OnWidth" />
-          <editBox id="tbs1Lines" label="บรรทัดต่อหน้า" keytip="L" sizeString="000" getText="GetLines" onChange="OnLines" />
+          <editBox id="tbs1Width" label="ช่องต่อบรรทัด (0 = ตามกระดาษ)" keytip="W" sizeString="000" getText="GetWidth" onChange="OnWidth" />
+          <editBox id="tbs1Lines" label="บรรทัดต่อหน้า (0 = ตามกระดาษ)" keytip="L" sizeString="000" getText="GetLines" onChange="OnLines" />
+          <button id="tbs1Settings" label="ตั้งค่า…" imageMso="PropertySheet" keytip="O"
+                  screentip="เครื่องพิมพ์ กระดาษ เลขหน้า หัวกระดาษ หนังสือ" onAction="OnSettings" />
         </group>
         <group id="tbs1Help" label="ช่วยเหลือ">
           <button id="tbs1About" label="เกี่ยวกับ" imageMso="Help" keytip="A" onAction="OnAbout" />

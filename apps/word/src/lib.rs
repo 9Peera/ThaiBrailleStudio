@@ -9,7 +9,6 @@
 #![allow(non_snake_case)]
 
 pub mod addin;
-mod settings;
 mod word;
 
 use std::ffi::c_void;
@@ -72,7 +71,7 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if LIVE.load(Ordering::SeqCst) == 0 { S_OK } else { S_FALSE }
 }
 
-fn module_path() -> String {
+pub(crate) fn module_path() -> String {
     let mut buf = vec![0u16; 32768];
     let n = unsafe { GetModuleFileNameW(Some(HMODULE(MODULE.load(Ordering::Relaxed) as *mut c_void)), &mut buf) } as usize;
     String::from_utf16_lossy(&buf[..n])

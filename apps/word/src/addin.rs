@@ -11,7 +11,7 @@ use windows::Win32::Foundation::{DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME, E_NO
 use windows::Win32::System::Com::{IDispatch, IDispatch_Impl, IDispatch_Vtbl, ITypeInfo, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, SAFEARRAY};
 use windows::Win32::System::Variant::VARIANT;
 
-use crate::settings::Settings;
+use tbs::settings::Settings;
 use crate::word;
 
 /// Office's add-in interface (Extensibility, dual).
@@ -46,6 +46,9 @@ const CALLBACKS: &[(&str, i32)] = &[
     ("GetLines", 110),
     ("OnLines", 111),
     ("OnAbout", 112),
+    ("OnEmboss", 113),
+    ("OnSettings", 114),
+    ("OnTactile", 115),
 ];
 
 #[derive(Default)]
@@ -136,23 +139,24 @@ impl IDispatch_Impl for AddIn_Impl {
                     Ok(())
                 }
                 106 => {
-                    let set = self.settings().set;
+                    let set = self.settings().rules;
                     ret(word::int(tbs::builtin::CHOICES.iter().position(|c| *c == set).unwrap_or(0) as i32));
                     Ok(())
                 }
                 107 => {
                     let i = arg(0).and_then(|v| word::as_i32(v).ok()).unwrap_or(0).max(0) as usize;
-                    if let Some(name) = tbs::builtin::CHOICES.get(i) { self.update(|s| s.set = name.to_string()); }
+                    if let Some(name) = tbs::builtin::CHOICES.get(i) { self.update(|s| s.rules = name.to_string()); }
                     Ok(())
                 }
-                108 => { ret(word::text_var(&self.settings().width.to_string())); Ok(()) }
+                108 => { ret(word::text_var(&self.settings().cells.to_string())); Ok(()) }
                 110 => { ret(word::text_var(&self.settings().lines.to_string())); Ok(()) }
                 109 | 111 => {
                     let text = arg(0).and_then(|v| word::as_string(v).ok()).unwrap_or_default();
                     match text.trim().parse::<usize>() {
-                        Ok(n) if id == 109 => self.update(|s| s.width = n.clamp(10, 100)),
-                        Ok(n) => self.update(|s| s.lines = n.clamp(3, 60)),
-                        Err(_) => word::message("ใส่เป็นตัวเลขครับ", true),
+                        // 0: what the paper takes
+                        Ok(n) if id == 109 => self.update(|s| s.cells = if n == 0 { 0 } else { n.clamp(10, 100) }),
+                        Ok(n) => self.update(|s| s.lines = if n == 0 { 0 } else { n.clamp(3, 60) }),
+                        Err(_) => word::message("ใส่เป็นตัวเลข (0 = ตามกระดาษ)", true),
                     }
                     Ok(())
                 }
@@ -160,6 +164,9 @@ impl IDispatch_Impl for AddIn_Impl {
                     word::message(&format!("Thai Braille Studio {}\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© SAINT Technology — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
                     Ok(())
                 }
+                113 => self.emboss(),
+                114 => self.studio("--settings"),
+                115 => self.studio("--tactile"),
                 _ => Err(DISP_E_MEMBERNOTFOUND.into()),
             }
         }));
@@ -181,7 +188,7 @@ impl AddIn_Impl {
         let mut st = self.state.borrow_mut();
         let s = st.settings.get_or_insert_with(Settings::load);
         f(s);
-        s.save();
+        let _ = s.save();
         // a page made with the old settings is no longer what the user would save
         st.last = None;
     }
@@ -192,25 +199,78 @@ impl AddIn_Impl {
 
     /// Runs `f` with the chosen rule set, loading it the first time.
     fn with_set<T>(&self, f: impl FnOnce(&mut tbs::RuleSet, &Settings) -> T) -> Result<T> {
-        let s = self.settings();
+        // the settings file is shared with the main program: read it again, it may have changed there
+        let s = Settings::load();
         let mut st = self.state.borrow_mut();
-        if !st.sets.contains_key(&s.set) {
-            let rs = tbs::builtin::load(&s.set).map_err(|e| windows::core::Error::new(E_POINTER, e.to_string()))?;
-            st.sets.insert(s.set.clone(), rs);
+        st.settings = Some(s.clone());
+        if !st.sets.contains_key(&s.rules) {
+            let rs = tbs::builtin::load(&s.rules).map_err(|e| windows::core::Error::new(E_POINTER, e.to_string()))?;
+            st.sets.insert(s.rules.clone(), rs);
         }
-        let rs = st.sets.get_mut(&s.set).unwrap();
+        let rs = st.sets.get_mut(&s.rules).unwrap();
         Ok(f(rs, &s))
     }
 
     /// The active document in braille, in a new document.
     fn translate_document(&self) -> Result<()> {
+        let (laid, name) = self.lay_out_document()?;
+        let app = self.app()?;
+        word::braille_document(&app, &laid.pages, &format!("{name} (อักษรเบรลล์)"))?;
+        if !laid.checks.is_empty() {
+            word::message(&format!("ควรตรวจก่อนพิมพ์:\n{}", laid.checks.iter().take(12).map(|c| format!("• {c}")).collect::<Vec<_>>().join("\n")), true);
+        }
+        self.state.borrow_mut().last = Some((laid.pages, name));
+        Ok(())
+    }
+
+    /// The active document laid out with the settings (pictures of [[ภาพนูน …]] found from its folder).
+    fn lay_out_document(&self) -> Result<(tbs::document::Laid, String)> {
         let app = self.app()?;
         let text = word::document_text(&app)?;
-        let pages = self.with_set(|rs, s| tbs::document::text(rs, &text, &tbs::document::Options { width: s.width, lines: s.lines, ..Default::default() }))?;
-        let name = word::get(&word::object(&app, "ActiveDocument", vec![])?, "Name", vec![]).ok()
-            .and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| "เอกสาร".into());
-        word::braille_document(&app, &pages, &format!("{name} (อักษรเบรลล์)"))?;
-        self.state.borrow_mut().last = Some((pages, name));
+        let doc = word::object(&app, "ActiveDocument", vec![])?;
+        let name = word::get(&doc, "Name", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| "เอกสาร".into());
+        let folder = word::get(&doc, "Path", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
+        let laid = self.with_set(|rs, s| tbs::document::text_layout(rs, &text, &s.options(folder, false)))?;
+        Ok((laid, name))
+    }
+
+    /// The document embossed with the settings' embosser, after a confirmation that says what will happen.
+    fn emboss(&self) -> Result<()> {
+        let (laid, name) = self.lay_out_document()?;
+        let s = Settings::load();
+        let e = s.embosser();
+        if e.id == "generic" || s.printer.is_empty() {
+            word::message("เลือกรุ่นเครื่องพิมพ์อักษรเบรลล์และคิวพิมพ์ก่อน: แท็บ อักษรเบรลล์ 1.0 › ตั้งค่า…", true);
+            return Ok(());
+        }
+        let a = s.area();
+        let mut text = format!("พิมพ์ {name} {} หน้า ที่ {} ({})\n{}\n{} ชุด{}", laid.pages.len(), s.printer, e.name, a.summary(), s.copies.max(1), if s.duplex && e.duplex { " สองหน้า" } else { "" });
+        if !e.sends_layout() && !e.through_driver() { text.push_str(&format!("\n\nตั้งขนาดหน้าที่เครื่องเป็น {} ตัวอักษร × {} บรรทัด", a.paper.cells, a.paper.lines)); }
+        if !laid.checks.is_empty() { text.push_str(&format!("\n\nยังมีเรื่องที่ควรตรวจ {} เรื่อง", laid.checks.len())); }
+        if !word::confirm(&text) { return Ok(()); }
+        let r = if e.through_driver() {
+            let p = &a.paper;
+            let left = (p.width_mm - p.cells as f64 * tbs::paper::CELL_MM) / 2.0 + a.left as f64 * tbs::paper::CELL_MM;
+            let top = (p.height_mm - p.lines as f64 * tbs::paper::LINE_MM) / 2.0 + a.top as f64 * tbs::paper::LINE_MM;
+            let dots = tbs_print::braille_dot_pages(&laid.pages, p.width_mm, p.height_mm, left, top);
+            (0..s.copies.max(1)).try_for_each(|_| tbs_print::draw(&s.printer, &name, &dots))
+        } else {
+            s.job(&laid.pages).and_then(|(bytes, times, _)| tbs_print::send_raw(&s.printer, &name, &bytes, times))
+        };
+        match r {
+            Ok(()) => word::message(&format!("ส่ง {} หน้าไปที่ {} แล้ว", laid.pages.len(), s.printer), false),
+            Err(e) => word::message(&format!("พิมพ์ไม่สำเร็จ: {e}"), true),
+        }
+        self.state.borrow_mut().last = Some((laid.pages, name));
+        Ok(())
+    }
+
+    /// Opens the main program (installed beside the add-in) on its settings or its tactile graphics tool.
+    fn studio(&self, what: &str) -> Result<()> {
+        let exe = std::path::Path::new(&crate::module_path()).with_file_name("thai-braille-studio.exe");
+        if let Err(e) = std::process::Command::new(&exe).arg(what).spawn() {
+            word::message(&format!("เปิดโปรแกรม Thai Braille Studio ไม่ได้ ({}): {e}", exe.display()), true);
+        }
         Ok(())
     }
 
@@ -224,7 +284,8 @@ impl AddIn_Impl {
         let bytes = std::fs::read(&path).map_err(|e| windows::core::Error::new(E_POINTER, format!("เปิด {path} ไม่ได้: {e}")))?;
         let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let thai = name.to_ascii_lowercase().ends_with(".txt");
-        let pages = self.with_set(|rs, s| tbs::document::pages(rs, &name, &bytes, &tbs::document::Options { width: s.width, lines: s.lines, thai_music: thai, ..Default::default() }))?
+        let folder = std::path::Path::new(&path).parent().map(|p| p.to_path_buf());
+        let pages = self.with_set(|rs, s| tbs::document::pages(rs, &name, &bytes, &s.options(folder, thai)))?
             .map_err(|e| windows::core::Error::new(E_POINTER, e))?;
         word::braille_document(&app, &pages, &format!("{name} (อักษรเบรลล์)"))?;
         self.state.borrow_mut().last = Some((pages, name));

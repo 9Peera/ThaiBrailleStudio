@@ -3204,6 +3204,7 @@ name = "tbs-word"
 version = "1.0.0-dev"
 dependencies = [
  "tbs",
+ "tbs-print",
  "windows 0.61.3",
  "windows-core 0.61.2",
 ]
