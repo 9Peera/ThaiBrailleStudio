@@ -55,8 +55,9 @@ pub struct Settings {
     pub print_pages: String,
     pub running_head: String,
     pub running_head_first_page: bool,
-    /// "auto" or "original".
+    /// "auto", "original" or "custom" (the rules in `auto` each on or off).
     pub formatting: String,
+    pub auto: format::Auto,
     /// "auto", "columns", "listed".
     pub tables: String,
     /// "paragraph", "chapter", "end", "inline".
@@ -78,7 +79,7 @@ impl Default for Settings {
         Settings {
             rules: crate::builtin::CHOICES[0].into(), embosser: "generic".into(), paper: "a4".into(), cells: 0, lines: 0,
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
-            print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(),
+            print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
             copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(),
         }
@@ -160,14 +161,15 @@ impl Settings {
             book: format::Book { cover: b.cover, contents: b.contents, contents_levels: b.contents_levels.clamp(1, 3), volume_pages: b.volume_pages,
                 restart_numbers: b.restart_numbers, title: b.title.clone(), author: b.author.clone(), producer: b.producer.clone(),
                 transcriber: b.transcriber.clone(), proofreader: b.proofreader.clone(), year: b.year.clone(), note: b.note.clone() },
-            prelim_prefix: "ก".into(),
+            prelim_prefix: "ก".into(), line_paragraphs: false,
+            auto: if self.formatting == "custom" { self.auto } else { format::Auto::default() },
         }
     }
 
     /// The document options for document::layout.
     pub fn options(&self, base: Option<std::path::PathBuf>, thai_music: bool) -> crate::document::Options {
         let a = self.area();
-        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base }
+        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![] }
     }
 
     /// The print job for pages: margins added, BRF, the embosser's commands. Returns the bytes, how many

@@ -3203,6 +3203,7 @@ dependencies = [
 name = "tbs-word"
 version = "1.0.0-dev"
 dependencies = [
+ "serde_json",
  "tbs",
  "tbs-print",
  "windows 0.61.3",

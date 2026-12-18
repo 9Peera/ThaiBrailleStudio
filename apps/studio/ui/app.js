@@ -27,15 +27,23 @@ function render() {
     const label = r.labels[i] === '' ? 'ปก' : r.labels[i];
     h.textContent = `หน้า ${label} (ลำดับที่ ${i + 1} จาก ${pages.length})`;
     sec.setAttribute('aria-labelledby', h.id);
-    const pre = document.createElement('pre');
-    pre.className = $('show-dots').checked ? 'dots' : 'braille';
-    pre.textContent = page.join('\n');
-    sec.append(h, pre);
+    // a read-only text box: a screen reader reads it line by line, and the cursor tells F4 the paragraph
+    const box = document.createElement('textarea');
+    box.readOnly = true;
+    box.className = $('show-dots').checked ? 'dots' : 'braille';
+    box.value = page.join('\n');
+    box.rows = Math.max(1, page.length);
+    box.cols = Math.max(8, ...page.map((l) => [...l].length)) + 1;
+    box.spellcheck = false;
+    box.dataset.page = i;
+    box.setAttribute('aria-labelledby', h.id);
+    sec.append(h, box);
     main.append(sec);
   });
   const ul = $('checks');
   ul.replaceChildren(...r.checks.map((c) => { const li = document.createElement('li'); li.textContent = c; return li; }));
   box.hidden = r.checks.length === 0;
+  $('review-help').hidden = !r.paragraphs || r.paragraphs.length === 0;
   $('area').textContent = r.area;
 }
 
@@ -48,7 +56,7 @@ async function convert() {
     render();
     document.title = `${r.name} — Thai Braille Studio`;
     for (const id of ['save', 'print']) $(id).disabled = false;
-    const extra = [r.volumes > 1 ? `${r.volumes} เล่ม` : '', r.checks.length ? `ควรตรวจ ${r.checks.length} เรื่อง` : '', r.report ? `จัดรูปแบบ: ${r.report}` : ''].filter(Boolean).join(' · ');
+    const extra = [r.volumes > 1 ? `${r.volumes} เล่ม` : '', r.checks.length ? `ควรตรวจ ${r.checks.length} เรื่อง` : '', r.review.length ? `จุดที่ควรตรวจ ${r.review.length} จุด (F8)` : '', r.report ? `จัดรูปแบบ: ${r.report}` : ''].filter(Boolean).join(' · ');
     say(`แปล ${r.name} (${KIND[r.kind]}) แล้ว ได้ ${r.pages.length} หน้า${extra ? ' · ' + extra : ''}`);
   } catch (e) {
     state.result = null;
@@ -91,6 +99,105 @@ async function saveFile() {
     await invoke('save', { path, pages: state.result.pages, format, title: base });
     say(`บันทึก ${path} แล้ว`);
   } catch (e) { say(`บันทึกไม่สำเร็จ: ${e}`); }
+}
+
+// ───────── proofreading: F8 review points, F4 paragraph format, Ctrl+D dots ─────────
+
+function pageBox(i) { return document.querySelector(`#pages textarea[data-page="${i}"]`); }
+
+/// The page and line of the cursor (or of the last review point visited).
+function caret() {
+  const a = document.activeElement;
+  if (a && a.tagName === 'TEXTAREA' && a.dataset.page !== undefined) {
+    const row = a.value.slice(0, a.selectionStart).split('\n').length - 1;
+    return { page: Number(a.dataset.page), row, box: a, col: a.selectionStart - a.value.lastIndexOf('\n', a.selectionStart - 1) - 1 };
+  }
+  return null;
+}
+
+function goTo(page, row) {
+  const box = pageBox(page);
+  if (!box) return;
+  const lines = box.value.split('\n');
+  const at = lines.slice(0, row).reduce((n, l) => n + l.length + 1, 0);
+  box.focus();
+  box.setSelectionRange(at, at);
+  box.scrollIntoView({ block: 'center' });
+}
+
+function review(step) {
+  const r = state.result;
+  if (!r || !r.review.length) { $('review-said').textContent = 'ไม่มีจุดที่ควรตรวจ'; return; }
+  const c = caret() || { page: -1, row: -1 };
+  const key = (x) => x.page * 10000 + x.row;
+  const here = key(c);
+  let k = step > 0 ? r.review.findIndex((x) => key(x) > here) : r.review.map(key).findLastIndex((x) => x < here);
+  let wrapped = '';
+  if (k < 0) { k = step > 0 ? 0 : r.review.length - 1; wrapped = step > 0 ? 'กลับไปจุดแรก ' : 'ไปจุดสุดท้าย '; }
+  const x = r.review[k];
+  goTo(x.page, x.row);
+  const label = r.labels[x.page] === '' ? 'ปก' : r.labels[x.page];
+  $('review-said').textContent = `${wrapped}จุดที่ ${k + 1} จาก ${r.review.length} หน้า ${label} บรรทัด ${x.row + 1}: ${x.what} — ${x.text}`;
+}
+
+async function openFormat() {
+  const r = state.result;
+  const c = caret();
+  if (!r || !c || !r.paras || !state.path) { $('review-said').textContent = 'วางเคอร์เซอร์ในหน้าอักษรเบรลล์ก่อน'; return; }
+  const para = r.paras[c.page][c.row];
+  if (para === undefined || para < 0) { $('review-said').textContent = 'บรรทัดนี้ไม่ใช่ข้อความ (เลขหน้า หัวกระดาษ หรือบรรทัดว่าง)'; return; }
+  const info = r.paragraphs[para];
+  state.format = { info, page: c.page, row: c.row };
+  if (!state.formats) state.formats = await invoke('formats');
+  $('f-text').textContent = info.text;
+  const now = state.formats.find((f) => f.word === info.format);
+  $('f-now').textContent = `ตอนนี้เป็น ${now ? now.label : info.format}`;
+  $('f-choices').replaceChildren(...state.formats.map((f) => {
+    const l = document.createElement('label');
+    const i = document.createElement('input');
+    i.type = 'radio'; i.name = 'format'; i.value = f.word; i.checked = f.word === info.format;
+    l.append(i, ' ', f.label);
+    return l;
+  }));
+  $('format-dialog').showModal();
+  ($('f-choices').querySelector('input:checked') || $('f-choices').querySelector('input')).focus();
+}
+
+async function applyFormat() {
+  const pick = $('f-choices').querySelector('input:checked');
+  if (!pick || !state.format) return;
+  const { info, page, row } = state.format;
+  try {
+    await invoke('format_set', { path: state.path, key: info.key, format: pick.value });
+    await convert();
+    // back to the same paragraph
+    const r = state.result;
+    const idx = r.paragraphs.findIndex((p) => p.line === info.line);
+    let spot = { page, row };
+    r.paras.forEach((rows, pi) => { const k = rows.indexOf(idx); if (idx >= 0 && k >= 0 && spot.found === undefined) spot = { page: pi, row: k, found: true }; });
+    goTo(spot.page, spot.row);
+    $('review-said').textContent = `จัดเป็น ${pick.parentElement.textContent.trim()} แล้ว`;
+  } catch (e) { say(`แก้รูปแบบไม่สำเร็จ: ${e}`); }
+}
+
+function sayDots() {
+  const c = caret();
+  if (!c) return;
+  const line = c.box.value.split('\n')[c.row] || '';
+  const cell = [...line][c.col];
+  if (!cell) { $('review-said').textContent = 'ท้ายบรรทัด'; return; }
+  const n = cell.codePointAt(0) - 0x2800;
+  $('review-said').textContent = n < 0 || n > 255 ? cell : n === 0 ? 'ช่องว่าง' : 'จุด ' + [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' ');
+}
+
+function proofEvents() {
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'F8' && !e.ctrlKey && !e.altKey) { e.preventDefault(); review(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'F4' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); openFormat(); }
+    else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyD') { e.preventDefault(); sayDots(); }
+  });
+  $('format-form').addEventListener('submit', (e) => { if (e.submitter && e.submitter.value === 'ok') applyFormat(); });
 }
 
 // ───────── settings ─────────
@@ -147,6 +254,7 @@ function showView(view) {
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
   }
   fillPapers(form, view);
+  $('auto-rules').disabled = form.formatting.value !== 'custom';
   $('settings-area').textContent = view.area;
   $('area').textContent = view.area;
 }
@@ -436,4 +544,6 @@ function reportEvents() {
 }
 
 reportEvents();
+proofEvents();
+$('settings-form').formatting.addEventListener('change', (e) => { $('auto-rules').disabled = e.target.value !== 'custom'; });
 start();

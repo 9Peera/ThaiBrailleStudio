@@ -157,3 +157,64 @@ fn files_brf_and_pef() {
     let pef = to_pef(&f, 20, 25, "ทดสอบ", "th", true, "2026-12-15");
     assert!(pef.contains("<volume cols=\"20\" rows=\"25\"") && pef.matches("<page>").count() == 2);
 }
+
+#[test]
+fn review_points_and_overrides() {
+    let p = Profile { page_numbers: PageNumbers::None, ..profile(30, 25) };
+    let text = "บทที่ 1 เริ่มต้น\n\nข้อความย่อหน้าแรกของบทนี้\n1. ข้อแรก\nสั้น";
+    let f = run(text, &p);
+    let what: Vec<(&str, usize, &str)> = f.review.iter().map(|r| (r.format.as_str(), r.line, r.key.as_str())).collect();
+    assert!(what.contains(&("หัวเรื่อง1", 0, "บทที่ 1 เริ่มต้น")), "{:?}", f.review);
+    assert!(what.contains(&("รายการ1", 3, "1. ข้อแรก")), "{:?}", f.review);
+    // each review point is where its paragraph is
+    for r in &f.review { assert_eq!(f.pages[r.page].paras.len(), f.pages[r.page].lines.len()); assert!(f.pages[r.page].paras[r.row] >= 0); }
+    // F4: the heading is a paragraph, the list item flush left; no longer guesses
+    let o = vec![Override { text: "บทที่ 1 เริ่มต้น".into(), format: "ย่อหน้า".into() }, Override { text: "1. ข้อแรก".into(), format: "ชิดซ้าย".into() }];
+    let t2 = apply_overrides(text, &o);
+    assert!(t2.starts_with("[[รูปแบบ ย่อหน้า]]บทที่"));
+    let g = run(&t2, &p);
+    assert!(!g.review.iter().any(|r| r.line == 0 || r.line == 3), "{:?}", g.review);
+    let first = &g.pages[0].lines[0];
+    assert_eq!(indent(first), 2, "a paragraph now: {first}");
+    // auto removes the marker again
+    let t3 = apply_overrides(&t2, &[Override { text: "บทที่ 1 เริ่มต้น".into(), format: "อัตโนมัติ".into() }]);
+    assert!(t3.starts_with("บทที่ 1 เริ่มต้น"));
+    // join: the line goes into the paragraph above
+    let t4 = apply_overrides("ข้อความแรก\nต่อท้าย", &[Override { text: "ต่อท้าย".into(), format: "รวม".into() }]);
+    let j = run(&t4, &p);
+    assert_eq!(j.pages[0].lines.len(), 1, "{:?}", j.pages[0].lines);
+}
+
+#[test]
+fn custom_rules_and_word_paragraphs() {
+    let long = "ข้อความที่ยาวพอสมควรสำหรับทดสอบการรวมบรรทัดหนึ่งสองสามสี่";
+    let text = format!("{long}\n{long}\n{long}\n{long}\n{long}");
+    let p = Profile { page_numbers: PageNumbers::None, ..profile(30, 25) };
+    let joined = run(&text, &p);
+    assert!(joined.review.iter().any(|r| r.what.contains("รวม 5 บรรทัด")), "{:?}", joined.review);
+    let word = run(&text, &Profile { line_paragraphs: true, ..p.clone() });
+    assert!(!word.review.iter().any(|r| r.what.contains("รวม")));
+    let none = run(&text, &Profile { auto: Auto { join: false, ..Auto::default() }, ..p.clone() });
+    assert!(!none.review.iter().any(|r| r.what.contains("รวม")));
+    let no_lists = run("1. ข้อแรกนะ\n2. ข้อสองนะ", &Profile { auto: Auto { lists: false, ..Auto::default() }, ..p.clone() });
+    assert!(!no_lists.review.iter().any(|r| r.format.starts_with("รายการ")), "{:?}", no_lists.review);
+    // a structured Word document: no guesses at all
+    let d = tbs::structured::build(&[
+        tbs::structured::Block::Para { text: "บทนำ".into(), kind: tbs::structured::Kind::Heading(1), notes: vec![], pictures: vec![] },
+        tbs::structured::Block::Para { text: "สั้น".into(), kind: tbs::structured::Kind::Body, notes: vec![], pictures: vec![] },
+    ]);
+    let w = run(&d.text, &Profile { line_paragraphs: true, ..p });
+    assert!(w.review.is_empty(), "{:?}", w.review);
+    assert_eq!(indent(&w.pages[0].lines[1]), 2, "{:?}", w.pages[0].lines);
+}
+
+#[test]
+fn next_print_pages() {
+    assert_eq!(next_print_page("ข้อความ"), "1");
+    assert_eq!(next_print_page("[[หน้า 11]] ก [[p 12]] ข"), "13");
+    assert_eq!(next_print_page("[[หน้า ๙]]"), "๑๐");
+    assert_eq!(next_print_page("[[หน้า xii]]"), "xiii");
+    assert_eq!(next_print_page("[[page IV]]"), "V");
+    assert_eq!(next_print_page("[[หน้า 12ก]]"), "13");
+    assert_eq!(next_print_page("[[หัวกระดาษ 5]]"), "1");
+}

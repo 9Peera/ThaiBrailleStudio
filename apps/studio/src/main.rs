@@ -64,6 +64,9 @@ struct Converted {
     checks: Vec<String>,
     report: String,
     area: String,
+    review: Vec<tbs::format::Review>,
+    paras: Vec<Vec<isize>>,
+    paragraphs: Vec<tbs::format::ParaInfo>,
 }
 
 fn with_set<T>(sets: &Sets, name: &str, f: impl FnOnce(&mut RuleSet) -> T) -> Result<T, String> {
@@ -84,7 +87,8 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
         let bytes = std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
         let p = std::path::Path::new(&path);
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let opts = s.options(p.parent().map(|x| x.to_path_buf()), thai_music);
+        let mut opts = s.options(p.parent().map(|x| x.to_path_buf()), thai_music);
+        opts.overrides = document::load_overrides(p);
         let kind = match document::kind_of(&name, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",
@@ -92,8 +96,25 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
         };
         let laid = with_set(&sets, &s.rules, |rs| document::layout(rs, &name, &bytes, &opts))??;
         let dots = laid.pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
-        Ok(Converted { kind, name, dots, labels: laid.labels, volumes: laid.volumes, checks: laid.checks, report: laid.report, area: s.area().summary(), pages: laid.pages })
+        Ok(Converted { kind, name, dots, labels: laid.labels, volumes: laid.volumes, checks: laid.checks, report: laid.report, area: s.area().summary(), pages: laid.pages,
+            review: laid.review, paras: laid.paras, paragraphs: laid.paragraphs })
     }).await.map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+struct FormatChoice { word: &'static str, label: &'static str }
+
+/// The paragraph formats offered by F4.
+#[tauri::command]
+fn formats() -> Vec<FormatChoice> { tbs::format::FORMATS.iter().map(|(w, l)| FormatChoice { word: w, label: l }).collect() }
+
+/// Keeps a paragraph format chosen by hand beside the document (<name>.tbs-format.json); the source is not changed.
+#[tauri::command]
+fn format_set(path: String, key: String, format: String) -> Result<(), String> {
+    let p = std::path::Path::new(&path);
+    let mut list = document::load_overrides(p);
+    document::set_override(&mut list, &key, &format);
+    document::save_overrides(p, &list)
 }
 
 /// Saves pages: "brf" (braille ASCII for embossers), "pef" (Portable Embosser Format) or "txt" (Unicode braille).
@@ -333,7 +354,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

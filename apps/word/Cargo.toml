@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 tbs = { path = "../../crates/tbs", features = ["builtin-rules"] }
 tbs-print = { path = "../../crates/tbs-print" }
+serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.61"
@@ -27,4 +28,6 @@ windows = { version = "0.61", features = [
   "Win32_System_SystemServices",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Controls_Dialogs",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_System_Threading",
 ] }

@@ -193,3 +193,6 @@ pub fn confirm(text: &str) -> bool {
 pub unsafe fn dispatch_from_raw(p: *mut c_void) -> Option<IDispatch> {
     if p.is_null() { None } else { IDispatch::from_raw_borrowed(&p).cloned() }
 }
+
+/// Text in Word's status bar (screen readers read it on request: NVDA+End).
+pub fn status(app: &IDispatch, text: &str) { let _ = put(app, "StatusBar", text_var(text)); }

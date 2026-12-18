@@ -12,7 +12,7 @@ use windows::Win32::System::Com::{IDispatch, IDispatch_Impl, IDispatch_Vtbl, ITy
 use windows::Win32::System::Variant::VARIANT;
 
 use tbs::settings::Settings;
-use crate::word;
+use crate::{capture, word};
 
 /// Office's add-in interface (Extensibility, dual).
 #[interface("B65AD801-ABAF-11D0-BB8B-00A0C90F2744")]
@@ -50,7 +50,16 @@ const CALLBACKS: &[(&str, i32)] = &[
     ("OnSettings", 114),
     ("OnTactile", 115),
     ("OnReport", 116),
+    ("OnInsertPrintPage", 117),
+    ("OnInsertHead", 118),
+    ("OnReviewNext", 119),
+    ("OnReviewPrevious", 120),
+    ("OnFormat0", 130), ("OnFormat1", 131), ("OnFormat2", 132), ("OnFormat3", 133), ("OnFormat4", 134), ("OnFormat5", 135),
+    ("OnFormat6", 136), ("OnFormat7", 137), ("OnFormat8", 138), ("OnFormat9", 139), ("OnFormat10", 140),
 ];
+
+/// The document variable that keeps the paragraph formats chosen by hand (in the .docx).
+const FORMATS_VARIABLE: &str = "ThaiBrailleStudio.Formats";
 
 #[derive(Default)]
 struct State {
@@ -59,6 +68,8 @@ struct State {
     sets: HashMap<String, tbs::RuleSet>,
     /// The pages last made, and their name (for "save BRF").
     last: Option<(Vec<Vec<String>>, String)>,
+    /// The points to proofread of the last layout: (Word paragraph, what), and the document's full name.
+    review: Option<(String, Vec<(i32, String)>)>,
 }
 
 #[implement(IDTExtensibility2, IRibbonExtensibility)]
@@ -80,9 +91,12 @@ impl IDTExtensibility2_Impl for AddIn_Impl {
         let mut st = self.state.borrow_mut();
         st.app = word::dispatch_from_raw(application);
         st.settings = Some(Settings::load());
+        drop(st);
+        crate::keys::install(self as *const AddIn_Impl);
         S_OK
     }
     unsafe fn OnDisconnection(&self, _mode: i32, _custom: *mut *mut SAFEARRAY) -> HRESULT {
+        crate::keys::remove();
         let mut st = self.state.borrow_mut();
         st.app = None;
         st.sets.clear();
@@ -169,6 +183,11 @@ impl IDispatch_Impl for AddIn_Impl {
                 114 => self.studio("--settings"),
                 115 => self.studio("--tactile"),
                 116 => self.report(),
+                117 => self.insert_print_page(),
+                118 => self.insert_head(),
+                119 => self.review(1),
+                120 => self.review(-1),
+                130..=140 => self.set_format((id - 130) as usize),
                 _ => Err(DISP_E_MEMBERNOTFOUND.into()),
             }
         }));
@@ -225,15 +244,121 @@ impl AddIn_Impl {
         Ok(())
     }
 
-    /// The active document laid out with the settings (pictures of [[ภาพนูน …]] found from its folder).
+    /// The active document laid out with the settings: its structure (headings, lists, quotes, tables, notes,
+    /// pictures' descriptions) from Word, the paragraph formats chosen by hand, pictures of [[ภาพนูน …]] found
+    /// from its folder. The points to proofread are kept for "next point to check".
     fn lay_out_document(&self) -> Result<(tbs::document::Laid, String)> {
         let app = self.app()?;
-        let text = word::document_text(&app)?;
         let doc = word::object(&app, "ActiveDocument", vec![])?;
         let name = word::get(&doc, "Name", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| "เอกสาร".into());
+        let full = word::get(&doc, "FullName", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| name.clone());
         let folder = word::get(&doc, "Path", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
-        let laid = self.with_set(|rs, s| tbs::document::text_layout(rs, &text, &s.options(folder, false)))?;
+        word::status(&app, "กำลังอ่านโครงสร้างเอกสาร…");
+        let cap = capture::capture(&doc)?;
+        let d = tbs::structured::build(&cap.blocks);
+        let overrides: Vec<tbs::format::Override> = serde_json::from_str(&capture::variable(&doc, FORMATS_VARIABLE)).unwrap_or_default();
+        word::status(&app, "กำลังแปล…");
+        let mut laid = self.with_set(|rs, s| {
+            let mut o = s.options(folder, false);
+            o.profile.line_paragraphs = true;
+            o.overrides = overrides;
+            tbs::document::text_layout(rs, &d.text, &o)
+        })?;
+        laid.checks.extend(d.warnings.iter().cloned());
+        let points = laid.review.iter().map(|r| {
+            let block = d.sources.get(r.line).copied().unwrap_or(0);
+            (cap.paras.get(block).copied().unwrap_or(1), format!("{} — {}", r.what, r.text))
+        }).collect();
+        self.state.borrow_mut().review = Some((full, points));
+        word::status(&app, &format!("{} หน้าอักษรเบรลล์ · จุดที่ควรตรวจ {} จุด (Ctrl+Alt+Shift+N)", laid.pages.len(), laid.review.len()));
         Ok((laid, name))
+    }
+
+    /// The next (step 1) or previous (-1) point to proofread: its paragraph is selected, the reason is in the
+    /// status bar and in a message.
+    fn review(&self, step: i32) -> Result<()> {
+        let app = self.app()?;
+        let doc = word::object(&app, "ActiveDocument", vec![])?;
+        let full = word::get(&doc, "FullName", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_default();
+        let fresh = matches!(&self.state.borrow().review, Some((f, _)) if *f == full);
+        if !fresh { self.lay_out_document()?; }
+        let points = self.state.borrow().review.as_ref().map(|r| r.1.clone()).unwrap_or_default();
+        if points.is_empty() { word::message("ไม่มีจุดที่ควรตรวจ", false); return Ok(()); }
+        let here = capture::selection_paragraph(&app, &doc)?;
+        let k = if step > 0 { points.iter().position(|p| p.0 > here) } else { points.iter().rposition(|p| p.0 < here) };
+        let (k, wrapped) = match k { Some(k) => (k, ""), None if step > 0 => (0, "กลับไปจุดแรก · "), None => (points.len() - 1, "ไปจุดสุดท้าย · ") };
+        let (para, what) = &points[k];
+        capture::select_paragraph(&doc, *para)?;
+        word::status(&app, &format!("{wrapped}จุดที่ {} จาก {}: {what}", k + 1, points.len()));
+        Ok(())
+    }
+
+    /// The paragraph format FORMATS[i] for the paragraph at the cursor, kept in the document.
+    fn set_format(&self, i: usize) -> Result<()> {
+        let Some((word_, label)) = tbs::format::FORMATS.get(i) else { return Ok(()) };
+        let app = self.app()?;
+        let doc = word::object(&app, "ActiveDocument", vec![])?;
+        let here = capture::selection_paragraph(&app, &doc)?;
+        let cap = capture::capture(&doc)?;
+        let block = cap.paras.iter().rposition(|&p| p <= here).unwrap_or(0);
+        let d = tbs::structured::build(&cap.blocks);
+        let Some(line) = d.sources.iter().position(|&b| b == block).and_then(|l| d.text.split('\n').nth(l)) else {
+            word::message("ย่อหน้านี้ไม่มีข้อความ", true);
+            return Ok(());
+        };
+        let key = tbs::format::override_key(line);
+        let mut list: Vec<tbs::format::Override> = serde_json::from_str(&capture::variable(&doc, FORMATS_VARIABLE)).unwrap_or_default();
+        tbs::document::set_override(&mut list, &key, word_);
+        capture::set_variable(&doc, FORMATS_VARIABLE, &if list.is_empty() { String::new() } else { serde_json::to_string(&list).unwrap() })?;
+        self.state.borrow_mut().review = None;
+        word::status(&app, &format!("จัดย่อหน้านี้เป็น {label} แล้ว (เก็บไว้ในเอกสาร ไม่แก้ข้อความ)"));
+        Ok(())
+    }
+
+    /// [[หน้า n]] at the cursor: n follows the last print page marker before it.
+    fn insert_print_page(&self) -> Result<()> {
+        let app = self.app()?;
+        let doc = word::object(&app, "ActiveDocument", vec![])?;
+        let sel = word::object(&app, "Selection", vec![])?;
+        let at = word::get(&sel, "Start", vec![]).ok().and_then(|v| word::as_i32(&v.0).ok()).unwrap_or(0);
+        let before = word::as_object(&word::call(&doc, "Range", vec![word::int(0), word::int(at)])?.0)
+            .and_then(|r| word::get(&r, "Text", vec![]).and_then(|v| word::as_string(&v.0))).unwrap_or_default();
+        let marker = format!("[[หน้า {}]]", tbs::format::next_print_page(&before));
+        word::call(&sel, "Collapse", vec![word::int(1)])?;
+        word::call(&sel, "TypeText", vec![word::text_var(&marker)])?;
+        word::status(&app, &format!("แทรก {marker} แล้ว แก้เลขได้โดยพิมพ์ทับ"));
+        Ok(())
+    }
+
+    /// [[หัวกระดาษ …]] at the cursor: with the selected text, or empty with the cursor inside to type the head.
+    fn insert_head(&self) -> Result<()> {
+        let app = self.app()?;
+        let sel = word::object(&app, "Selection", vec![])?;
+        let picked = word::get(&sel, "Text", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_default();
+        let picked: String = picked.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+        let picked = if picked.chars().count() <= 1 { String::new() } else { picked };
+        word::call(&sel, "Collapse", vec![word::int(1)])?;
+        word::call(&sel, "TypeText", vec![word::text_var(&format!("[[หัวกระดาษ {picked}]]"))])?;
+        if picked.is_empty() {
+            word::call(&sel, "MoveLeft", vec![word::int(1), word::int(2)])?;
+            word::status(&app, "พิมพ์หัวกระดาษ (ปล่อยว่าง = เลิกแสดงหัวกระดาษ)");
+        } else {
+            word::status(&app, &format!("หัวกระดาษเปลี่ยนเป็น {picked} ตั้งแต่หน้าอักษรเบรลล์ถัดไป"));
+        }
+        Ok(())
+    }
+
+    /// A shortcut from the keyboard hook (Ctrl+Alt+Shift+key); false when it is not ours.
+    pub(crate) fn shortcut(&self, key: u16) -> bool {
+        let r = match key {
+            0x50 => self.insert_print_page(), // P
+            0x48 => self.insert_head(),       // H
+            0x4E => self.review(1),           // N
+            0x42 => self.review(-1),          // B
+            _ => return false,
+        };
+        if let Err(e) = r { word::message(&format!("ทำไม่สำเร็จ: {}", e.message()), true); }
+        true
     }
 
     /// The document embossed with the settings' embosser, after a confirmation that says what will happen.

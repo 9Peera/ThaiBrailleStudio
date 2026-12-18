@@ -27,10 +27,12 @@ pub struct Options {
     pub profile: crate::format::Profile,
     /// The folder of the document: pictures of [[ภาพนูน …]] markers are found from it.
     pub base: Option<std::path::PathBuf>,
+    /// Paragraph formats chosen by hand (F4), applied to the text before it is laid out.
+    pub overrides: Vec<crate::format::Override>,
 }
 
 impl Default for Options {
-    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None } }
+    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![] } }
 }
 
 /// A document laid out: its pages, what to check before printing, what the formatting did.
@@ -42,6 +44,11 @@ pub struct Laid {
     pub volumes: usize,
     pub checks: Vec<String>,
     pub report: String,
+    /// Points to proofread (F8).
+    pub review: Vec<crate::format::Review>,
+    /// For each page line, its paragraph (an index of `paragraphs`, -1 for none).
+    pub paras: Vec<Vec<isize>>,
+    pub paragraphs: Vec<crate::format::ParaInfo>,
 }
 
 /// The kind of a file, by its name, else by its content.
@@ -107,14 +114,41 @@ pub fn text_layout(set: &mut RuleSet, text: &str, opts: &Options) -> Laid {
         c.chunks(w.max(1)).map(|x| x.iter().collect()).collect()
     };
     let graphics = |args: &str, w: usize| crate::tactile::marker_graphic(args, w, lines, base.as_deref(), &caption);
-    let f = crate::format::layout(set, words, &text.replace("\r\n", "\n"), &p, &graphics);
+    let text = crate::format::apply_overrides(&text.replace("\r\n", "\n"), &opts.overrides);
+    let f = crate::format::layout(set, words, &text, &p, &graphics);
     Laid {
         pages: f.pages.iter().map(|pg| pg.lines.clone()).collect(),
         labels: f.pages.iter().map(|pg| pg.label.clone()).collect(),
         volumes: f.volumes.len(),
         checks: f.checks.iter().map(|c| c.what.clone()).collect(),
         report: f.report,
+        review: f.review,
+        paras: f.pages.iter().map(|pg| pg.paras.clone()).collect(),
+        paragraphs: f.paragraphs,
     }
+}
+
+/// The file that keeps the paragraph formats chosen by hand for a document: "<name>.tbs-format.json" beside it.
+pub fn overrides_path(document: &std::path::Path) -> std::path::PathBuf {
+    let mut n = document.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    n.push(".tbs-format.json");
+    document.with_file_name(n)
+}
+
+pub fn load_overrides(document: &std::path::Path) -> Vec<crate::format::Override> {
+    std::fs::read(overrides_path(document)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// One paragraph format set (or, with "อัตโนมัติ", taken away) in a list of overrides.
+pub fn set_override(list: &mut Vec<crate::format::Override>, key: &str, format: &str) {
+    list.retain(|o| o.text != key);
+    if format != "อัตโนมัติ" && !key.is_empty() { list.push(crate::format::Override { text: key.into(), format: format.into() }); }
+}
+
+pub fn save_overrides(document: &std::path::Path, list: &[crate::format::Override]) -> Result<(), String> {
+    let path = overrides_path(document);
+    if list.is_empty() { let _ = std::fs::remove_file(&path); return Ok(()); }
+    std::fs::write(&path, serde_json::to_vec_pretty(list).unwrap()).map_err(|e| format!("บันทึกรูปแบบย่อหน้าไม่ได้: {e}"))
 }
 
 /// Text from bytes: UTF-8 (with or without a byte order mark), UTF-16 with a byte order mark, else Thai

@@ -18,6 +18,7 @@ pub mod paper;
 pub mod report;
 pub mod rules;
 pub mod settings;
+pub mod structured;
 pub mod tactile;
 pub mod thai2;
 pub mod translate;

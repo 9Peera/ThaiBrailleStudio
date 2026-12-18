@@ -20,6 +20,33 @@
                   screentip="ทำภาพนูนจากไฟล์ภาพ" supertip="เปิดเครื่องมือภาพนูนในโปรแกรม Thai Braille Studio แล้ววางเครื่องหมาย [[ภาพนูน …]] ในเอกสาร"
                   onAction="OnTactile" />
         </group>
+        <group id="tbs1Proof" label="ตรวจพิสูจน์อักษร">
+          <button id="tbs1Next" label="จุดถัดไปที่ควรตรวจ" imageMso="NextComment" keytip="X"
+                  screentip="ไปจุดที่ควรตรวจถัดไป (Ctrl+Alt+Shift+N)" supertip="เลือกย่อหน้าที่โปรแกรมจัดรูปแบบเอง (หัวเรื่อง รายการ รวมบรรทัด) หรือมีคำถูกตัด เหตุผลอยู่ในแถบสถานะ (NVDA+End)"
+                  onAction="OnReviewNext" />
+          <button id="tbs1Prev" label="จุดก่อนหน้า" imageMso="PreviousComment" keytip="V"
+                  screentip="ไปจุดที่ควรตรวจก่อนหน้า (Ctrl+Alt+Shift+B)" onAction="OnReviewPrevious" />
+          <menu id="tbs1Format" label="รูปแบบย่อหน้า" imageMso="ParagraphDialog" keytip="F"
+                screentip="จัดรูปแบบอักษรเบรลล์ของย่อหน้าที่เคอร์เซอร์อยู่" supertip="ไม่แก้ข้อความ เก็บไว้ในเอกสาร ใช้กับการแปลครั้งต่อไป">
+            <button id="tbs1F0" label="ย่อหน้า" keytip="1" onAction="OnFormat0" />
+            <button id="tbs1F1" label="ไม่ใช่ย่อหน้า (ชิดซ้าย)" keytip="2" onAction="OnFormat1" />
+            <button id="tbs1F2" label="หัวเรื่องระดับ 1" keytip="3" onAction="OnFormat2" />
+            <button id="tbs1F3" label="หัวเรื่องระดับ 2" keytip="4" onAction="OnFormat3" />
+            <button id="tbs1F4" label="หัวเรื่องระดับ 3" keytip="5" onAction="OnFormat4" />
+            <button id="tbs1F5" label="รายการข้อ" keytip="6" onAction="OnFormat5" />
+            <button id="tbs1F6" label="รายการข้อ ระดับ 2" keytip="7" onAction="OnFormat6" />
+            <button id="tbs1F7" label="รายการข้อ ระดับ 3" keytip="8" onAction="OnFormat7" />
+            <button id="tbs1F8" label="เริ่มย่อหน้าใหม่ที่บรรทัดนี้" keytip="N" onAction="OnFormat8" />
+            <button id="tbs1F9" label="รวมกับย่อหน้าด้านบน" keytip="J" onAction="OnFormat9" />
+            <button id="tbs1F10" label="ให้โปรแกรมจัดเอง" keytip="A" onAction="OnFormat10" />
+          </menu>
+          <button id="tbs1PrintPage" label="แทรกหน้าตาดี" imageMso="HeaderFooterPageNumberInsertGallery" keytip="P"
+                  screentip="แทรก [[หน้า n]] ตรงที่หน้าของหนังสือต้นฉบับเริ่ม (Ctrl+Alt+Shift+P)" supertip="เลขถัดจากเครื่องหมายก่อนหน้า แก้เลขได้โดยพิมพ์ทับ"
+                  onAction="OnInsertPrintPage" />
+          <button id="tbs1Head" label="แทรกหัวกระดาษ" imageMso="HeaderInsertGallery" keytip="H"
+                  screentip="แทรก [[หัวกระดาษ …]] (Ctrl+Alt+Shift+H)" supertip="เลือกข้อความก่อนเพื่อใช้เป็นหัวกระดาษ หรือพิมพ์เองในเครื่องหมาย"
+                  onAction="OnInsertHead" />
+        </group>
         <group id="tbs1Settings" label="ตั้งค่า">
           <dropDown id="tbs1Set" label="ชุดกฎ" keytip="G" sizeString="ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 2"
                     getItemCount="GetSetCount" getItemLabel="GetSetLabel" getSelectedItemIndex="GetSetIndex" onAction="OnSetChanged" />

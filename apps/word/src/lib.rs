@@ -9,6 +9,8 @@
 #![allow(non_snake_case)]
 
 pub mod addin;
+mod capture;
+mod keys;
 mod word;
 
 use std::ffi::c_void;

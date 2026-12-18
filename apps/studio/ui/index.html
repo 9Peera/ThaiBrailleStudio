@@ -31,6 +31,8 @@
     <h2 id="checks-title">ควรตรวจก่อนพิมพ์</h2>
     <ul id="checks"></ul>
   </section>
+  <p id="review-help" class="muted" hidden>F8 / Shift+F8 ไปจุดที่ควรตรวจถัดไป/ก่อนหน้า · F4 แก้รูปแบบย่อหน้าตรงเคอร์เซอร์ · Ctrl+D บอกจุดของช่องตรงเคอร์เซอร์</p>
+  <p id="review-said" class="visually-hidden" aria-live="assertive"></p>
 
   <main id="pages" aria-label="หน้าอักษรเบรลล์" tabindex="-1"></main>
 
@@ -42,8 +44,16 @@
         <legend>การแปล</legend>
         <label>ชุดกฎ <select name="rules"></select></label>
         <label>การจัดรูปแบบ
-          <select name="formatting"><option value="auto">จัดรูปแบบอัตโนมัติ (แนะนำ)</option><option value="original">ตามต้นฉบับ</option></select>
+          <select name="formatting"><option value="auto">จัดรูปแบบอัตโนมัติ (แนะนำ)</option><option value="original">ตามต้นฉบับ</option><option value="custom">กำหนดเอง</option></select>
         </label>
+        <fieldset id="auto-rules">
+          <legend>กฎการจัดรูปแบบที่ใช้ (เมื่อเลือก กำหนดเอง)</legend>
+          <label class="check"><input type="checkbox" name="auto.spaces"> ยุบช่องว่างและจัดช่องว่างรอบเครื่องหมาย</label>
+          <label class="check"><input type="checkbox" name="auto.join"> รวมบรรทัดที่ขาดกลางย่อหน้า</label>
+          <label class="check"><input type="checkbox" name="auto.headings"> หาหัวเรื่อง (บทที่, 1.2 ชื่อหัวข้อ, ชื่อเรื่อง)</label>
+          <label class="check"><input type="checkbox" name="auto.lists"> หารายการข้อ (1. ก. - •)</label>
+          <label class="check"><input type="checkbox" name="auto.short_lines"> บรรทัดสั้นชิดซ้าย ไม่ย่อหน้า</label>
+        </fieldset>
         <label>ย่อหน้า (ช่อง) <input name="indent" type="number" min="0" max="10"></label>
       </fieldset>
       <fieldset>
@@ -167,6 +177,21 @@
         <button type="button" id="t-hires" disabled>พิมพ์ความละเอียดสูง</button>
         <button type="button" id="t-test">พิมพ์หน้าทดสอบ</button>
         <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- paragraph format (F4) -->
+  <dialog id="format-dialog" aria-labelledby="format-title">
+    <form method="dialog" id="format-form">
+      <h2 id="format-title">รูปแบบย่อหน้า</h2>
+      <p id="f-text"></p>
+      <p id="f-now" class="muted"></p>
+      <fieldset><legend>จัดย่อหน้านี้เป็น</legend><div id="f-choices"></div></fieldset>
+      <p class="muted">ไม่แก้ไฟล์ต้นฉบับ จำไว้ในไฟล์ข้างต้นฉบับ (.tbs-format.json)</p>
+      <div class="buttons">
+        <button value="ok" id="f-ok">ตกลง</button>
+        <button value="cancel" formnovalidate>ยกเลิก</button>
       </div>
     </form>
   </dialog>

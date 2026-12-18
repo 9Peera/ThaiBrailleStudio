@@ -62,7 +62,7 @@ fn ribbon_and_callbacks() {
     assert!(xml.contains("อักษรเบรลล์ 1.0") && xml.contains("OnOpenMusic") && xml.contains("OnTranslate"));
     // the callbacks the ribbon names are all known
     let d: IDispatch = unk.cast().expect("IDispatch");
-    for name in ["OnTranslate", "OnOpenMusic", "OnSaveBrf", "GetSetCount", "GetSetLabel", "GetSetIndex", "OnSetChanged", "GetWidth", "OnWidth", "GetLines", "OnLines", "OnAbout", "OnEmboss", "OnSettings", "OnTactile", "OnReport"] {
+    for name in ["OnTranslate", "OnOpenMusic", "OnSaveBrf", "GetSetCount", "GetSetLabel", "GetSetIndex", "OnSetChanged", "GetWidth", "OnWidth", "GetLines", "OnLines", "OnAbout", "OnEmboss", "OnSettings", "OnTactile", "OnReport", "OnInsertPrintPage", "OnInsertHead", "OnReviewNext", "OnReviewPrevious", "OnFormat0", "OnFormat10"] {
         assert!(xml.contains(&format!("\"{name}\"")), "{name} is not in the ribbon");
         dispid(&d, name);
     }

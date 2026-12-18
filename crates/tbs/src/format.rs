@@ -79,6 +79,160 @@ pub struct Profile {
     pub book: Book,
     /// Prefix of preliminary page numbers (cover, contents, notes): ก2, ก3…
     pub prelim_prefix: String,
+    /// Every line of the text is a paragraph of its own (Word, a word processor): lines are never joined.
+    pub line_paragraphs: bool,
+    /// What the automatic formatting may do (the "custom" formatting mode turns each on or off).
+    pub auto: Auto,
+}
+
+/// The automatic formatting rules, each on or off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Auto {
+    /// Collapse runs of spaces and tidy the spaces around punctuation.
+    pub spaces: bool,
+    /// Join lines broken at a fixed width back into paragraphs.
+    pub join: bool,
+    /// Guess headings (บทที่…, 1.2 ชื่อ, a title).
+    pub headings: bool,
+    /// Guess list items (1. ก. - •).
+    pub lists: bool,
+    /// Short lines that are not paragraphs start at the margin.
+    pub short_lines: bool,
+}
+
+impl Default for Auto {
+    fn default() -> Self { Auto { spaces: true, join: true, headings: true, lists: true, short_lines: true } }
+}
+
+/// A paragraph format chosen by hand (F4), kept with the document and applied to the line that starts with
+/// `text` (the first line of the paragraph, trimmed, at most 100 characters).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Override { pub text: String, pub format: String }
+
+/// The words of the [[รูปแบบ …]] marker, as offered to people (F4).
+pub const FORMATS: &[(&str, &str)] = &[
+    ("ย่อหน้า", "ย่อหน้า"), ("ชิดซ้าย", "ไม่ใช่ย่อหน้า (ชิดซ้าย)"), ("หัวเรื่อง1", "หัวเรื่องระดับ 1"), ("หัวเรื่อง2", "หัวเรื่องระดับ 2"),
+    ("หัวเรื่อง3", "หัวเรื่องระดับ 3"), ("รายการ1", "รายการข้อ"), ("รายการ2", "รายการข้อ ระดับ 2"), ("รายการ3", "รายการข้อ ระดับ 3"),
+    ("ย่อหน้าใหม่", "เริ่มย่อหน้าใหม่ที่บรรทัดนี้"), ("รวม", "รวมกับย่อหน้าด้านบน"), ("อัตโนมัติ", "ให้โปรแกรมจัดเอง"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Forced { Style(Style), New, Join }
+
+fn forced(word: &str) -> Option<Option<Forced>> {
+    let w = word.trim().to_lowercase().replace(' ', "");
+    Some(Some(match w.as_str() {
+        "ย่อหน้า" | "body" => Forced::Style(Style::Body),
+        "ชิดซ้าย" | "block" | "คำพูด" | "quote" => Forced::Style(Style::Block),
+        "หัวเรื่อง1" | "หัวเรื่อง" | "heading1" => Forced::Style(Style::Heading1),
+        "หัวเรื่อง2" | "heading2" => Forced::Style(Style::Heading2),
+        "หัวเรื่อง3" | "heading3" => Forced::Style(Style::Heading3),
+        "รายการ1" | "รายการ" | "list1" | "list" => Forced::Style(Style::List1),
+        "รายการ2" | "list2" => Forced::Style(Style::List2),
+        "รายการ3" | "list3" => Forced::Style(Style::List3),
+        "ย่อหน้าใหม่" | "newpara" => Forced::New,
+        "รวม" | "join" => Forced::Join,
+        "อัตโนมัติ" | "auto" => return Some(None),
+        _ => return None,
+    }))
+}
+
+/// A leading [[รูปแบบ …]] marker: (the format, the rest of the line).
+fn strip_format(line: &str) -> (Option<Forced>, &str) {
+    let t = line.trim_start();
+    for w in ["[[รูปแบบ", "[[format"] {
+        if let Some(r) = t.strip_prefix(w) {
+            if let Some(end) = r.find("]]") {
+                if let Some(f) = forced(&r[..end]) { return (f, &r[end + 2..]); }
+            }
+        }
+    }
+    (None, line)
+}
+
+/// The print page number that comes after the last [[หน้า …]] marker in `before` ("12" → "13", "๑๒" → "๑๓",
+/// "xii" → "xiii", "12ก" → "13"), "1" when there is none.
+pub fn next_print_page(before: &str) -> String {
+    let mut last: Option<&str> = None;
+    let mut rest = before;
+    while let Some(i) = rest.find("[[") {
+        let Some(j) = rest[i..].find("]]") else { break };
+        if let Some(Mark::Print(p)) = marker(&rest[i + 2..i + j]) { let _ = p; last = Some(rest[i + 2..i + j].trim()); }
+        rest = &rest[i + j + 2..];
+    }
+    let Some(m) = last else { return "1".into() };
+    let label = m.split_once(char::is_whitespace).map(|x| x.1.trim()).unwrap_or("");
+    let thai = label.chars().any(|c| ('๐'..='๙').contains(&c));
+    let ascii: String = label.chars().map(|c| if ('๐'..='๙').contains(&c) { char::from(b'0' + (c as u32 - '๐' as u32) as u8) } else { c }).collect();
+    let digits: String = ascii.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if let Ok(n) = digits.parse::<u64>() {
+        let next = (n + 1).to_string();
+        return if thai { next.chars().map(|c| char::from_u32('๐' as u32 + c.to_digit(10).unwrap()).unwrap()).collect() } else { next };
+    }
+    // roman numerals
+    let roman = |s: &str| -> Option<u32> {
+        let v = |c| match c { 'i' => 1, 'v' => 5, 'x' => 10, 'l' => 50, 'c' => 100, 'd' => 500, 'm' => 1000, _ => 0 };
+        let cs: Vec<u32> = s.to_lowercase().chars().map(v).collect();
+        if cs.is_empty() || cs.contains(&0) { return None }
+        Some(cs.iter().enumerate().map(|(i, &x)| if cs.get(i + 1).map_or(false, |&y| y > x) { -(x as i64) } else { x as i64 }).sum::<i64>() as u32)
+    };
+    if let Some(n) = roman(label) {
+        let mut n = n + 1;
+        let mut out = String::new();
+        for (v, r) in [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")] {
+            while n >= v { out.push_str(r); n -= v; }
+        }
+        return if label.chars().next().map_or(false, |c| c.is_uppercase()) { out.to_uppercase() } else { out };
+    }
+    "1".into()
+}
+
+/// The key of a line for an override: the line trimmed, without a format marker, at most 100 characters.
+pub fn override_key(line: &str) -> String {
+    strip_format(line).1.trim().chars().take(100).collect()
+}
+
+/// The text with the overrides put in as [[รูปแบบ …]] markers on the lines they name (an earlier marker on that
+/// line is replaced; "อัตโนมัติ" takes it away).
+pub fn apply_overrides(text: &str, overrides: &[Override]) -> String {
+    if overrides.is_empty() { return text.to_string(); }
+    let mut out = String::with_capacity(text.len() + overrides.len() * 20);
+    for (i, line) in text.split('\n').enumerate() {
+        if i > 0 { out.push('\n'); }
+        let key = override_key(line);
+        match overrides.iter().rev().find(|o| !key.is_empty() && o.text == key) {
+            Some(o) => {
+                let rest = strip_format(line).1;
+                let lead: String = rest.chars().take_while(|c| *c == ' ' || *c == '\t').collect();
+                if forced(&o.format).map_or(false, |f| f.is_some()) { out.push_str(&format!("{lead}[[รูปแบบ {}]]{}", o.format, rest.trim_start())); }
+                else { out.push_str(rest); }
+            }
+            None => out.push_str(line),
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct ParaInfo { pub line: usize, pub key: String, pub text: String, pub format: String }
+
+/// Something the program decided by itself, or a line to look at, for proofreading (F8): where it is in the
+/// braille and in the source.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Review {
+    /// Index in Formatted::pages, and the line on that page.
+    pub page: usize,
+    pub row: usize,
+    /// The source line (0-based) where the paragraph starts.
+    pub line: usize,
+    /// The key for an override of this paragraph (override_key of its first line).
+    pub key: String,
+    /// The start of the paragraph's print text.
+    pub text: String,
+    pub what: String,
+    /// The format the paragraph got: a FORMATS word.
+    pub format: String,
 }
 
 impl Default for Profile {
@@ -87,7 +241,7 @@ impl Default for Profile {
             cells: 40, lines: 25, indent: 2, page_numbers: PageNumbers::TopLeft, print_pages: PrintPages::Corner,
             running_head: String::new(), running_head_first_page: false, mode: Mode::Auto, markdown: false,
             tables: Tables::Auto, notes: Notes::Paragraph, book: Book { contents_levels: 2, ..Default::default() },
-            prelim_prefix: "ก".into(),
+            prelim_prefix: "ก".into(), line_paragraphs: false, auto: Auto::default(),
         }
     }
 }
@@ -101,6 +255,10 @@ pub struct Page {
     pub label: String,
     pub volume: usize,
     pub prelim: bool,
+    /// For each line, the paragraph it shows (-1 for page numbers, heads and layout lines).
+    pub paras: Vec<isize>,
+    /// Lines where a word had to be split.
+    pub splits: Vec<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -123,6 +281,11 @@ pub struct Formatted {
     pub pages: Vec<Page>,
     pub volumes: Vec<Volume>,
     pub checks: Vec<Check>,
+    /// Points to proofread (F8), in reading order.
+    pub review: Vec<Review>,
+    /// Every paragraph (Page::paras indexes this): where it starts in the source, its override key, the start of
+    /// its text and the format it got.
+    pub paragraphs: Vec<ParaInfo>,
     /// What the automatic formatting did: "ยุบช่องว่าง 14 · รวมบรรทัด 6 · หัวเรื่อง 3 · รายการ 5 · ชิดซ้าย 2"
     pub report: String,
 }
@@ -160,7 +323,14 @@ impl Style {
 }
 
 #[derive(Clone, Debug)]
-struct Para { style: Style, pieces: Vec<Piece> }
+struct Para { style: Style, pieces: Vec<Piece>, src: usize, key: String, guess: Option<String> }
+
+impl Style {
+    pub fn word(self) -> &'static str {
+        match self { Style::Body => "ย่อหน้า", Style::Block => "ชิดซ้าย", Style::Heading1 => "หัวเรื่อง1", Style::Heading2 => "หัวเรื่อง2", Style::Heading3 => "หัวเรื่อง3",
+            Style::List1 => "รายการ1", Style::List2 => "รายการ2", Style::List3 => "รายการ3" }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct TableData { rows: Vec<Vec<String>>, header: bool }
@@ -286,7 +456,7 @@ fn tidy(s: &str, stats: &mut Stats) -> String {
 }
 
 /// Markdown pipe tables and multi-line music blocks are taken out of the text first: each becomes a marker.
-fn extract(text: &str, set: &RuleSet, tables: &mut Vec<TableData>, blocks: &mut Vec<String>) -> Vec<String> {
+fn extract(text: &str, set: &RuleSet, tables: &mut Vec<TableData>, blocks: &mut Vec<String>) -> Vec<(String, usize)> {
     let lines: Vec<&str> = text.split('\n').map(|l| l.trim_end_matches('\r')).collect();
     let delims: Vec<(String, String)> = set.music.as_ref().map(|m| m.delimiters.iter().map(|(o, c, _)| (o.clone(), c.clone())).collect()).unwrap_or_default();
     let pipe = |l: &str| { let t = l.trim(); t.len() >= 2 && t.starts_with('|') && t.ends_with('|') };
@@ -300,7 +470,7 @@ fn extract(text: &str, set: &RuleSet, tables: &mut Vec<TableData>, blocks: &mut 
             if !start[o.len()..].contains(c.as_str()) {
                 if let Some(j) = (i + 1..lines.len()).find(|&j| lines[j].contains(c.as_str())) {
                     blocks.push(lines[i..=j].join("\n"));
-                    out.push(format!("[[\u{1}block {}]]", blocks.len() - 1));
+                    out.push((format!("[[\u{1}block {}]]", blocks.len() - 1), i));
                     i = j + 1;
                     continue;
                 }
@@ -319,12 +489,12 @@ fn extract(text: &str, set: &RuleSet, tables: &mut Vec<TableData>, blocks: &mut 
                     rows.push(inner.split('|').map(|c| c.split_whitespace().collect::<Vec<_>>().join(" ")).collect());
                 }
                 tables.push(TableData { rows, header });
-                out.push(format!("[[\u{1}table {}]]", tables.len() - 1));
+                out.push((format!("[[\u{1}table {}]]", tables.len() - 1), i));
                 i = j;
                 continue;
             }
         }
-        out.push(lines[i].to_string());
+        out.push((lines[i].to_string(), i));
         i += 1;
     }
     out
@@ -332,56 +502,66 @@ fn extract(text: &str, set: &RuleSet, tables: &mut Vec<TableData>, blocks: &mut 
 
 /// Automatic formatting: paragraphs (lines broken at a fixed width are joined), headings, lists, short lines
 /// that are not paragraphs; or every line a paragraph (Original).
-fn paragraphs(lines: &[String], p: &Profile, stats: &mut Stats) -> Vec<Para> {
-    struct Raw { text: String, lead: usize, lines: usize, list: bool, blank_before: bool, blank_after: bool, first_len: usize, md: u8, markers: bool }
-    let content: Vec<(usize, String)> = lines.iter().map(|l| {
+fn paragraphs(lines: &[(String, usize)], p: &Profile, stats: &mut Stats) -> Vec<Para> {
+    struct Raw { text: String, lead: usize, lines: usize, list: bool, blank_before: bool, blank_after: bool, markers: bool, src: usize, key: String, forced: Option<Style> }
+    let a = p.auto;
+    // (lead, text, source line, forced format, override key)
+    let content: Vec<(usize, String, usize, Option<Forced>, String)> = lines.iter().map(|(l, src)| {
+        let key = override_key(l);
+        let (f, l) = strip_format(l);
         let lead = l.chars().take_while(|c| *c == ' ' || *c == '\t').map(|c| if c == '\t' { 4 } else { 1 }).sum();
-        (lead, l.trim().to_string())
+        (lead, l.trim().to_string(), *src, f, key)
     }).collect();
     if p.mode == Mode::Original {
-        return content.into_iter().filter(|(_, t)| !t.is_empty()).map(|(lead, t)| {
+        return content.into_iter().filter(|x| !x.1.is_empty()).map(|(lead, t, src, f, key)| {
             let t = format!("{}{t}", " ".repeat(lead));
-            Para { style: Style::Block, pieces: pieces(&t) }
+            let style = match f { Some(Forced::Style(st)) => st, _ => Style::Block };
+            Para { style, pieces: pieces(&t), src, key, guess: None }
         }).collect();
     }
-    let lens: Vec<usize> = { let mut v: Vec<usize> = content.iter().filter(|(_, t)| !t.is_empty() && !only_markers(t)).map(|(_, t)| t.chars().count()).collect(); v.sort(); v };
+    let lens: Vec<usize> = { let mut v: Vec<usize> = content.iter().filter(|x| !x.1.is_empty() && !only_markers(&x.1)).map(|x| x.1.chars().count()).collect(); v.sort(); v };
     let typical = if lens.len() >= 4 { lens[(lens.len() as f64 * 0.9) as usize] } else { 0 };
     let in_band = lens.iter().filter(|&&n| n as f64 >= typical as f64 * 0.8 && n as f64 <= typical as f64 * 1.05).count();
-    let wrapped = (30..=160).contains(&typical) && in_band as f64 >= (3f64).max(lens.len() as f64 * 0.35);
+    let wrapped = a.join && !p.line_paragraphs && (30..=160).contains(&typical) && in_band as f64 >= (3f64).max(lens.len() as f64 * 0.35);
     let full_line = (typical as f64 * 0.7) as usize;
-    let min_lead = content.iter().filter(|(_, t)| !t.is_empty() && !only_markers(t)).map(|x| x.0).min().unwrap_or(0);
+    let min_lead = content.iter().filter(|x| !x.1.is_empty() && !only_markers(&x.1)).map(|x| x.0).min().unwrap_or(0);
     let mut raws: Vec<Raw> = vec![];
     let mut cur: Option<usize> = None;
     let mut blank_before = true;
     let mut prev_len = 0;
-    for (lead, t) in &content {
+    for (lead, t, src, f, key) in &content {
         if t.is_empty() {
             if let Some(c) = cur { raws[c].blank_after = true; }
             cur = None;
             blank_before = true;
             continue;
         }
-        if only_markers(t) {
-            raws.push(Raw { text: t.clone(), lead: 0, lines: 1, list: false, blank_before: false, blank_after: false, first_len: 0, md: 0, markers: true });
+        if only_markers(t) && f.is_none() {
+            raws.push(Raw { text: t.clone(), lead: 0, lines: 1, list: false, blank_before: false, blank_after: false, markers: true, src: *src, key: key.clone(), forced: None });
             continue;
         }
         let md = if p.markdown { t.chars().take_while(|c| *c == '#').count().min(6) as u8 } else { 0 };
         let md = if md > 0 && t.chars().nth(md as usize).map_or(false, |c| c == ' ') { md } else { 0 };
-        let list = md == 0 && list_start(t);
+        let style = match f { Some(Forced::Style(st)) => Some(*st), _ => None };
+        let list = md == 0 && style.is_none() && a.lists && list_start(t);
         let n = t.chars().count();
-        let starts_new = cur.is_none() || blank_before || *lead > min_lead || list || md > 0 || !wrapped || prev_len < full_line
-            || cur.map_or(false, |c| ends_sentence(&raws[c].text)) || heading_word(t);
+        let starts_new = match f {
+            Some(Forced::Join) => cur.is_none(),
+            Some(_) => true,
+            None => cur.is_none() || blank_before || *lead > min_lead || list || md > 0 || !wrapped || prev_len < full_line
+                || cur.map_or(false, |c| ends_sentence(&raws[c].text) || raws[c].forced.is_some()) || (a.headings && heading_word(t)),
+        };
         if !starts_new {
             let c = cur.unwrap();
-            let a = raws[c].text.chars().last().unwrap_or(' ');
-            let b = t.chars().next().unwrap_or(' ');
-            if !(is_thai(a) && is_thai(b)) { raws[c].text.push(' '); }
+            let x = raws[c].text.chars().last().unwrap_or(' ');
+            let y = t.chars().next().unwrap_or(' ');
+            if !(is_thai(x) && is_thai(y)) { raws[c].text.push(' '); }
             raws[c].text.push_str(t);
             raws[c].lines += 1;
             stats.joined += 1;
         } else {
             let text = if md > 0 { t.chars().skip(md as usize + 1).collect() } else { t.clone() };
-            raws.push(Raw { text, lead: *lead, lines: 1, list, blank_before, blank_after: false, first_len: n, md, markers: false });
+            raws.push(Raw { text, lead: *lead, lines: 1, list, blank_before, blank_after: false, markers: false, src: *src, key: key.clone(), forced: style.or(if md > 0 { Some(match md { 1 => Style::Heading1, 2 => Style::Heading2, _ => Style::Heading3 }) } else { None }) });
             cur = Some(raws.len() - 1);
         }
         blank_before = false;
@@ -392,29 +572,46 @@ fn paragraphs(lines: &[String], p: &Profile, stats: &mut Stats) -> Vec<Para> {
     let lead_unit = real.iter().filter(|&&i| raws[i].list && raws[i].lead > list_lead).map(|&i| raws[i].lead - list_lead).min().unwrap_or(2).max(1);
     let mut out = vec![];
     for (ri, r) in raws.iter().enumerate() {
-        let text = tidy(&r.text, stats);
-        if r.markers { out.push(Para { style: Style::Block, pieces: pieces(&text) }); continue; }
+        let text = if a.spaces { tidy(&r.text, stats) } else { r.text.clone() };
+        if r.markers { out.push(Para { style: Style::Block, pieces: pieces(&text), src: r.src, key: r.key.clone(), guess: None }); continue; }
         let pos = real.iter().position(|&x| x == ri).unwrap();
         let next = real.get(pos + 1).map(|&x| &raws[x]);
         let t = &text;
         let n = t.chars().count();
-        let style = if r.md > 0 {
-            stats.headings += 1;
-            match r.md { 1 => Style::Heading1, 2 => Style::Heading2, _ => Style::Heading3 }
+        let mut guess: Option<String> = None;
+        let style = if let Some(st) = r.forced {
+            if st.heading() > 0 { stats.headings += 1; }
+            st
         } else if r.list {
             stats.lists += 1;
+            guess = Some("โปรแกรมเดาว่าเป็นรายการข้อ".into());
             match (1 + (r.lead - list_lead) / lead_unit).clamp(1, 3) { 1 => Style::List1, 2 => Style::List2, _ => Style::List3 }
         } else {
             let alone = r.blank_before || pos == 0;
             let title = pos == 0 && real.len() > 1 && n < p.cells && !ends_sentence(t) && !next.map_or(true, |x| x.list)
                 && (r.blank_after || next.map_or(false, |x| x.lines > 1 || x.text.chars().count() > n * 2));
-            if r.lines == 1 && n <= p.cells.max(40) && (heading_word(t) || title) { stats.headings += 1; Style::Heading1 }
-            else if r.lines == 1 && n <= p.cells.max(40) && section_number(t) && alone && (r.blank_after || next.map_or(true, |x| x.lines > 1)) { stats.headings += 1; Style::Heading2 }
-            else if r.lines == 1 && (n as f64) < (12f64).max(p.cells as f64 * 0.8) && r.lead <= min_lead { stats.blocks += 1; Style::Block }
+            if a.headings && r.lines == 1 && n <= p.cells.max(40) && (heading_word(t) || title) {
+                stats.headings += 1;
+                guess = Some(if heading_word(t) { "โปรแกรมเดาว่าเป็นหัวเรื่อง (ขึ้นต้นด้วยคำอย่าง บทที่)".into() } else { "โปรแกรมเดาว่าเป็นชื่อเรื่อง".into() });
+                Style::Heading1
+            }
+            else if a.headings && r.lines == 1 && n <= p.cells.max(40) && section_number(t) && alone && (r.blank_after || next.map_or(true, |x| x.lines > 1)) {
+                stats.headings += 1;
+                guess = Some("โปรแกรมเดาว่าเป็นหัวเรื่องระดับ 2 (มีเลขหัวข้อ)".into());
+                Style::Heading2
+            }
+            else if a.short_lines && r.lines == 1 && (n as f64) < (12f64).max(p.cells as f64 * 0.8) && r.lead <= min_lead && !p.line_paragraphs {
+                stats.blocks += 1;
+                guess = Some("บรรทัดสั้น โปรแกรมเดาว่าไม่ใช่ย่อหน้า (ชิดซ้าย)".into());
+                Style::Block
+            }
             else { Style::Body }
         };
-        let _ = r.first_len;
-        out.push(Para { style, pieces: pieces(&text) });
+        if r.lines > 1 && r.forced.is_none() {
+            let j = format!("รวม {} บรรทัดเป็นย่อหน้าเดียว", r.lines);
+            guess = Some(match guess { Some(g) => format!("{g}; {j}"), None => j });
+        }
+        out.push(Para { style, pieces: pieces(&text), src: r.src, key: r.key.clone(), guess });
     }
     out
 }
@@ -823,6 +1020,11 @@ pub fn layout(set: &RuleSet, words: &RuleSet, text: &str, p: &Profile, graphics:
         }
     }
     f.checks = checks;
+    f.review = review(&f.pages, &paras);
+    f.paragraphs = paras.iter().map(|x| ParaInfo {
+        line: x.src, key: x.key.clone(), format: x.style.word().into(),
+        text: x.pieces.iter().filter_map(|y| if let Piece::Text(t) = y { Some(t.as_str()) } else { None }).collect::<String>().trim().chars().take(80).collect(),
+    }).collect();
     let mut parts = vec![];
     if stats.spaces > 0 { parts.push(format!("ยุบช่องว่าง {}", stats.spaces)); }
     if stats.joined > 0 { parts.push(format!("รวมบรรทัด {}", stats.joined)); }
@@ -831,6 +1033,32 @@ pub fn layout(set: &RuleSet, words: &RuleSet, text: &str, p: &Profile, graphics:
     if stats.blocks > 0 { parts.push(format!("ชิดซ้าย {}", stats.blocks)); }
     f.report = parts.join(" · ");
     f
+}
+
+/// The points to proofread: what the program guessed, and words split across lines.
+fn review(pages: &[Page], paras: &[Para]) -> Vec<Review> {
+    let text = |i: usize| -> String {
+        paras[i].pieces.iter().filter_map(|x| if let Piece::Text(t) = x { Some(t.as_str()) } else { None }).collect::<String>().trim().chars().take(80).collect()
+    };
+    let mut first: Vec<Option<(usize, usize)>> = vec![None; paras.len()];
+    let mut out = vec![];
+    for (pi, page) in pages.iter().enumerate() {
+        for (row, &k) in page.paras.iter().enumerate() {
+            if k >= 0 && (k as usize) < paras.len() && first[k as usize].is_none() { first[k as usize] = Some((pi, row)); }
+        }
+        for &row in &page.splits {
+            let k = page.paras.get(row).copied().unwrap_or(-1);
+            if k < 0 || k as usize >= paras.len() { continue }
+            let para = &paras[k as usize];
+            out.push(Review { page: pi, row, line: para.src, key: para.key.clone(), text: text(k as usize), what: "คำถูกตัดกลางคำ".into(), format: para.style.word().into() });
+        }
+    }
+    for (i, para) in paras.iter().enumerate() {
+        let (Some(g), Some((page, row))) = (&para.guess, first[i]) else { continue };
+        out.push(Review { page, row, line: para.src, key: para.key.clone(), text: text(i), what: g.clone(), format: para.style.word().into() });
+    }
+    out.sort_by_key(|r| (r.page, r.row));
+    out
 }
 
 fn print_range(pages: &[Paged]) -> (Option<String>, Option<String>) {
@@ -909,12 +1137,17 @@ impl Pager<'_> {
             }
             let body_lines = &lines[k..k + take];
             k += take;
-            let mut page = Page { label: n.to_string(), volume: 1, prelim: false, lines: head };
-            page.lines.extend(body_lines.iter().map(|l| l.cells.trim_end_matches(BLANK).to_string()));
+            let mut page = Page { label: n.to_string(), volume: 1, prelim: false, paras: vec![-1; head.len()], splits: vec![], lines: head };
+            for l in body_lines {
+                if l.hard_split { page.splits.push(page.lines.len()); }
+                page.paras.push(l.para);
+                page.lines.push(l.cells.trim_end_matches(BLANK).to_string());
+            }
             if bottom {
                 while page.lines.len() < p.lines - 1 { page.lines.push(String::new()); }
                 let num = self.num(n);
                 page.lines.push(format!("{}{num}", BLANK.to_string().repeat(w.saturating_sub(num.chars().count()))));
+                page.paras.resize(page.lines.len(), -1);
             }
             for l in body_lines.iter().filter(|l| l.hard_split) {
                 c.checks.push(Check { page: n.to_string(), what: format!("หน้า {n}: คำถูกตัดกลางคำ") });
@@ -981,7 +1214,7 @@ impl Pager<'_> {
             for (i, body) in prelim.into_iter().enumerate() {
                 let cover = b.cover && i == 0;
                 let label = format!("{}{}", self.p.prelim_prefix, i + 1);
-                let mut page = Page { lines: vec![], label: if cover { String::new() } else { label.clone() }, volume: v + 1, prelim: true };
+                let mut page = Page { lines: vec![], label: if cover { String::new() } else { label.clone() }, volume: v + 1, prelim: true, ..Default::default() };
                 if !cover && self.p.page_numbers != PageNumbers::None {
                     // the preliminary page number at the right of the first line
                     let num = self.label_cells(&label);
@@ -990,6 +1223,7 @@ impl Pager<'_> {
                     page.lines.push(row.into_iter().collect::<String>());
                     page.lines.extend(body.into_iter().take(self.p.lines - 1));
                 } else { page.lines = body; }
+                page.paras = vec![-1; page.lines.len()];
                 f.pages.push(page);
             }
             for mut t in text { t.page.volume = v + 1; f.pages.push(t.page); }
