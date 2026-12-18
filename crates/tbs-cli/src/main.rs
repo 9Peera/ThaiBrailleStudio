@@ -154,6 +154,7 @@ fn main() {
         }
         Some("report") if args.len() >= 2 => report(&args[1..]),
         Some("back") if args.len() >= 2 => back(&args[1..]),
+        Some("import") if args.len() >= 2 => import(&args[1..]),
         Some("backtest") => backtest(&args[1..]),
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
@@ -337,4 +338,32 @@ fn lcs(a: &[char], b: &[char]) -> usize {
         prev = cur;
     }
     prev[b.len()]
+}
+
+/// tbs import <file.docx|.html|.epub|ncc.html|.opf|.zip> [-o out.txt]: the document as text with its structure
+/// marked ([[รูปแบบ …]], pipe tables, [[เชิงอรรถ …]], [[หน้า n]]), ready to translate or to check.
+fn import(args: &[String]) {
+    let f = std::path::Path::new(&args[0]);
+    let bytes = std::fs::read(f).unwrap_or_else(|e| { eprintln!("{}: {e}", f.display()); std::process::exit(2) });
+    let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // OCR for scanned pages and pictures: --ocr auto|typhoon|tesseract|none, --ocr-url, --tesseract
+    let cfg = tbs_ocr::Config { kind: option(args, "--ocr").unwrap_or_else(|| "auto".into()), url: option(args, "--ocr-url").unwrap_or_default(), model: option(args, "--ocr-model").unwrap_or_default(), tesseract: option(args, "--tesseract").unwrap_or_default(), figure_language: "Thai".into() };
+    let engine = tbs_ocr::engine(&cfg).unwrap_or_else(|e| { eprintln!("OCR: {e}"); std::process::exit(2) });
+    if let Some(e) = &engine { eprintln!("OCR: {}", e.name()); }
+    let read = engine.as_ref().map(|e| move |b: &[u8], m: &str| e.recognize(b, m));
+    let ocr = read.as_ref().map(|f| f as tbs::import::Ocr);
+    let force = args.iter().any(|a| a == "--force-ocr");
+    let r = match tbs::import::recognise(&name, &bytes) {
+        Some("pdf") => tbs::import::pdf_with(&bytes, ocr, force),
+        Some("image") => match ocr { Some(o) => tbs::import::image_with(&bytes, tbs::import::image_mime(&bytes), o), None => Err("ภาพต้องอ่านด้วย OCR".into()) },
+        _ => tbs::import::read_with_warnings(&name, &bytes, f.parent()),
+    };
+    let (blocks, notes) = r.unwrap_or_else(|e| { eprintln!("{name}: {e}"); std::process::exit(1) });
+    let mut d = tbs::structured::build(&blocks);
+    d.warnings.extend(notes);
+    match option(args, "-o") {
+        Some(o) => std::fs::write(&o, &d.text).unwrap_or_else(|e| { eprintln!("{o}: {e}"); std::process::exit(2) }),
+        None => print!("{}", d.text),
+    }
+    for w in &d.warnings { eprintln!("{w}"); }
 }

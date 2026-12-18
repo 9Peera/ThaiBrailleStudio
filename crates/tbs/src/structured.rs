@@ -113,7 +113,9 @@ pub fn build(blocks: &[Block]) -> Doc {
                     if part.is_empty() { continue }
                     let f = if first { format.clone() } else { "ชิดซ้าย".to_string() };
                     let body = if first { format!("{prefix}{part}") } else { part };
-                    push(&mut d, if f.is_empty() { body } else { format!("[[รูปแบบ {f}]]{body}") }, i);
+                    // a line of markers only (a print page) takes no format
+                    let only_marks = { let mut r = body.as_str(); loop { r = r.trim_start(); if r.is_empty() { break true } match (r.starts_with("[["), r.find("]]")) { (true, Some(e)) => r = &r[e + 2..], _ => break false } } };
+                    push(&mut d, if f.is_empty() || only_marks { body } else { format!("[[รูปแบบ {f}]]{body}") }, i);
                     first = false;
                 }
                 for alt in pics {
@@ -125,8 +127,7 @@ pub fn build(blocks: &[Block]) -> Doc {
                         push(&mut d, format!("[[รูปแบบ ชิดซ้าย]]ภาพ: {alt}"), i);
                     }
                 }
-                if first && !matches!(kind, Kind::Body) && t.trim().is_empty() { continue }
-                if first && t.trim().is_empty() { push(&mut d, String::new(), i); }
+                if first && t.trim().is_empty() && pictures.is_empty() && matches!(kind, Kind::Body) { push(&mut d, String::new(), i); }
             }
         }
     }

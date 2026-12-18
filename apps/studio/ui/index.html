@@ -154,6 +154,29 @@
         <label>เครื่องพิมพ์สำหรับภาพความละเอียดสูง (ไดรเวอร์ของเครื่อง) <select name="graphics_printer"></select></label>
         <label>ระยะห่างจุดภาพ (มม.) <input name="graphics_pitch" type="number" min="1" max="5" step="0.1"></label>
       </fieldset>
+      <fieldset>
+        <legend>OCR สำหรับ PDF สแกนและภาพ</legend>
+        <label>ตัวอ่าน
+          <select name="ocr">
+            <option value="auto">อัตโนมัติ (Typhoon ถ้ามี API key หรือเซิร์ฟเวอร์ ไม่เช่นนั้น Tesseract)</option>
+            <option value="typhoon">Typhoon OCR (แม่นที่สุดสำหรับภาษาไทย)</option>
+            <option value="tesseract">Tesseract (ออฟไลน์ ไม่ส่งข้อมูลออก)</option>
+            <option value="none">ไม่ใช้ OCR</option>
+          </select>
+        </label>
+        <label>API key ของ opentyphoon.ai <input id="ocr-key" type="password" autocomplete="off" aria-describedby="ocr-key-note"></label>
+        <p id="ocr-key-note" class="muted">เก็บแยกจากการตั้งค่า เข้ารหัสด้วยบัญชี Windows ของคุณ ภาพหน้าเอกสารจะถูกส่งไปที่ opentyphoon.ai ตามข้อตกลงของ OpenTyphoon</p>
+        <div class="buttons inline">
+          <button type="button" id="ocr-key-save">บันทึก API key</button>
+          <button type="button" id="ocr-key-clear">ลบ API key</button>
+          <button type="button" id="ocr-test">ทดสอบการเชื่อมต่อ</button>
+        </div>
+        <label>เซิร์ฟเวอร์ Typhoon OCR ของโรงเรียนเอง (vLLM หรือ Ollama เว้นว่าง = opentyphoon.ai) <input name="ocr_url" type="url" placeholder="http://localhost:8000/v1"></label>
+        <label>ชื่อโมเดล (เว้นว่าง = typhoon-ocr) <input name="ocr_model" type="text"></label>
+        <label>ภาษาคำอธิบายภาพ <select name="ocr_figure_language"><option value="Thai">ไทย</option><option value="English">อังกฤษ</option></select></label>
+        <label>ตำแหน่ง tesseract.exe (เว้นว่าง = หาเอง) <input name="tesseract_path" type="text"></label>
+        <p id="ocr-status" role="status" aria-live="polite"></p>
+      </fieldset>
       <div class="buttons">
         <button value="save" id="settings-save">บันทึก</button>
         <button value="cancel" formnovalidate>ยกเลิก</button>

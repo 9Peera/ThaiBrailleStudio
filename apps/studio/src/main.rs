@@ -103,11 +103,14 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
         let p = std::path::Path::new(&path);
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let mut opts = s.options(p.parent().map(|x| x.to_path_buf()), thai_music);
+        // OCR for scanned PDF pages and pictures, when one is set up
+        opts.ocr = tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)).ok().flatten().map(tbs_ocr::reader);
         opts.overrides = document::load_overrides(p);
         let kind = match document::kind_of(&name, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",
             document::Kind::ThaiMusic => "thai-music",
+            document::Kind::Document => "document",
         };
         let a = s.area();
         if braille_file(&name, &bytes) {
@@ -155,6 +158,44 @@ async fn back_pages(pages: Vec<Vec<String>>, english: HashMap<String, bool>) -> 
 #[tauri::command]
 fn save_text(path: String, text: String) -> Result<(), String> {
     std::fs::write(&path, text.replace('\n', "\r\n")).map_err(|e| format!("บันทึกไม่ได้: {e}"))
+}
+
+// ───────────────────────────── OCR ─────────────────────────────
+
+/// The Typhoon API key: saved encrypted, apart from the settings (an empty key removes it).
+#[tauri::command]
+fn ocr_key_save(key: String) -> Result<String, String> {
+    tbs_ocr::key::save(&key)?;
+    Ok(match tbs_ocr::key::hint() { Some(h) => format!("บันทึก API key ({h}) แล้ว"), None => "ลบ API key แล้ว".into() })
+}
+
+/// Which OCR engine opening a scan would use now, and the key's last characters.
+#[tauri::command]
+fn ocr_status() -> String {
+    let s = Settings::load();
+    let key = tbs_ocr::key::hint().map(|h| format!("มี API key ({h})")).unwrap_or_else(|| "ยังไม่มี API key".into());
+    match tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)) {
+        Ok(Some(e)) => format!("PDF สแกนและภาพจะอ่านด้วย {} · {key}", e.name()),
+        Ok(None) => format!("ไม่มีตัวอ่าน OCR: ใส่ API key ของ Typhoon หรือติดตั้ง Tesseract · {key}"),
+        Err(e) => format!("{e} · {key}"),
+    }
+}
+
+/// Typhoon OCR: the key and the server answer, and which models it has.
+#[tauri::command]
+async fn ocr_test() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let s = Settings::load();
+        let mut c = tbs_ocr::Config::from_settings(&s);
+        if c.kind == "tesseract" || (c.kind != "typhoon" && tbs_ocr::key::load().is_none() && c.url.trim().is_empty()) {
+            c.kind = "tesseract".into();
+            let t = tbs_ocr::Tesseract::new(&c)?;
+            return Ok(format!("พบ {}", tbs_ocr::Engine::name(&t)));
+        }
+        let t = tbs_ocr::Typhoon::new(&c)?;
+        let models = t.models()?;
+        Ok(if models.is_empty() { "เชื่อมต่อได้".into() } else { format!("เชื่อมต่อได้ โมเดลที่ใช้ได้: {}", models.join(", ")) })
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -410,7 +451,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

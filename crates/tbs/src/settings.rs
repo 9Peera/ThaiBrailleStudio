@@ -72,6 +72,14 @@ pub struct Settings {
     pub graphics_pitch: f64,
     /// How the developers can answer a problem report (name, e-mail or phone), remembered for the next one.
     pub report_contact: String,
+    /// OCR for scanned PDFs and pictures: "auto", "typhoon", "tesseract" or "none" (the API key is kept apart).
+    pub ocr: String,
+    /// A Typhoon OCR server of the school's own (vLLM, Ollama), empty for opentyphoon.ai.
+    pub ocr_url: String,
+    pub ocr_model: String,
+    pub tesseract_path: String,
+    /// The language of picture descriptions Typhoon OCR writes: "Thai" or "English".
+    pub ocr_figure_language: String,
 }
 
 impl Default for Settings {
@@ -81,7 +89,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(),
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(),
         }
     }
 }
@@ -169,7 +177,7 @@ impl Settings {
     /// The document options for document::layout.
     pub fn options(&self, base: Option<std::path::PathBuf>, thai_music: bool) -> crate::document::Options {
         let a = self.area();
-        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![] }
+        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![], ocr: None, force_ocr: false }
     }
 
     /// The print job for pages: margins added, BRF, the embosser's commands. Returns the bytes, how many

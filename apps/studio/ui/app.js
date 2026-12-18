@@ -6,7 +6,7 @@ const dialog = window.__TAURI__.dialog;
 const $ = (id) => document.getElementById(id);
 
 const state = { path: null, result: null, view: null, tactilePath: null, tactileRows: [] };
-const KIND = { text: 'ข้อความ', music: 'โน้ตดนตรีสากล', 'thai-music': 'โน้ตไทย', braille: 'ไฟล์อักษรเบรลล์ ไม่ต้องแปล' };
+const KIND = { text: 'ข้อความ', music: 'โน้ตดนตรีสากล', 'thai-music': 'โน้ตไทย', braille: 'ไฟล์อักษรเบรลล์ ไม่ต้องแปล', document: 'เอกสาร' };
 
 function say(text) { $('status').textContent = text; }
 
@@ -74,7 +74,8 @@ async function openFile() {
     multiple: false,
     directory: false,
     filters: [
-      { name: 'ไฟล์ที่แปลได้', extensions: ['txt', 'md', 'musicxml', 'xml', 'mxl', 'abc', 'brf', 'pef'] },
+      { name: 'ไฟล์ที่แปลได้', extensions: ['txt', 'md', 'docx', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'html', 'htm', 'xhtml', 'epub', 'opf', 'zip', 'musicxml', 'xml', 'mxl', 'abc', 'brf', 'pef'] },
+      { name: 'เอกสาร (Word, PDF, HTML, EPUB, DAISY)', extensions: ['docx', 'pdf', 'html', 'htm', 'xhtml', 'epub', 'opf', 'zip'] },
       { name: 'อักษรเบรลล์ (BRF, PEF)', extensions: ['brf', 'pef', 'txt'] },
       { name: 'โน้ตดนตรี', extensions: ['musicxml', 'xml', 'mxl', 'abc'] },
       { name: 'ข้อความ', extensions: ['txt', 'md'] },
@@ -430,6 +431,8 @@ function showView(view) {
   }
   fillPapers(form, view);
   $('auto-rules').disabled = form.formatting.value !== 'custom';
+  $('ocr-key').value = '';
+  invoke('ocr_status').then((t) => { $('ocr-status').textContent = t; });
   $('settings-area').textContent = view.area;
   $('area').textContent = view.area;
 }
@@ -461,6 +464,9 @@ async function saveSettings() {
     await convert();
   } catch (e) { say(`บันทึกการตั้งค่าไม่สำเร็จ: ${e}`); }
 }
+
+/// The settings as the form has them, saved without leaving the dialog (before testing OCR).
+async function saveSettingsQuietly() { showView(await invoke('settings_set', { settings: readForm() })); }
 
 // ───────── print ─────────
 
@@ -723,5 +729,15 @@ function reportEvents() {
 reportEvents();
 proofEvents();
 editorEvents();
+for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-clear', () => '']]) {
+  $(id).addEventListener('click', async () => {
+    try { $('ocr-status').textContent = await invoke('ocr_key_save', { key: key() }); $('ocr-key').value = ''; }
+    catch (e) { $('ocr-status').textContent = String(e); }
+  });
+}
+$('ocr-test').addEventListener('click', async () => {
+  $('ocr-status').textContent = 'กำลังทดสอบ…';
+  try { await saveSettingsQuietly(); $('ocr-status').textContent = await invoke('ocr_test'); } catch (e) { $('ocr-status').textContent = String(e); }
+});
 $('settings-form').formatting.addEventListener('change', (e) => { $('auto-rules').disabled = e.target.value !== 'custom'; });
 start();

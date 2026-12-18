@@ -13,6 +13,8 @@ pub enum Kind {
     Music,
     /// Thai traditional notation (ด ร ม …).
     ThaiMusic,
+    /// A document with its structure: Word .docx, HTML, EPUB, DAISY (tbs::import).
+    Document,
 }
 
 /// Page size, layout and how to read the file.
@@ -29,10 +31,20 @@ pub struct Options {
     pub base: Option<std::path::PathBuf>,
     /// Paragraph formats chosen by hand (F4), applied to the text before it is laid out.
     pub overrides: Vec<crate::format::Override>,
+    /// OCR for scanned PDF pages and pictures (tbs-ocr), when set up.
+    pub ocr: Option<OcrFn>,
+    /// Read every page of a PDF with OCR (its text layer is wrong).
+    pub force_ocr: bool,
 }
 
+/// What reads a picture: (picture, mime type) → paragraphs, one a line, # headings.
+#[derive(Clone)]
+pub struct OcrFn(pub std::sync::Arc<dyn Fn(&[u8], &str) -> Result<String, String> + Send + Sync>);
+
+impl std::fmt::Debug for OcrFn { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("OcrFn") } }
+
 impl Default for Options {
-    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![] } }
+    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![], ocr: None, force_ocr: false } }
 }
 
 /// A document laid out: its pages, what to check before printing, what the formatting did.
@@ -55,6 +67,7 @@ pub struct Laid {
 pub fn kind_of(name: &str, bytes: &[u8], thai_music: bool) -> Kind {
     if thai_music { return Kind::ThaiMusic; }
     let n = name.to_ascii_lowercase();
+    if !n.ends_with(".mxl") && crate::import::recognise(name, bytes).is_some() { return Kind::Document; }
     if [".mxl", ".musicxml", ".abc"].iter().any(|e| n.ends_with(e)) || bytes.starts_with(b"PK\x03\x04") { return Kind::Music; }
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).into_owned();
     if head.contains("<score-partwise") || head.contains("<score-timewise") { return Kind::Music; }
@@ -86,6 +99,22 @@ pub fn layout(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Re
             let cells = set.translate(&format!("<โน้ตไทย>{text}</โน้ตไทย>")).cells;
             let blocks = cells.lines().map(|l| music::Block { lines: vec![l.to_string()], ..Default::default() }).collect();
             Ok(simple(music::paginate(blocks, width, lines, "", false)))
+        }
+        Kind::Document => {
+            let ocr = opts.ocr.as_ref().map(|o| o.0.clone());
+            let read = ocr.as_ref().map(|f| move |b: &[u8], m: &str| f(b, m));
+            let (blocks, notes) = match crate::import::recognise(name, bytes) {
+                Some("pdf") => crate::import::pdf_with(bytes, read.as_ref().map(|f| f as crate::import::Ocr), opts.force_ocr)?,
+                Some("image") => match &read { Some(f) => crate::import::image_with(bytes, crate::import::image_mime(bytes), f)?, None => return Err("ภาพต้องอ่านด้วย OCR ตั้งค่า OCR ได้ในหน้าตั้งค่า".into()) },
+                _ => crate::import::read_with_warnings(name, bytes, opts.base.as_deref())?,
+            };
+            let mut d = crate::structured::build(&blocks);
+            d.warnings.extend(notes);
+            let mut o = opts.clone();
+            o.profile.line_paragraphs = true;
+            let mut laid = text_layout(set, &d.text, &o);
+            laid.checks.extend(d.warnings);
+            Ok(laid)
         }
         Kind::Text => {
             let mut o = opts.clone();

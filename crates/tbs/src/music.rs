@@ -945,82 +945,7 @@ fn abc_note(c: &[char], mut i: usize, unit: (u32, u32)) -> (Note, usize) {
 
 // ───────────────────────────── MusicXML ─────────────────────────────
 
-#[derive(Debug, Default, Clone)]
-struct X { name: String, attrs: Vec<(String, String)>, kids: Vec<X>, text: String }
-
-impl X {
-    fn child(&self, n: &str) -> Option<&X> { self.kids.iter().find(|k| k.name == n) }
-    fn all<'a>(&'a self, n: &'a str) -> impl Iterator<Item = &'a X> + 'a { self.kids.iter().filter(move |k| k.name == n) }
-    fn attr(&self, n: &str) -> Option<&str> { self.attrs.iter().find(|(k, _)| k == n).map(|(_, v)| v.as_str()) }
-    fn text_of(&self, n: &str) -> Option<String> { self.child(n).map(|c| c.text.trim().to_string()) }
-    fn find(&self, path: &[&str]) -> Option<&X> {
-        let mut x = self;
-        for p in path { x = x.child(p)?; }
-        Some(x)
-    }
-}
-
-fn unescape(s: &str) -> String { s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&") }
-
-fn parse_xml(src: &str) -> X {
-    let b = src.as_bytes();
-    let mut stack: Vec<X> = vec![X { name: "#root".into(), ..Default::default() }];
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'<' {
-            if src[i..].starts_with("<!--") { i = src[i..].find("-->").map(|p| i + p + 3).unwrap_or(b.len()); continue; }
-            if src[i..].starts_with("<![CDATA[") {
-                let e = src[i..].find("]]>").map(|p| i + p).unwrap_or(b.len());
-                stack.last_mut().unwrap().text.push_str(&src[i + 9..e]);
-                i = e + 3; continue;
-            }
-            if src[i..].starts_with("<?") || src[i..].starts_with("<!") { i = src[i..].find('>').map(|p| i + p + 1).unwrap_or(b.len()); continue; }
-            let e = src[i..].find('>').map(|p| i + p).unwrap_or(b.len());
-            let tag = &src[i + 1..e];
-            i = e + 1;
-            if let Some(name) = tag.strip_prefix('/') {
-                let name = name.trim();
-                if stack.len() > 1 && stack.last().map_or(false, |x| x.name == name) {
-                    let x = stack.pop().unwrap();
-                    stack.last_mut().unwrap().kids.push(x);
-                }
-                continue;
-            }
-            let selfclose = tag.ends_with('/');
-            let tag = tag.trim_end_matches('/');
-            let mut parts = tag.splitn(2, char::is_whitespace);
-            let name = parts.next().unwrap_or("").to_string();
-            let mut attrs = vec![];
-            if let Some(rest) = parts.next() {
-                let r: Vec<char> = rest.chars().collect();
-                let mut k = 0;
-                while k < r.len() {
-                    while k < r.len() && r[k].is_whitespace() { k += 1; }
-                    let s = k;
-                    while k < r.len() && r[k] != '=' && !r[k].is_whitespace() { k += 1; }
-                    let key: String = r[s..k].iter().collect();
-                    while k < r.len() && (r[k] == '=' || r[k].is_whitespace()) { k += 1; }
-                    if k < r.len() && (r[k] == '"' || r[k] == '\'') {
-                        let q = r[k];
-                        k += 1;
-                        let s2 = k;
-                        while k < r.len() && r[k] != q { k += 1; }
-                        attrs.push((key, unescape(&r[s2..k].iter().collect::<String>())));
-                        k += 1;
-                    } else if !key.is_empty() { attrs.push((key, String::new())); }
-                }
-            }
-            let x = X { name, attrs, ..Default::default() };
-            if selfclose { stack.last_mut().unwrap().kids.push(x); } else { stack.push(x); }
-        } else {
-            let e = src[i..].find('<').map(|p| i + p).unwrap_or(b.len());
-            stack.last_mut().unwrap().text.push_str(&unescape(&src[i..e]));
-            i = e;
-        }
-    }
-    while stack.len() > 1 { let x = stack.pop().unwrap(); stack.last_mut().unwrap().kids.push(x); }
-    stack.pop().unwrap()
-}
+use crate::xml::{parse_xml, unzip, X};
 
 /// Reads a MusicXML score-partwise file: each part's first voice (first staff).
 pub fn parse_musicxml(src: &str) -> Score {
@@ -1260,35 +1185,6 @@ fn mxl_root(zip: &[u8]) -> Result<String, String> {
 }
 
 /// The files of a zip archive (stored or deflated), from its central directory.
-fn unzip(z: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
-    use std::io::Read;
-    let u16_at = |o: usize| -> Option<usize> { z.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize) };
-    let u32_at = |o: usize| -> Option<usize> { z.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize) };
-    let bad = || "damaged .mxl (zip) file".to_string();
-    let eocd = (0..z.len().saturating_sub(21)).rev().find(|&i| z[i..].starts_with(b"PK\x05\x06")).ok_or_else(bad)?;
-    let count = u16_at(eocd + 10).ok_or_else(bad)?;
-    let mut at = u32_at(eocd + 16).ok_or_else(bad)?;
-    let mut out = vec![];
-    for _ in 0..count {
-        if !z.get(at..).map_or(false, |r| r.starts_with(b"PK\x01\x02")) { return Err(bad()); }
-        let method = u16_at(at + 10).ok_or_else(bad)?;
-        let csize = u32_at(at + 20).ok_or_else(bad)?;
-        let (nlen, xlen, clen) = (u16_at(at + 28).ok_or_else(bad)?, u16_at(at + 30).ok_or_else(bad)?, u16_at(at + 32).ok_or_else(bad)?);
-        let local = u32_at(at + 42).ok_or_else(bad)?;
-        let name = String::from_utf8_lossy(z.get(at + 46..at + 46 + nlen).ok_or_else(bad)?).into_owned();
-        at += 46 + nlen + xlen + clen;
-        let data_at = local + 30 + u16_at(local + 26).ok_or_else(bad)? + u16_at(local + 28).ok_or_else(bad)?;
-        let data = z.get(data_at..data_at + csize).ok_or_else(bad)?;
-        let bytes = match method {
-            0 => data.to_vec(),
-            8 => { let mut v = vec![]; flate2::read::DeflateDecoder::new(data).read_to_end(&mut v).map_err(|_| bad())?; v }
-            _ => continue,
-        };
-        out.push((name, bytes));
-    }
-    Ok(out)
-}
-
 // ───────────────────────────── Thai notation ─────────────────────────────
 
 /// Thai traditional notation (ด ร ม ฟ ซ ล ท, - for a beat without a new note; ห้อง separated by spaces or |)
