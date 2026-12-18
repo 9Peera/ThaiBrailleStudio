@@ -44,13 +44,15 @@ pub struct Back {
 }
 
 /// A braille word read both as Thai and as English.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Choice { pub line: usize, pub cells: String, pub thai: String, pub english: String, pub chosen_english: bool }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Read { pub text: String, pub choices: Vec<Choice>, /// Cells no piece matched (kept as braille).
     pub unread: usize, /// Inside a capitals passage (⠠⠠⠠ … ⠠⠄).
-    passage: bool }
+    passage: bool,
+    /// Words read both ways that the reader has decided: braille word → English.
+    pub force: HashMap<String, bool> }
 
 pub fn lexicon_words() -> Vec<&'static str> {
     crate::builtin::FILES.iter().find(|(k, _)| *k == "th/lexicon").map(|(_, t)| {
@@ -475,7 +477,8 @@ impl Back {
             let marked = matches!(core.first(), Some('\u{2820}') | Some('\u{2830}'));
             let sure = match &en {
                 None => Some(false),
-                Some(_) if marked && !(weak && thai_real) => Some(true),
+                // dots 5-6 also start Thai grade 2 contractions (สั้น): only a capital sign decides by itself
+                Some(_) if marked && !(thai_real && (weak || core.first() == Some(&'\u{2830}'))) => Some(true),
                 Some(_) if !thai_real => Some(true),
                 Some(_) => None,
             };
@@ -488,6 +491,7 @@ impl Back {
         for k in 0..n {
             let english = match decided[k] {
                 Some(e) => e,
+                None if out.force.contains_key(&ws[k].chunk) => out.force[&ws[k].chunk],
                 None => {
                     let before = if k == 0 { Some(*prev_english) } else { decided[..k].iter().rev().flatten().next().copied() };
                     let after = decided[k + 1..].iter().flatten().next().copied();
@@ -525,8 +529,11 @@ impl Back {
     }
 
     /// Braille text (lines of cells) as print, line for line.
-    pub fn text(&self, braille: &str) -> Read {
-        let mut r = Read::default();
+    pub fn text(&self, braille: &str) -> Read { self.text_with(braille, HashMap::new()) }
+
+    /// As `text`, with the reader's choices for words read both ways.
+    pub fn text_with(&self, braille: &str, force: HashMap<String, bool>) -> Read {
+        let mut r = Read { force, ..Default::default() };
         let mut en = false;
         let lines: Vec<String> = braille.lines().enumerate().map(|(i, l)| self.line(l, i, &mut en, &mut r)).collect();
         r.text = lines.join("\n");
@@ -536,15 +543,19 @@ impl Back {
     /// Braille pages (as laid out for an embosser) as print text: page numbers and running heads dropped, a
     /// print page line becomes [[หน้า n]], lines broken across the page joined back into paragraphs (Thai to Thai
     /// with no space), an indented line starts a paragraph, a centred line stands alone (a heading).
-    pub fn pages(&self, pages: &[Vec<String>]) -> Read {
-        let mut r = Read::default();
+    pub fn pages(&self, pages: &[Vec<String>]) -> Read { self.pages_with(pages, HashMap::new()) }
+
+    /// As `pages`, with the reader's choices for words read both ways.
+    pub fn pages_with(&self, pages: &[Vec<String>], force: HashMap<String, bool>) -> Read {
+        let mut r = Read { force, ..Default::default() };
         let mut en = false;
         let mut paras: Vec<String> = vec![];
         let mut open = false;
         let mut line_no = 0;
+        let mut prev_len = 0usize;
         let mut print_page: Option<String> = None;
         // a print page marker goes into the paragraph it falls in
-        let mut mark = |paras: &mut Vec<String>, open: bool, p: String| {
+        let mark = |paras: &mut Vec<String>, open: bool, p: String| {
             let m = format!("[[หน้า {p}]]");
             match paras.last_mut() { Some(last) if open => last.push_str(&m), _ => paras.push(m) }
         };
@@ -575,7 +586,14 @@ impl Back {
                 let len = body.chars().count();
                 let centred = lead >= 3 && width > 0 && (lead as i64 - (width as i64 - (lead + len) as i64)).abs() <= 2;
                 if centred { paras.push(text); open = false; continue }
-                let new_para = !open || lead >= 1;
+                // a new paragraph: indented, a list item, or the line above stopped short (this line's first word
+                // would have fitted on it)
+                let first_word = body.split(BLANK).next().map_or(0, |w| w.chars().count());
+                let short_above = width > 0 && prev_len + 1 + first_word <= width;
+                let list = { let t = text.trim_start(); let k = t.chars().take_while(|c| c.is_ascii_digit() || ('๐'..='๙').contains(c) || ('ก'..='ฮ').contains(c)).count();
+                    (k > 0 && k <= 3 && matches!(t.chars().nth(k), Some('.') | Some(')')) && t.chars().nth(k + 1) == Some(' ')) || t.starts_with("- ") || t.starts_with("• ") };
+                let new_para = !open || lead >= 1 || short_above || list;
+                prev_len = lead + len;
                 if new_para { paras.push(text); }
                 else if let Some(last) = paras.last_mut() {
                     // the character before a print page marker the paragraph ends with

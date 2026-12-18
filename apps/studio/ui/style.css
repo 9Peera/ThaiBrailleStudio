@@ -72,3 +72,10 @@ textarea.braille:focus, textarea.dots:focus { outline: 2px solid var(--accent, #
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #f-choices label { display: block; }
 #review-help { margin: 0 1rem 0.5rem; }
+
+#editor { padding: 0 1rem 1rem; }
+textarea.editor { width: 100%; min-height: 60vh; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem; background: var(--page); }
+#back-text { width: 100%; font-size: 1rem; }
+#back-choices label { display: block; }
+.page textarea.dual { line-height: 1.5; }
+[hidden] { display: none !important; }

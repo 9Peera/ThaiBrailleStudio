@@ -16,6 +16,8 @@
       <button id="save" type="button" aria-keyshortcuts="Control+S" disabled>บันทึก… <kbd>Ctrl+S</kbd></button>
       <button id="tactile" type="button" aria-keyshortcuts="Control+G">ภาพนูน… <kbd>Ctrl+G</kbd></button>
       <button id="settings" type="button" aria-keyshortcuts="Control+Comma">ตั้งค่า… <kbd>Ctrl+,</kbd></button>
+      <button id="editor-open" type="button" aria-keyshortcuts="Control+E">แก้ไขอักษรเบรลล์ <kbd>Ctrl+E</kbd></button>
+      <button id="back" type="button" aria-keyshortcuts="Control+T">แปลกลับเป็นตัวพิมพ์… <kbd>Ctrl+T</kbd></button>
       <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
     </div>
   </header>
@@ -23,6 +25,7 @@
   <div class="bar">
     <label class="check"><input id="thai-music" type="checkbox"> ไฟล์ข้อความนี้เป็นโน้ตไทย (ด ร ม ฟ ซ ล ท)</label>
     <label class="check"><input id="show-dots" type="checkbox"> แสดงเป็นเลขจุด</label>
+    <label class="check"><input id="dual" type="checkbox" aria-keyshortcuts="F9"> ตัวพิมพ์ใต้บรรทัด (F9)</label>
     <span id="area" class="muted"></span>
   </div>
 
@@ -35,6 +38,37 @@
   <p id="review-said" class="visually-hidden" aria-live="assertive"></p>
 
   <main id="pages" aria-label="หน้าอักษรเบรลล์" tabindex="-1"></main>
+
+  <!-- six-key braille editor -->
+  <section id="editor" hidden aria-labelledby="editor-title">
+    <h2 id="editor-title">แก้ไขอักษรเบรลล์</h2>
+    <div class="bar">
+      <label class="check"><input id="ed-perkins" type="checkbox" checked> พิมพ์ 6 จุด (F D S J K L)</label>
+      <button type="button" id="ed-done">เสร็จ กลับหน้าหลัก <kbd>Ctrl+E</kbd></button>
+    </div>
+    <p class="muted">F D S J K L กดพร้อมกันคือจุด 1–6 (A ; คือจุด 7 8) · เว้นวรรค ช่องว่าง · Enter บรรทัดใหม่ · Ctrl+Enter หน้าใหม่ (␌) · F6 ฟังตัวพิมพ์ของบรรทัดนี้ · Ctrl+D จุดของช่อง · Ctrl+S บันทึก · Ctrl+P พิมพ์</p>
+    <textarea id="ed" class="braille editor" spellcheck="false" aria-label="อักษรเบรลล์" aria-describedby="ed-pos"></textarea>
+    <p id="ed-pos" class="muted"></p>
+    <p id="ed-said" class="visually-hidden" aria-live="assertive"></p>
+  </section>
+
+  <!-- back-translation -->
+  <dialog id="back-dialog" aria-labelledby="back-title">
+    <form method="dialog" id="back-form">
+      <h2 id="back-title">ตัวพิมพ์</h2>
+      <p id="back-status" role="status" aria-live="polite"></p>
+      <textarea id="back-text" readonly rows="14" aria-label="ตัวพิมพ์ที่แปลกลับได้"></textarea>
+      <fieldset id="back-choices-box" hidden>
+        <legend>คำที่อ่านได้ทั้งไทยและอังกฤษ (กด Space เปลี่ยน)</legend>
+        <div id="back-choices"></div>
+      </fieldset>
+      <div class="buttons">
+        <button type="button" id="back-save">บันทึกเป็นไฟล์ข้อความ…</button>
+        <button type="button" id="back-copy">คัดลอก</button>
+        <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- settings -->
   <dialog id="settings-dialog" aria-labelledby="settings-title">

@@ -25,11 +25,13 @@ struct PaperView { id: String, label: String }
 struct EmbosserView { id: String, name: String, maker: String, duplex: bool, driver: bool, papers: Vec<PaperView> }
 
 #[derive(Serialize)]
-struct SettingsView { settings: Settings, rules: Vec<Choice>, embossers: Vec<EmbosserView>, area: String }
+struct SettingsView { settings: Settings, rules: Vec<Choice>, embossers: Vec<EmbosserView>, area: String, cells: usize, lines: usize }
 
 fn view(s: Settings) -> SettingsView {
-    let area = s.area().summary();
+    let a = s.area();
+    let (area, cells, lines) = (a.summary(), a.cells, a.lines);
     SettingsView {
+        cells, lines,
         rules: builtin::CHOICES.iter().map(|n| Choice { name: n.to_string(), label: builtin::describe(n) }).collect(),
         embossers: paper::embossers().into_iter().map(|e| EmbosserView {
             id: e.id.into(), name: e.name.into(), maker: e.maker.into(), duplex: e.duplex, driver: e.through_driver(),
@@ -67,6 +69,19 @@ struct Converted {
     review: Vec<tbs::format::Review>,
     paras: Vec<Vec<isize>>,
     paragraphs: Vec<tbs::format::ParaInfo>,
+    /// The text area (cells per line, lines per page) of the settings.
+    cells: usize,
+    lines: usize,
+}
+
+/// A braille file (BRF, PEF, Unicode braille text): shown as it is, not translated.
+fn braille_file(name: &str, bytes: &[u8]) -> bool {
+    let n = name.to_ascii_lowercase();
+    if n.ends_with(".brf") || n.ends_with(".pef") { return true }
+    if !(n.ends_with(".txt") || n.ends_with(".brl")) { return false }
+    let t = document::decode(bytes);
+    let cells = t.chars().filter(|c| ('\u{2800}'..='\u{28ff}').contains(c)).count();
+    cells > 0 && cells * 2 > t.chars().filter(|c| !c.is_whitespace()).count()
 }
 
 fn with_set<T>(sets: &Sets, name: &str, f: impl FnOnce(&mut RuleSet) -> T) -> Result<T, String> {
@@ -94,11 +109,52 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
             document::Kind::Music => "music",
             document::Kind::ThaiMusic => "thai-music",
         };
+        let a = s.area();
+        if braille_file(&name, &bytes) {
+            let pages = tbs::back::read_pages(&bytes)?;
+            let dots = pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
+            return Ok(Converted { kind: "braille", name, dots, labels: (1..=pages.len()).map(|n| n.to_string()).collect(), volumes: 1, checks: vec![], report: String::new(),
+                area: a.summary(), review: vec![], paras: pages.iter().map(|p| vec![-1; p.len()]).collect(), paragraphs: vec![], pages, cells: a.cells, lines: a.lines });
+        }
         let laid = with_set(&sets, &s.rules, |rs| document::layout(rs, &name, &bytes, &opts))??;
         let dots = laid.pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
         Ok(Converted { kind, name, dots, labels: laid.labels, volumes: laid.volumes, checks: laid.checks, report: laid.report, area: s.area().summary(), pages: laid.pages,
-            review: laid.review, paras: laid.paras, paragraphs: laid.paragraphs })
+            review: laid.review, paras: laid.paras, paragraphs: laid.paragraphs, cells: a.cells, lines: a.lines })
     }).await.map_err(|e| e.to_string())?
+}
+
+// ───────── back-translation ─────────
+
+/// Each braille line as print (for the view with print under the braille, and the editor's F6).
+#[tauri::command]
+async fn back_lines(lines: Vec<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let b = tbs::back::Back::of(&Settings::load().rules)?;
+        let mut en = false;
+        let mut r = tbs::back::Read::default();
+        Ok(lines.iter().enumerate().map(|(i, l)| b.line(l.trim_end_matches('\u{2800}').trim_start_matches('\u{2800}'), i, &mut en, &mut r)).collect())
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+struct BackText { text: String, choices: Vec<tbs::back::Choice>, unread: usize }
+
+/// Braille pages as print text: paragraphs joined, page numbers dropped; `english` holds the reader's choice
+/// for words read both as Thai and as English.
+#[tauri::command]
+async fn back_pages(pages: Vec<Vec<String>>, english: HashMap<String, bool>) -> Result<BackText, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let b = tbs::back::Back::of(&Settings::load().rules)?;
+        let r = b.pages_with(&pages, english);
+        let mut choices = r.choices;
+        choices.dedup_by(|a, b| a.cells == b.cells);
+        Ok(BackText { text: r.text, choices, unread: r.unread })
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn save_text(path: String, text: String) -> Result<(), String> {
+    std::fs::write(&path, text.replace('\n', "\r\n")).map_err(|e| format!("บันทึกไม่ได้: {e}"))
 }
 
 #[derive(Serialize)]
@@ -347,14 +403,14 @@ fn initial_report() -> Option<String> {
 
 #[tauri::command]
 fn initial_action() -> Option<String> {
-    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), _ => None })
+    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), "--editor" => Some("editor".into()), "--back" => Some("back".into()), _ => None })
 }
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

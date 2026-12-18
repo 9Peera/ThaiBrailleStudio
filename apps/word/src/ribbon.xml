@@ -16,6 +16,11 @@
                   onAction="OnEmboss" />
           <button id="tbs1Brf" label="บันทึก BRF…" size="large" imageMso="FileSaveAs" keytip="S"
                   screentip="บันทึกอักษรเบรลล์สำหรับเครื่องพิมพ์อักษรเบรลล์" onAction="OnSaveBrf" />
+          <button id="tbs1Editor" label="แก้ไขอักษรเบรลล์…" imageMso="EditDocument" keytip="D"
+                  screentip="ตัวแก้ไขอักษรเบรลล์ 6 จุด" supertip="พิมพ์ด้วย F D S J K L เหมือนเครื่องพิมพ์เบรลล์ เปิดไฟล์ BRF/PEF ได้ F6 ฟังตัวพิมพ์ของบรรทัด"
+                  onAction="OnEditor" />
+          <button id="tbs1Back" label="แปลกลับไฟล์อักษรเบรลล์…" imageMso="FileOpen" keytip="K"
+                  screentip="เปิดไฟล์ BRF หรือ PEF แล้วแปลกลับเป็นตัวพิมพ์" onAction="OnBackFile" />
           <button id="tbs1Tactile" label="ภาพนูน…" size="large" imageMso="PictureInsertFromFile" keytip="N"
                   screentip="ทำภาพนูนจากไฟล์ภาพ" supertip="เปิดเครื่องมือภาพนูนในโปรแกรม Thai Braille Studio แล้ววางเครื่องหมาย [[ภาพนูน …]] ในเอกสาร"
                   onAction="OnTactile" />

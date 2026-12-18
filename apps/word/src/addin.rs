@@ -54,6 +54,8 @@ const CALLBACKS: &[(&str, i32)] = &[
     ("OnInsertHead", 118),
     ("OnReviewNext", 119),
     ("OnReviewPrevious", 120),
+    ("OnEditor", 121),
+    ("OnBackFile", 122),
     ("OnFormat0", 130), ("OnFormat1", 131), ("OnFormat2", 132), ("OnFormat3", 133), ("OnFormat4", 134), ("OnFormat5", 135),
     ("OnFormat6", 136), ("OnFormat7", 137), ("OnFormat8", 138), ("OnFormat9", 139), ("OnFormat10", 140),
 ];
@@ -187,6 +189,8 @@ impl IDispatch_Impl for AddIn_Impl {
                 118 => self.insert_head(),
                 119 => self.review(1),
                 120 => self.review(-1),
+                121 => self.studio("--editor"),
+                122 => self.studio("--back"),
                 130..=140 => self.set_format((id - 130) as usize),
                 _ => Err(DISP_E_MEMBERNOTFOUND.into()),
             }

@@ -6,7 +6,7 @@ const dialog = window.__TAURI__.dialog;
 const $ = (id) => document.getElementById(id);
 
 const state = { path: null, result: null, view: null, tactilePath: null, tactileRows: [] };
-const KIND = { text: 'ข้อความ', music: 'โน้ตดนตรีสากล', 'thai-music': 'โน้ตไทย' };
+const KIND = { text: 'ข้อความ', music: 'โน้ตดนตรีสากล', 'thai-music': 'โน้ตไทย', braille: 'ไฟล์อักษรเบรลล์ ไม่ต้องแปล' };
 
 function say(text) { $('status').textContent = text; }
 
@@ -31,9 +31,12 @@ function render() {
     const box = document.createElement('textarea');
     box.readOnly = true;
     box.className = $('show-dots').checked ? 'dots' : 'braille';
-    box.value = page.join('\n');
-    box.rows = Math.max(1, page.length);
-    box.cols = Math.max(8, ...page.map((l) => [...l].length)) + 1;
+    const dual = $('dual').checked && r.print && r.print[i];
+    box.value = dual ? page.map((l, k) => `${l}\n${r.print[i][k] || ''}`).join('\n') : page.join('\n');
+    box.dataset.dual = dual ? '1' : '';
+    if (dual) box.classList.add('dual');
+    box.rows = Math.max(1, page.length * (dual ? 2 : 1));
+    box.cols = Math.max(8, ...page.map((l) => [...l].length), ...(dual ? r.print[i].map((l) => [...l].length) : [])) + 1;
     box.spellcheck = false;
     box.dataset.page = i;
     box.setAttribute('aria-labelledby', h.id);
@@ -71,7 +74,8 @@ async function openFile() {
     multiple: false,
     directory: false,
     filters: [
-      { name: 'ไฟล์ที่แปลได้', extensions: ['txt', 'md', 'musicxml', 'xml', 'mxl', 'abc'] },
+      { name: 'ไฟล์ที่แปลได้', extensions: ['txt', 'md', 'musicxml', 'xml', 'mxl', 'abc', 'brf', 'pef'] },
+      { name: 'อักษรเบรลล์ (BRF, PEF)', extensions: ['brf', 'pef', 'txt'] },
       { name: 'โน้ตดนตรี', extensions: ['musicxml', 'xml', 'mxl', 'abc'] },
       { name: 'ข้อความ', extensions: ['txt', 'md'] },
     ],
@@ -109,8 +113,9 @@ function pageBox(i) { return document.querySelector(`#pages textarea[data-page="
 function caret() {
   const a = document.activeElement;
   if (a && a.tagName === 'TEXTAREA' && a.dataset.page !== undefined) {
-    const row = a.value.slice(0, a.selectionStart).split('\n').length - 1;
-    return { page: Number(a.dataset.page), row, box: a, col: a.selectionStart - a.value.lastIndexOf('\n', a.selectionStart - 1) - 1 };
+    const raw = a.value.slice(0, a.selectionStart).split('\n').length - 1;
+    const dual = a.dataset.dual === '1';
+    return { page: Number(a.dataset.page), row: dual ? Math.floor(raw / 2) : raw, raw: dual ? raw - (raw % 2) : raw, box: a, col: a.selectionStart - a.value.lastIndexOf('\n', a.selectionStart - 1) - 1 };
   }
   return null;
 }
@@ -119,7 +124,8 @@ function goTo(page, row) {
   const box = pageBox(page);
   if (!box) return;
   const lines = box.value.split('\n');
-  const at = lines.slice(0, row).reduce((n, l) => n + l.length + 1, 0);
+  const raw = box.dataset.dual === '1' ? row * 2 : row;
+  const at = lines.slice(0, raw).reduce((n, l) => n + l.length + 1, 0);
   box.focus();
   box.setSelectionRange(at, at);
   box.scrollIntoView({ block: 'center' });
@@ -183,7 +189,7 @@ async function applyFormat() {
 function sayDots() {
   const c = caret();
   if (!c) return;
-  const line = c.box.value.split('\n')[c.row] || '';
+  const line = c.box.value.split('\n')[c.raw] || '';
   const cell = [...line][c.col];
   if (!cell) { $('review-said').textContent = 'ท้ายบรรทัด'; return; }
   const n = cell.codePointAt(0) - 0x2800;
@@ -192,12 +198,181 @@ function sayDots() {
 
 function proofEvents() {
   document.addEventListener('keydown', (e) => {
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || !$('editor').hidden) return;
+    if (e.key === 'F9' && !e.ctrlKey && !e.altKey) { e.preventDefault(); $('dual').checked = !$('dual').checked; dualChanged(); return; }
     if (e.key === 'F8' && !e.ctrlKey && !e.altKey) { e.preventDefault(); review(e.shiftKey ? -1 : 1); }
     else if (e.key === 'F4' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); openFormat(); }
     else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyD') { e.preventDefault(); sayDots(); }
   });
   $('format-form').addEventListener('submit', (e) => { if (e.submitter && e.submitter.value === 'ok') applyFormat(); });
+}
+
+// ───────── print under the braille (F9), back-translation (Ctrl+T) ─────────
+
+function dotsOfCells(line) { return [...line].map((c) => { const n = c.codePointAt(0) - 0x2800; return n < 0 || n > 255 ? c : n === 0 ? '0' : [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(''); }).join('-'); }
+
+async function dualChanged() {
+  const r = state.result;
+  if (!r) return;
+  if ($('dual').checked && !r.print) {
+    say('กำลังแปลกลับเป็นตัวพิมพ์… (ครั้งแรกใช้เวลาไม่กี่วินาที)');
+    try {
+      const flat = await invoke('back_lines', { lines: r.pages.flat() });
+      let k = 0;
+      r.print = r.pages.map((p) => p.map(() => flat[k++]));
+      say('แสดงตัวพิมพ์ใต้บรรทัดอักษรเบรลล์แล้ว');
+    } catch (e) { say(`แปลกลับไม่สำเร็จ: ${e}`); $('dual').checked = false; }
+  }
+  const c = caret();
+  render();
+  if (c) goTo(c.page, c.row);
+}
+
+async function showBack() {
+  const pages = editorOpen() ? editorPages() : state.result && state.result.pages;
+  if (!pages) { say('เปิดไฟล์อักษรเบรลล์ (BRF, PEF) หรือแปลเอกสารก่อน'); return; }
+  if (!$('back-dialog').open) $('back-dialog').showModal();
+  $('back-status').textContent = 'กำลังแปลกลับ…';
+  try {
+    const r = await invoke('back_pages', { pages, english: state.english || {} });
+    $('back-text').value = r.text;
+    const box = $('back-choices');
+    box.replaceChildren(...r.choices.map((c) => {
+      const l = document.createElement('label');
+      const i = document.createElement('input');
+      i.type = 'checkbox'; i.checked = c.chosen_english; i.dataset.cells = c.cells;
+      i.addEventListener('change', () => { state.english = state.english || {}; state.english[c.cells] = i.checked; showBack(); });
+      l.append(i, ` อ่านเป็นภาษาอังกฤษ "${c.english}" (ไม่เลือก = "${c.thai}")`);
+      return l;
+    }));
+    $('back-choices-box').hidden = r.choices.length === 0;
+    $('back-status').textContent = [`แปลกลับแล้ว ${r.text.length} ตัวอักษร`, r.choices.length ? `คำที่อ่านได้ทั้งสองภาษา ${r.choices.length} คำ` : '', r.unread ? `อ่านไม่ได้ ${r.unread} ช่อง` : ''].filter(Boolean).join(' · ');
+  } catch (e) { $('back-status').textContent = `แปลกลับไม่สำเร็จ: ${e}`; }
+}
+
+async function saveBack() {
+  const base = (state.result ? state.result.name : 'อักษรเบรลล์').replace(/\.[^.]+$/, '');
+  const path = await dialog.save({ defaultPath: `${base} (ตัวพิมพ์).txt`, filters: [{ name: 'ข้อความ', extensions: ['txt'] }] });
+  if (!path) return;
+  try { await invoke('save_text', { path, text: $('back-text').value }); $('back-status').textContent = `บันทึก ${path} แล้ว`; }
+  catch (e) { $('back-status').textContent = String(e); }
+}
+
+// ───────── six-key braille editor (Ctrl+E) ─────────
+
+const PAGE_BREAK = '␌';
+const ed = { keys: new Set(), chord: 0 };
+function editorOpen() { return !$('editor').hidden; }
+function editorPages() {
+  return $('ed').value.split('\n' + PAGE_BREAK + '\n').map((p) => p.split('\n'));
+}
+
+function openEditor() {
+  const r = state.result;
+  $('ed').value = r ? r.pages.map((p) => p.join('\n')).join(`\n${PAGE_BREAK}\n`) : '';
+  $('editor').hidden = false;
+  $('pages').hidden = true;
+  $('ed').focus();
+  $('ed').setSelectionRange(0, 0);
+  edPosition();
+}
+
+function closeEditor() {
+  const pages = editorPages().map((p) => p.map((l) => l.replace(/\s+$/u, '')));
+  const old = state.result || {};
+  const a = state.view || {};
+  state.result = {
+    ...old, kind: old.kind || 'braille', name: old.name || 'อักษรเบรลล์ใหม่', pages,
+    dots: pages.map((p) => p.map(dotsOfCells)), labels: pages.map((_, i) => String(i + 1)), volumes: 1,
+    paras: pages.map((p) => p.map(() => -1)), paragraphs: [], review: [], checks: old.checks || [], report: '', print: undefined,
+    area: old.area || a.area || '', cells: old.cells || a.cells || 40, lines: old.lines || a.lines || 25,
+  };
+  $('editor').hidden = true;
+  $('pages').hidden = false;
+  for (const id of ['save', 'print']) $(id).disabled = false;
+  render();
+  say(`ใช้อักษรเบรลล์ที่แก้แล้ว ${pages.length} หน้า`);
+}
+
+function edLine() {
+  const t = $('ed');
+  const at = t.selectionStart;
+  const before = t.value.slice(0, at);
+  const lines = before.split('\n');
+  const page = lines.filter((l) => l === PAGE_BREAK).length;
+  const start = before.lastIndexOf('\n' + PAGE_BREAK + '\n');
+  const inPage = (start < 0 ? before : before.slice(start + PAGE_BREAK.length + 2)).split('\n').length;
+  const line = t.value.split('\n')[lines.length - 1] || '';
+  return { page: page + 1, line: inPage, col: lines[lines.length - 1].length, text: line };
+}
+
+function edPosition() {
+  const p = edLine();
+  const cell = [...p.text][p.col];
+  const width = (state.result && state.result.cells) || (state.view && state.view.cells) || 40;
+  const len = [...p.text].length;
+  const over = len > width ? ` · ยาวเกินกระดาษ ${len - width} ช่อง` : '';
+  $('ed-pos').textContent = p.text === PAGE_BREAK ? `หน้า ${p.page}: ขึ้นหน้าใหม่` : `หน้า ${p.page} บรรทัด ${p.line} ช่อง ${p.col + 1}${cell ? ' จุด ' + dotsOfCells(cell) : ''} · บรรทัดนี้ ${len} ช่อง${over}`;
+}
+
+function edInsert(text) {
+  const t = $('ed');
+  t.setRangeText(text, t.selectionStart, t.selectionEnd, 'end');
+  edPosition();
+}
+
+function editorEvents() {
+  const t = $('ed');
+  t.addEventListener('keydown', async (e) => {
+    if (e.ctrlKey && !e.altKey && e.key === 'Enter') { e.preventDefault(); edInsert(`\n${PAGE_BREAK}\n`); $('ed-said').textContent = 'หน้าใหม่'; return; }
+    if (e.key === 'F6') {
+      e.preventDefault();
+      const l = edLine().text;
+      if (!l.trim() || l === PAGE_BREAK) { $('ed-said').textContent = 'บรรทัดว่าง'; return; }
+      try { $('ed-said').textContent = (await invoke('back_lines', { lines: [l] }))[0] || 'อ่านไม่ได้'; } catch (err) { $('ed-said').textContent = String(err); }
+      return;
+    }
+    if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyD') {
+      e.preventDefault();
+      const p = edLine();
+      const cell = [...p.text][p.col];
+      $('ed-said').textContent = cell ? (cell === '\u2800' ? 'ช่องว่าง' : 'จุด ' + dotsOfCells(cell).split('').join(' ')) : 'ท้ายบรรทัด';
+      return;
+    }
+    if (!$('ed-perkins').checked || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (DOT[e.code]) { e.preventDefault(); ed.keys.add(e.code); ed.chord |= 1 << (DOT[e.code] - 1); return; }
+    if (e.code === 'Space') { e.preventDefault(); edInsert('\u2800'); return; }
+    if (e.key.length === 1) e.preventDefault();
+  });
+  t.addEventListener('keyup', (e) => {
+    if (DOT[e.code] && $('ed-perkins').checked) {
+      e.preventDefault();
+      ed.keys.delete(e.code);
+      if (ed.keys.size === 0 && ed.chord) {
+        const c = String.fromCodePoint(0x2800 + ed.chord);
+        ed.chord = 0;
+        edInsert(c);
+        $('ed-said').textContent = `${c} จุด ${dotsOfCells(c).split('').join(' ')}`;
+      }
+      return;
+    }
+    edPosition();
+  });
+  t.addEventListener('click', edPosition);
+  t.addEventListener('blur', () => { ed.keys.clear(); ed.chord = 0; });
+  $('ed-done').addEventListener('click', closeEditor);
+  $('editor-open').addEventListener('click', () => (editorOpen() ? closeEditor() : openEditor()));
+  $('back').addEventListener('click', showBack);
+  $('back-save').addEventListener('click', saveBack);
+  $('back-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('back-text').value); $('back-status').textContent = 'คัดลอกแล้ว'; } catch (e) { $('back-status').textContent = String(e); } });
+  $('dual').addEventListener('change', dualChanged);
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]') || !e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.code === 'KeyE') { e.preventDefault(); editorOpen() ? closeEditor() : openEditor(); }
+    else if (e.code === 'KeyT') { e.preventDefault(); showBack(); }
+    else if (editorOpen() && e.code === 'KeyS') { e.preventDefault(); e.stopImmediatePropagation(); closeEditor(); saveFile(); }
+    else if (editorOpen() && e.code === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); closeEditor(); openPrint(); }
+  }, true);
 }
 
 // ───────── settings ─────────
@@ -417,6 +592,8 @@ async function start() {
   if (asked !== null) openReport(asked);
   if (action === 'settings') openSettings();
   else if (action === 'tactile') $('tactile-dialog').showModal();
+  else if (action === 'editor') openEditor();
+  else if (action === 'back') { if (state.result) showBack(); else { say('เลือกไฟล์อักษรเบรลล์ (BRF, PEF) ที่จะแปลกลับเป็นตัวพิมพ์'); await openFile(); if (state.result) showBack(); } }
 }
 
 // ───────── problem reports ─────────
@@ -545,5 +722,6 @@ function reportEvents() {
 
 reportEvents();
 proofEvents();
+editorEvents();
 $('settings-form').formatting.addEventListener('change', (e) => { $('auto-rules').disabled = e.target.value !== 'custom'; });
 start();
