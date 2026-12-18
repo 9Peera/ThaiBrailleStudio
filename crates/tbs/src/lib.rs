@@ -6,6 +6,7 @@
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod back;
 pub mod builtin;
 pub mod capitals;
 pub mod document;

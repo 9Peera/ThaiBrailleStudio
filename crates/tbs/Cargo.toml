@@ -17,3 +17,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 [features]
 # The rule files of rules/ compiled into the program (tbs::builtin), for programs that ship as one file.
 builtin-rules = []
+
+[dev-dependencies]
+flate2.workspace = true

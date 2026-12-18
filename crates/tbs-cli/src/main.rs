@@ -153,6 +153,8 @@ fn main() {
             println!("{}", rows.join("\n"));
         }
         Some("report") if args.len() >= 2 => report(&args[1..]),
+        Some("back") if args.len() >= 2 => back(&args[1..]),
+        Some("backtest") => backtest(&args[1..]),
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
             let set = load(&args[1]);
@@ -269,4 +271,70 @@ fn report(args: &[String]) {
     }
     println!("แก้แล้ว {fixed} · ยังไม่ตรง {open} · ข้อมูลเสีย {broken}");
     if broken > 0 { std::process::exit(1) }
+}
+
+fn option(args: &[String], name: &str) -> Option<String> { args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned()) }
+
+/// tbs back <file.brf|file.pef|file.txt> [--set rules] [-o out.txt]   or   tbs back -t "⠛⠥"
+/// Braille back to print. A file is read as pages (page numbers dropped, paragraphs joined).
+fn back(args: &[String]) {
+    let set = option(args, "--set").unwrap_or_else(|| "sets/th-g2-ueb-g2".into());
+    let b = tbs::back::Back::of(&set).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+    let r = if let Some(t) = option(args, "-t") { b.text(&cells::cells(&t).unwrap_or(t)) } else {
+        let f = &args[0];
+        let bytes = std::fs::read(f).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) });
+        let pages = tbs::back::read_pages(&bytes).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) });
+        b.pages(&pages)
+    };
+    match option(args, "-o") {
+        Some(o) => std::fs::write(&o, &r.text).unwrap_or_else(|e| { eprintln!("{o}: {e}"); std::process::exit(2) }),
+        None => println!("{}", r.text),
+    }
+    for c in &r.choices { eprintln!("อ่านได้ทั้งสองแบบ (บรรทัด {}): {} = {} / {} → {}", c.line + 1, c.cells, c.thai, c.english, if c.chosen_english { &c.english } else { &c.thai }); }
+    if r.unread > 0 { eprintln!("อ่านไม่ได้ {} ช่อง", r.unread); }
+}
+
+/// tbs backtest [--set rules] [--misses n]: the golden sentences translated with the set and read back.
+fn backtest(args: &[String]) {
+    let sets: Vec<String> = match option(args, "--set") { Some(s) => vec![s], None => vec!["th/g0".into(), "th/g1".into(), "th/g2".into(), "sets/th-g1-ueb-g2".into(), "sets/th-g2-ueb-g2".into()] };
+    let misses: usize = option(args, "--misses").and_then(|n| n.parse().ok()).unwrap_or(0);
+    let path = rules_dir().parent().unwrap().join("golden/sentences.jsonl.gz");
+    let reader = BufReader::new(GzDecoder::new(std::fs::File::open(&path).unwrap()));
+    let mut texts: Vec<String> = vec![];
+    for l in reader.lines().map_while(Result::ok) {
+        let v: serde_json::Value = serde_json::from_str(&l).unwrap();
+        if v["table"] == "th-g1.utb" { if let Some(t) = v["text"].as_str() { if !t.starts_with("!error") && !t.contains('\n') && !t.chars().any(|c| "*#`[]|<>".contains(c)) && !t.trim_start().starts_with("- ") { texts.push(t.to_string()); } } }
+    }
+    for name in sets {
+        let t0 = std::time::Instant::now();
+        let set = load(&name);
+        let b = tbs::back::Back::of(&name).unwrap();
+        let built = t0.elapsed();
+        let (mut ok, mut chars, mut good, mut shown) = (0, 0usize, 0usize, 0);
+        let (mut thai_n, mut thai_ok) = (0, 0);
+        for t in &texts {
+            let pure = !t.chars().any(|c| c.is_ascii_alphabetic());
+            let cells = set.translate(t).cells;
+            let r = b.text(&cells).text;
+            if pure { thai_n += 1; if r == *t { thai_ok += 1 } }
+            let only_thai = args.iter().any(|a| a == "--thai");
+            if r == *t { ok += 1 } else if shown < misses && (pure || !only_thai) { shown += 1; println!("  {t}\n≠ {r}"); }
+            // characters right: the longest common subsequence would be exact; position by position is enough to compare
+            let a: Vec<char> = t.chars().collect();
+            let z: Vec<char> = r.chars().collect();
+            chars += a.len();
+            good += lcs(&a, &z);
+        }
+        println!("{name}: ประโยคถูก {ok}/{} ({:.2}%), ภาษาไทยล้วน {thai_ok}/{thai_n} ({:.2}%), ตัวอักษร {:.2}% (สร้างดัชนี {:.1} วินาที)", texts.len(), ok as f64 * 100.0 / texts.len() as f64, thai_ok as f64 * 100.0 / thai_n.max(1) as f64, good as f64 * 100.0 / chars.max(1) as f64, built.as_secs_f64());
+    }
+}
+
+fn lcs(a: &[char], b: &[char]) -> usize {
+    let mut prev = vec![0usize; b.len() + 1];
+    for x in a {
+        let mut cur = vec![0usize; b.len() + 1];
+        for (j, y) in b.iter().enumerate() { cur[j + 1] = if x == y { prev[j] + 1 } else { prev[j + 1].max(cur[j]) }; }
+        prev = cur;
+    }
+    prev[b.len()]
 }
