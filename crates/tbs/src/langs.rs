@@ -45,12 +45,25 @@ fn ko_letter(c: char) -> Option<char> {
     match n {
         0x3131..=0x314E => char::from_u32(FINALS[(n - 0x3131) as usize]),
         0x314F..=0x3163 => char::from_u32(0x1161 + n - 0x314F),
+        // old letters (제19–25항): as their finals where there is one, else as initials; old vowels
+        0x3165..=0x318E => char::from_u32(match n {
+            0x3165 => 0x1114, 0x3171 => 0x11E2, 0x3172 => 0x111E, 0x3173 => 0x1120, 0x3174 => 0x1122, 0x3175 => 0x1123, 0x3176 => 0x1127,
+            0x3177 => 0x1129, 0x3178 => 0x11E6, 0x3179 => 0x112C, 0x317A => 0x112D, 0x317B => 0x112E, 0x317C => 0x112F, 0x317D => 0x1132,
+            0x317E => 0x1136, 0x317F => 0x11EB, 0x3180 => 0x1147, 0x3181 => 0x11F0, 0x3184 => 0x1157, 0x3185 => 0x1158, 0x3186 => 0x11F9,
+            0x3187 => 0x1184, 0x3188 => 0x1185, 0x3189 => 0x1188, 0x318A => 0x1191, 0x318B => 0x1192, 0x318C => 0x1194, 0x318D => 0x119E,
+            0x318E => 0x11A1, _ => return None,
+        }),
         _ => None,
     }
 }
 
+/// An old vowel letter on its own is written without the 온표 (제25항: ㆍ 5-3456).
+fn ko_old_vowel(c: char) -> bool { ('\u{3187}'..='\u{318E}').contains(&c) }
+
 fn hangul(text: &[char]) -> (Vec<char>, Vec<usize>) {
-    let syllable = |c: Option<&char>| c.is_some_and(|c| ('\u{AC00}'..='\u{D7A3}').contains(c));
+    // a syllable, a letter of a syllable written in jamo, or a Chinese character (洪ㄱ字, 烽火ㅣ: 제23항, 제26항)
+    let syllable = |c: Option<&char>| c.is_some_and(|c| ('\u{AC00}'..='\u{D7A3}').contains(c) || ('\u{1100}'..='\u{11FF}').contains(c)
+        || ('\u{A960}'..='\u{A97F}').contains(c) || ('\u{D7B0}'..='\u{D7FF}').contains(c) || ('\u{4E00}'..='\u{9FFF}').contains(c) || ('\u{3400}'..='\u{4DBF}').contains(c));
     let mut out = Vec::with_capacity(text.len() * 3);
     let mut map = Vec::with_capacity(text.len() * 3);
     let mut i = 0;
@@ -65,8 +78,10 @@ fn hangul(text: &[char]) -> (Vec<char>, Vec<usize>) {
             let before = if s > 0 { text.get(s - 1) } else { None };
             let joined = syllable(before) || (syllable(text.get(i)) && (matches!(before, Some('[') | Some('/')) || i - s > 1));
             for k in s..i {
-                out.push(if joined { KO_JOINED } else { KO_ALONE });
-                map.push(k);
+                if !(ko_old_vowel(text[k]) && !joined) {
+                    out.push(if joined { KO_JOINED } else { KO_ALONE });
+                    map.push(k);
+                }
                 // ㄸ ㅃ ㅆ ㅉ (no finals of their own) as two finals
                 let twice = match text[k] { 'ㄸ' => Some('\u{11AE}'), 'ㅃ' => Some('\u{11B8}'), 'ㅆ' => Some('\u{11BA}'), 'ㅉ' => Some('\u{11BD}'), _ => None };
                 match twice {
@@ -74,6 +89,15 @@ fn hangul(text: &[char]) -> (Vec<char>, Vec<usize>) {
                     None => { out.push(ko_letter(text[k]).unwrap()); map.push(k); }
                 }
             }
+            continue;
+        }
+        // an initial letter written alone in jamo (ᄛ, ᄡ): the 온표, as a letter on its own (제8항)
+        let initial = |c: char| ('\u{1100}'..='\u{115F}').contains(&c) || ('\u{A960}'..='\u{A97F}').contains(&c);
+        let medial = |c: Option<&char>| c.is_some_and(|c| ('\u{1160}'..='\u{11A7}').contains(c) || ('\u{D7B0}'..='\u{D7C6}').contains(c));
+        if initial(c) && !medial(text.get(i + 1)) && !syllable(if i > 0 { text.get(i - 1) } else { None }) && !syllable(text.get(i + 1)) {
+            out.extend([KO_ALONE, c]);
+            map.extend([i, i]);
+            i += 1;
             continue;
         }
         // the squared unit signs (㎎ ㎞ ㎒ …) as their letters (제69항)
@@ -176,6 +200,11 @@ mod tests {
         assert!(h("아이ㅅ").ends_with("_\u{11ba}"));
         assert!(h("ㄱ자").starts_with("=\u{11a8}"));
         assert!(h("[ㅅ떠").starts_with("[_\u{11ba}"));
+        // old letters: ㅿ as its final, ㆍ without the 온표, ㄱ after a Chinese character joined
+        assert_eq!(h("ㅿ"), "=\u{11eb}");
+        assert_eq!(h("ㆍ"), "\u{119e}");
+        assert_eq!(h("\u{111b}"), "=\u{111b}");
+        assert!(h("洪ㄱ字").contains("_\u{11a8}"));
     }
     #[test]
     fn tones_before_the_vowel() {

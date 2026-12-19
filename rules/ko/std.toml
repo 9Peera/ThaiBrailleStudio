@@ -4,6 +4,7 @@
 # numbers (제40–44항) and punctuation (제49항). Korean braille uses these abbreviations as standard.
 description = "ภาษาเกาหลี (한국 점자 ตามมาตรฐาน 2024)"
 prepare = ["hangul"]
+include = ["ko/old"]
 
 [classes]
 initial = "\u1100-\u1112"
@@ -23,6 +24,9 @@ sp = " "
 money = "%‰°℃℉′″Å₩￦$¢￠€£￡₣¥￥"
 arrow = "→←↔↓↑"
 ops = "+\u2212×÷=<>"
+oldfinal = "\u11c3-\u11ff\ud7cb-\ud7fb"
+modinit = "\u1102-\u1104\u1106-\u1108\u110c-\u110e\u110f-\u1112"
+hsyl = "\u1100-\u11ff\uac00-\ud7a3\ua960-\ua97f\ud7b0-\ud7ff"
 numconfuse = "\u1102\u1103\u1106\u110f\u1110\u1111\u1112"
 upper = "A-Z"
 lower = "a-z"
@@ -174,6 +178,8 @@ word = "!-~¡-\uffff"
 ":" = "5-2"
 "/" = "456-34"
 "…" = "6-6-6"
+"〔" = "236-23"
+"〕" = "56-356"
 "²" = "45-3456-12"
 "³" = "45-3456-14"
 "①" = "3456-2"
@@ -1083,3 +1089,42 @@ after = "{hangul}"
 [[rule]]
 match = "%ile"
 braille = "356-1234-2345"
+
+# ── 옛한글 (제19–27항; the letters in ko/old) ──
+# a syllable with an old letter keeps its ㅏ (제24항): 나 다 마 … are not shortened before an old final (가 and
+# 사 keep their own signs)
+[[rule]]
+match = "({modinit})\u1161"
+braille = "$1 126"
+after = "{oldfinal}"
+examples = [["\u1102\u1161\u11eb", "14-126-5-13"], ["\u1100\u1161\u11f1", "1246-5-256-3"]]
+
+# 방점 (제27항): 거성 · 456-2, 상성 ： 456-13, as tone marks of their own and before a word
+[[rule]]
+match = "\u302e"
+braille = "456-2"
+[[rule]]
+match = "\u302f"
+braille = "456-13"
+[[rule]]
+match = "·"
+braille = "456-2"
+before = "!{hsyl}"
+after = "{hsyl}"
+examples = [["·갈", "456-2-1246-2"]]
+[[rule]]
+match = "："
+braille = "456-13"
+before = "!{hsyl}"
+after = "{hsyl}"
+[[rule]]
+match = "·"
+braille = "456-2"
+before = "^"
+after = "$"
+[[rule]]
+match = "："
+braille = "456-13"
+before = "^"
+after = "$"
+examples = [["：돌", "456-13-24-136-2"]]

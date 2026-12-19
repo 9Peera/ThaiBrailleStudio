@@ -39,3 +39,6 @@ fn vietnamese_grade_1() { check("vi/g1"); }
 
 #[test]
 fn korean_roman_letters() { check("ko/roman"); }
+
+#[test]
+fn vietnamese_grade_2() { check("vi/g2"); }

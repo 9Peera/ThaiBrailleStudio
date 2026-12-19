@@ -20,7 +20,7 @@ pub fn load(name: &str) -> Result<RuleSet, RuleError> {
 pub const CHOICES: &[&str] = &[
     "sets/th-g2-ueb-g2", "sets/th-g2-ueb-g1", "sets/th-g1-ueb-g2", "sets/th-g2-ebae-g2", "sets/th-g2-ebae-g1",
     "sets/th-g1-ebae-g2", "sets/th-g1-ebae-g1", "sets/th-g2-comp", "th/g2", "th/g1", "th/g0", "math/nemeth",
-    "lo/g1", "vi/g1", "vi/g0", "zh/std", "ja/kana", "ko/std",
+    "lo/g1", "vi/g2", "vi/g1", "vi/g0", "zh/std", "ja/kana", "ko/std",
 ];
 
 /// The `description` line of a built-in rule file (its name when it has none).
