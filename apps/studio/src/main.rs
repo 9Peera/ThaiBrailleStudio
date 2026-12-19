@@ -997,7 +997,40 @@ fn open_release_page(url: String) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// "ส่งไปยัง › อักษรเบรลล์ (Thai Braille Studio)" in the user's Send To menu, made once per user the first
+/// time the installed program starts (Send To belongs to each user, and the installer may run as another).
+/// Removed by the user, it stays removed.
+#[cfg(windows)]
+fn ensure_send_to() {
+    use windows::core::{Interface, HSTRING};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    let Ok(exe) = std::env::current_exe() else { return };
+    // only an installed program (not a build being tried out)
+    let installed = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"].iter().filter_map(|v| std::env::var_os(v)).any(|d| exe.starts_with(d));
+    let (Some(appdata), Some(marker)) = (std::env::var_os("APPDATA"), Settings::default_path().map(|p| p.with_file_name("sendto-made"))) else { return };
+    if !installed || marker.exists() { return }
+    let dir = std::path::PathBuf::from(appdata).join("Microsoft").join("Windows").join("SendTo");
+    if !dir.is_dir() { return }
+    let lnk = dir.join("อักษรเบรลล์ (Thai Braille Studio).lnk");
+    let made = unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        (|| -> windows::core::Result<()> {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            link.SetPath(&HSTRING::from(exe.to_string_lossy().as_ref()))?;
+            link.SetDescription(&HSTRING::from("แปลไฟล์เป็นอักษรเบรลล์ด้วย Thai Braille Studio"))?;
+            link.cast::<IPersistFile>()?.Save(&HSTRING::from(lnk.to_string_lossy().as_ref()), true.into())
+        })()
+    };
+    if made.is_ok() {
+        if let Some(d) = marker.parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(&marker, "");
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    std::thread::spawn(ensure_send_to);
     // thai-braille-studio --restore <file.tbsbackup>: for a log-on script setting up the computers of a
     // classroom; no window, the result in the exit code
     let args: Vec<String> = std::env::args().collect();

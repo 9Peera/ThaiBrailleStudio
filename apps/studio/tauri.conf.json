@@ -3,23 +3,99 @@
   "productName": "Thai Braille Studio",
   "version": "1.0.0",
   "identifier": "th.co.saint.thaibraillestudio",
-  "build": { "frontendDist": "ui" },
+  "build": {
+    "frontendDist": "ui"
+  },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "label": "main", "title": "Thai Braille Studio", "width": 1024, "height": 740, "minWidth": 640, "minHeight": 480 }],
-    "security": { "csp": "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:" }
+    "windows": [
+      {
+        "label": "main",
+        "title": "Thai Braille Studio",
+        "width": 1024,
+        "height": 740,
+        "minWidth": 640,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:"
+    }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "category": "Education",
     "shortDescription": "แปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "fileAssociations": [
-      { "ext": ["musicxml", "mxl"], "name": "MusicXML", "description": "MusicXML score", "role": "Viewer" },
-      { "ext": ["abc"], "name": "ABC", "description": "ABC tune", "role": "Viewer" },
-      { "ext": ["brf"], "name": "BRF", "description": "Braille ready file", "role": "Editor" },
-      { "ext": ["pef"], "name": "PEF", "description": "Portable Embosser Format", "role": "Editor" }
-    ]
-  }
+      {
+        "ext": [
+          "musicxml",
+          "mxl"
+        ],
+        "name": "MusicXML",
+        "description": "MusicXML score",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "abc"
+        ],
+        "name": "ABC",
+        "description": "ABC tune",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "brf"
+        ],
+        "name": "BRF",
+        "description": "Braille ready file",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "pef"
+        ],
+        "name": "PEF",
+        "description": "Portable Embosser Format",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "tbsbackup"
+        ],
+        "name": "ThaiBrailleStudioBackup",
+        "description": "Thai Braille Studio backup",
+        "role": "Editor"
+      }
+    ],
+    "windows": {
+      "wix": {
+        "upgradeCode": "6f0e7a52-3c1d-4b8e-9a44-2d1f5c7b9e10",
+        "fragmentPaths": [
+          "wix/extras.wxs"
+        ],
+        "componentGroupRefs": [
+          "TbsExtras"
+        ],
+        "featureRefs": []
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "publisher": "SAINT Technology",
+    "copyright": "© 2026 Peera Pilarit, GPL-3.0-or-later",
+    "license": "GPL-3.0-or-later"
+  },
+  "mainBinaryName": "thai-braille-studio"
 }

@@ -33,7 +33,8 @@ Thai Braille Studio รุ่นใหม่ เขียนใหม่ทั�
 - หน้าต่างเป็นภาษาไทย ทุกช่องมีชื่อ และสถานะแจ้งผ่านโปรแกรมอ่านหน้าจอ
 
 **ส่วนเสริม Word** (`thai_braille_studio_word.dll`)
-- ติดตั้งสำหรับผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ:
+- ตัวติดตั้ง MSI ติดตั้งให้ทุกผู้ใช้ทั้ง Office 64 และ 32 บิต ([docs/install.md](docs/install.md))
+- หรือติดตั้งเองสำหรับผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ:
   1. ปิด Word
   2. รัน `regsvr32 thai_braille_studio_word-x64.dll` (Office 64 บิต) หรือ `-x86.dll` (Office 32 บิต)
   3. เปิด Word จะมีแท็บ **อักษรเบรลล์ 1.0** (Alt, B, 1)
@@ -59,6 +60,7 @@ Thai Braille Studio รุ่นใหม่ เขียนใหม่ทั�
 Notepad++, Notepad และ NVDA: [docs/notepad-nvda.md](docs/notepad-nvda.md)
 ภาพนูน ภาพใน Word และขนาดจุดอักษรเบรลล์: [docs/tactile.md](docs/tactile.md)
 รุ่นใหม่ของโปรแกรม: [docs/update.md](docs/update.md)
+ติดตั้งบน Windows (MSI): [docs/install.md](docs/install.md)
 ภาษาลาว เวียดนาม จีน ญี่ปุ่น เกาหลี: [docs/languages.md](docs/languages.md)
 ซิมเบรลล์ (จุดบนจอหลายขนาด พิมพ์กระดาษธรรมดา อักษรเบรลล์อย่างเดียวหรือคู่ตัวพิมพ์): [docs/simbraille.md](docs/simbraille.md)
 
