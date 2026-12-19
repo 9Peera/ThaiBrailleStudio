@@ -83,6 +83,14 @@ pub struct Settings {
     /// The team's shared folder of corrections ("" for none), the name proposals are sent under, and whether
     /// this person approves them.
     pub team_folder: String,
+    /// Pictures of Word documents: "describe" (their description) or "tactile" (a tactile graphic with the
+    /// description as its caption); single pictures can be chosen in the tactile dialog.
+    pub pictures: String,
+    /// The size of braille on paper: "standard", "small" or "jumbo" (paper::DotSize).
+    pub dot_size: String,
+    /// The height of graphic dots drawn through a driver: "high", "medium" or "low" (embossers that emboss
+    /// shades as heights, such as ViewPlus).
+    pub dot_height: String,
     pub user_name: String,
     pub approver: bool,
 }
@@ -94,7 +102,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), user_name: String::new(), approver: false,
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), dot_height: "high".into(), user_name: String::new(), approver: false,
         }
     }
 }
@@ -149,7 +157,16 @@ impl Settings {
     pub fn embosser(&self) -> paper::Embosser { paper::embosser(&self.embosser) }
 
     /// The paper, among the embosser's papers.
-    pub fn paper(&self) -> paper::Paper { self.embosser().paper(&self.paper).clone() }
+    /// The paper, its cells and lines at the size of braille chosen.
+    pub fn paper(&self) -> paper::Paper { self.dot_size().fit(self.embosser().paper(&self.paper)) }
+
+    pub fn dot_size(&self) -> paper::DotSize { paper::DotSize::parse(&self.dot_size) }
+
+    /// The braille distances on paper for pages drawn through a driver and for ink prints.
+    pub fn geometry(&self) -> paper::Geometry { self.dot_size().geometry() }
+
+    /// The grey that draws graphic dots through a driver: black for the highest dots.
+    pub fn dot_shade(&self) -> u8 { match self.dot_height.as_str() { "medium" => 96, "low" => 160, _ => 0 } }
 
     /// The text area on the paper: the size asked for (or the paper's), placed as asked, clipped to the paper.
     pub fn area(&self) -> Area {
@@ -182,7 +199,12 @@ impl Settings {
     /// The document options for document::layout.
     pub fn options(&self, base: Option<std::path::PathBuf>, thai_music: bool) -> crate::document::Options {
         let a = self.area();
-        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![], ocr: None, force_ocr: false, corrections: crate::corrections::active(None, &self.rules, &self.team_folder) }
+        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![], ocr: None, force_ocr: false, corrections: crate::corrections::active(None, &self.rules, &self.team_folder), pictures: self.picture_policy(&Default::default()) }
+    }
+
+    /// How pictures are given, with the choices kept in a document over the person's.
+    pub fn picture_policy(&self, document: &crate::pictures::Choices) -> crate::pictures::Policy {
+        crate::pictures::Policy { all: self.pictures == "tactile", chosen: crate::pictures::merged(document), cache: None }
     }
 
     /// The print job for pages: margins added, BRF, the embosser's commands. Returns the bytes, how many
@@ -193,8 +215,13 @@ impl Settings {
         let framed = paper::with_margins(pages, a.top, a.left, a.paper.lines);
         let brf = framed.iter().map(|p| p.iter().map(|l| crate::music::to_brf(l) + "\r\n").collect::<String>()).collect::<Vec<_>>().join("\x0c") + "\x0c";
         let (cells, lines) = (a.paper.cells, a.paper.lines);
-        let (bytes, sends) = paper::job(&e, &brf, cells, lines, self.duplex, self.copies, a.paper.booklet)?;
-        let panel = if e.sends_layout() { String::new() } else { format!("ตั้งขนาดหน้าที่เครื่องเป็น {cells} ตัวอักษร × {lines} บรรทัด") };
+        let size = self.dot_size();
+        let (bytes, sends) = paper::job_sized(&e, &brf, cells, lines, self.duplex, self.copies, a.paper.booklet, size)?;
+        let mut panel = if e.sends_layout() { String::new() } else { format!("ตั้งขนาดหน้าที่เครื่องเป็น {cells} ตัวอักษร × {lines} บรรทัด") };
+        if size != paper::DotSize::Standard && !e.sends_dot_size() {
+            if !panel.is_empty() { panel.push_str(" และ"); }
+            panel.push_str(&format!("ตั้งขนาดจุดอักษรเบรลล์ที่เครื่องเป็น {}", size.label()));
+        }
         Ok((bytes, sends, panel))
     }
 }

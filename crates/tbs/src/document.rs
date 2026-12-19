@@ -37,6 +37,8 @@ pub struct Options {
     pub force_ocr: bool,
     /// Corrections of words (tbs::corrections::active), the narrowest first.
     pub corrections: Vec<crate::corrections::Rule>,
+    /// Pictures of Word documents: descriptions, or tactile graphics (tbs::pictures).
+    pub pictures: crate::pictures::Policy,
 }
 
 /// What reads a picture: (picture, mime type) → paragraphs, one a line, # headings.
@@ -46,7 +48,7 @@ pub struct OcrFn(pub std::sync::Arc<dyn Fn(&[u8], &str) -> Result<String, String
 impl std::fmt::Debug for OcrFn { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("OcrFn") } }
 
 impl Default for Options {
-    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![], ocr: None, force_ocr: false, corrections: vec![] } }
+    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![], ocr: None, force_ocr: false, corrections: vec![], pictures: Default::default() } }
 }
 
 /// A document laid out: its pages, what to check before printing, what the formatting did.
@@ -114,7 +116,7 @@ pub fn layout(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Re
                 Some("image") => match &read { Some(f) => crate::import::image_with(bytes, crate::import::image_mime(bytes), f)?, None => return Err("ภาพต้องอ่านด้วย OCR ตั้งค่า OCR ได้ในหน้าตั้งค่า".into()) },
                 _ => crate::import::read_with_warnings(name, bytes, opts.base.as_deref())?,
             };
-            let mut d = crate::structured::build(&blocks);
+            let mut d = crate::structured::build_with(&blocks, &|b, alt| opts.pictures.marker(b, alt));
             d.warnings.extend(notes);
             let mut o = opts.clone();
             o.profile.line_paragraphs = true;

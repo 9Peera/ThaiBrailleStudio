@@ -63,6 +63,8 @@ const CALLBACKS: &[(&str, i32)] = &[
 
 /// The document variable that keeps the paragraph formats chosen by hand (in the .docx).
 const FORMATS_VARIABLE: &str = "ThaiBrailleStudio.Formats";
+/// The choices for the document's pictures (tactile graphic or description, by picture), kept in it.
+const GRAPHICS_VARIABLE: &str = "ThaiBrailleStudio.Graphics";
 
 #[derive(Default)]
 struct State {
@@ -184,7 +186,7 @@ impl IDispatch_Impl for AddIn_Impl {
                 }
                 113 => self.emboss(),
                 114 => self.studio("--settings"),
-                115 => self.studio("--tactile"),
+                115 => self.tactile(),
                 116 => self.report(),
                 117 => self.insert_print_page(),
                 118 => self.insert_head(),
@@ -260,8 +262,17 @@ impl AddIn_Impl {
         let full = word::get(&doc, "FullName", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| name.clone());
         let folder = word::get(&doc, "Path", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
         word::status(&app, "กำลังอ่านโครงสร้างเอกสาร…");
-        let cap = capture::capture(&doc)?;
-        let d = tbs::structured::build(&cap.blocks);
+        // pictures: the choices kept in the document over the person's, the setting for the rest
+        let doc_choices: tbs::pictures::Choices = serde_json::from_str(&capture::variable(&doc, GRAPHICS_VARIABLE)).unwrap_or_default();
+        let policy = tbs::settings::Settings::load().picture_policy(&doc_choices);
+        let cap = capture::capture_with(&doc, policy.all || !policy.chosen.is_empty())?;
+        let d = tbs::structured::build_with(&cap.blocks, &|b, alt| policy.marker(b, alt));
+        // the choices for this document's pictures go with it (to another computer, to a colleague)
+        let images: Vec<&[u8]> = cap.blocks.iter().flat_map(|b| match b { tbs::structured::Block::Para { images, .. } => images.iter().flatten().map(|v| v.as_slice()).collect::<Vec<_>>(), _ => vec![] }).collect();
+        let keep = tbs::pictures::for_pictures(&policy.chosen, images);
+        if keep != doc_choices && !(keep.is_empty() && capture::variable(&doc, GRAPHICS_VARIABLE).is_empty()) {
+            let _ = capture::set_variable(&doc, GRAPHICS_VARIABLE, &if keep.is_empty() { String::new() } else { serde_json::to_string(&keep).unwrap() });
+        }
         let overrides: Vec<tbs::format::Override> = serde_json::from_str(&capture::variable(&doc, FORMATS_VARIABLE)).unwrap_or_default();
         word::status(&app, "กำลังแปล…");
         let mut laid = self.with_set(|rs, s| {
@@ -378,14 +389,15 @@ impl AddIn_Impl {
         }
         let a = s.area();
         let mut text = format!("พิมพ์ {name} {} หน้า ที่ {} ({})\n{}\n{} ชุด{}", laid.pages.len(), s.printer, e.name, a.summary(), s.copies.max(1), if s.duplex && e.duplex { " สองหน้า" } else { "" });
-        if !e.sends_layout() && !e.through_driver() { text.push_str(&format!("\n\nตั้งขนาดหน้าที่เครื่องเป็น {} ตัวอักษร × {} บรรทัด", a.paper.cells, a.paper.lines)); }
+        if !e.through_driver() { if let Ok((_, _, panel)) = s.job(&laid.pages) { if !panel.is_empty() { text.push_str(&format!("\n\n{panel}")); } } }
         if !laid.checks.is_empty() { text.push_str(&format!("\n\nยังมีเรื่องที่ควรตรวจ {} เรื่อง", laid.checks.len())); }
         if !word::confirm(&text) { return Ok(()); }
         let r = if e.through_driver() {
             let p = &a.paper;
-            let left = (p.width_mm - p.cells as f64 * tbs::paper::CELL_MM) / 2.0 + a.left as f64 * tbs::paper::CELL_MM;
-            let top = (p.height_mm - p.lines as f64 * tbs::paper::LINE_MM) / 2.0 + a.top as f64 * tbs::paper::LINE_MM;
-            let dots = tbs_print::braille_dot_pages(&laid.pages, p.width_mm, p.height_mm, left, top);
+            let g = s.geometry();
+            let left = (p.width_mm - p.cells as f64 * g.cell) / 2.0 + a.left as f64 * g.cell;
+            let top = (p.height_mm - p.lines as f64 * g.line) / 2.0 + a.top as f64 * g.line;
+            let dots = tbs_print::braille_dot_pages_sized(&laid.pages, p.width_mm, p.height_mm, left, top, g);
             (0..s.copies.max(1)).try_for_each(|_| tbs_print::draw(&s.printer, &name, &dots))
         } else {
             s.job(&laid.pages).and_then(|(bytes, times, _)| tbs_print::send_raw(&s.printer, &name, &bytes, times))
@@ -400,6 +412,19 @@ impl AddIn_Impl {
 
     /// Opens the main program (installed beside the add-in) on its settings or its tactile graphics tool.
     fn studio(&self, what: &str) -> Result<()> { self.studio_with(&[what]) }
+
+    /// The tactile graphics tool: with the picture selected in Word (its choice remembered for that picture,
+    /// used whenever a document with it is translated), else empty to pick a picture file.
+    fn tactile(&self) -> Result<()> {
+        let app = self.app()?;
+        let Some(bytes) = capture::selected_picture(&app) else { return self.studio("--tactile") };
+        if !tbs::pictures::readable(&bytes) {
+            word::message("ภาพนี้เป็นภาพแบบที่ทำภาพนูนไม่ได้ (เช่น EMF/WMF หรือแผนภูมิของ Office)\nบันทึกเป็น PNG หรือ JPEG แล้ววางแทนภาพเดิม", true);
+            return Ok(());
+        }
+        let path = tbs::pictures::cached(&bytes, &tbs::pictures::cache_folder()).map_err(|e| windows::core::Error::new(E_POINTER, e))?;
+        self.studio_with(&["--tactile", &path.to_string_lossy(), "--picture", &tbs::pictures::key(&bytes)])
+    }
 
     /// The problem report form of the main program, with the text selected in Word (a word or a sentence
     /// that translates wrongly) already filled in.

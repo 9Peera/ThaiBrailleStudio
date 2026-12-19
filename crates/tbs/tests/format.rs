@@ -200,8 +200,8 @@ fn custom_rules_and_word_paragraphs() {
     assert!(!no_lists.review.iter().any(|r| r.format.starts_with("รายการ")), "{:?}", no_lists.review);
     // a structured Word document: no guesses at all
     let d = tbs::structured::build(&[
-        tbs::structured::Block::Para { text: "บทนำ".into(), kind: tbs::structured::Kind::Heading(1), notes: vec![], pictures: vec![] },
-        tbs::structured::Block::Para { text: "สั้น".into(), kind: tbs::structured::Kind::Body, notes: vec![], pictures: vec![] },
+        tbs::structured::Block::Para { text: "บทนำ".into(), kind: tbs::structured::Kind::Heading(1), notes: vec![], pictures: vec![], images: vec![] },
+        tbs::structured::Block::Para { text: "สั้น".into(), kind: tbs::structured::Kind::Body, notes: vec![], pictures: vec![], images: vec![] },
     ]);
     let w = run(&d.text, &Profile { line_paragraphs: true, ..p });
     assert!(w.review.is_empty(), "{:?}", w.review);

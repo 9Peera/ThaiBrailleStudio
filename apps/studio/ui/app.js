@@ -380,10 +380,14 @@ function editorEvents() {
 
 // ───────── plain paper (Ctrl+Shift+P): dots and the print under each line ─────────
 
+// the size of braille (tbs::paper::DotSize): dot to dot, cell to cell, line height, diameter (mm)
+const GEOMETRY = { standard: [2.5, 6.2, 9, 1.5], small: [2.2, 5.5, 8, 1.3], jumbo: [3.2, 7.9, 11.5, 1.8] };
+function geometry() { return GEOMETRY[(state.view && state.view.settings.dot_size) || 'standard'] || GEOMETRY.standard; }
+
 function cellSvg(line) {
   const cells = [...line];
-  const w = 6.2, h = 9; // mm per cell and per row of dots
-  const r = 0.75;
+  const [dot, w, h, dia] = geometry(); // mm
+  const r = dia / 2;
   let dots = '';
   cells.forEach((c, i) => {
     const n = c.codePointAt(0) - 0x2800;
@@ -392,7 +396,7 @@ function cellSvg(line) {
     pos.forEach(([x, y], d) => {
       const on = n & (1 << d);
       if (d >= 6 && !on) return;
-      const cx = i * w + 1.4 + x * 2.5, cy = 1.4 + y * 2.5;
+      const cx = i * w + 1.4 + x * dot, cy = 1.4 + y * dot;
       dots += on ? `<circle cx="${cx}" cy="${cy}" r="${r}"/>` : `<circle cx="${cx}" cy="${cy}" r="0.25" fill="#bbb"/>`;
     });
   });
@@ -412,7 +416,7 @@ async function inkPrint() {
     }
     const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     $('ink-sheet').innerHTML = r.pages.map((p, i) => `<div class="ink-page"><h2>${esc(r.name)} · หน้าอักษรเบรลล์ ${esc(r.labels[i] || String(i + 1))}</h2>${
-      p.map((l, k) => { const lead = [...l].findIndex((c) => c !== '\u2800'); return `<div class="ink-line">${cellSvg(l.replace(/\u2800+$/u, ''))}<div class="print" style="padding-left:${Math.max(0, lead) * 6.2}mm">${esc(r.print[i][k] || '')}</div></div>`; }).join('')}</div>`).join('');
+      p.map((l, k) => { const lead = [...l].findIndex((c) => c !== '\u2800'); return `<div class="ink-line">${cellSvg(l.replace(/\u2800+$/u, ''))}<div class="print" style="padding-left:${Math.max(0, lead) * geometry()[1]}mm">${esc(r.print[i][k] || '')}</div></div>`; }).join('')}</div>`).join('');
     window.print();
     say('เปิดหน้าต่างพิมพ์แล้ว เลือกเครื่องพิมพ์ปกติ');
   } catch (e) { say(`เตรียมพิมพ์ไม่สำเร็จ: ${e}`); }
@@ -785,14 +789,82 @@ async function doPrint() {
 
 // ───────── tactile graphics ─────────
 
+// the settings each kind of picture gives (tbs::tactile::Preset): mode, fill, thicken, specks
+const PRESETS = { 'ลายเส้น': ['อัตโนมัติ', 'ทึบ', 0, 3], 'ไม่ซับซ้อน': ['พื้นที่', 'ห่าง', 0, 6], 'แผนที่': ['อัตโนมัติ', 'ทึบ', 1, 2], 'แผนภูมิ': ['พื้นที่', 'ทแยง', 0, 3], 'ภาพถ่าย': ['เส้น', 'ทึบ', 0, 8], 'ละเอียด': ['อัตโนมัติ', 'ทึบ', 0, 1] };
+const tlabels = [];
+
 function tactileOptions() {
   const w = [];
-  if ($('t-mode').value) w.push($('t-mode').value);
+  if ($('t-kind').value) w.push(`ชนิด=${$('t-kind').value}`);
+  w.push(`แบบ=${$('t-mode').value}`);
+  if ($('t-mode').value === 'พื้นที่') w.push(`ลาย=${$('t-fill').value}`);
   if ($('t-threshold').value) w.push(`เข้ม=${$('t-threshold').value}`);
-  if (Number($('t-thicken').value) > 0) w.push(`หนา=${$('t-thicken').value}`);
+  w.push(`หนา=${Number($('t-thicken').value) || 0}`);
   if ($('t-invert').checked) w.push('กลับสี');
-  if ($('t-speck').value !== '' && Number($('t-speck').value) !== 2) w.push(`ลบจุด=${$('t-speck').value}`);
+  if ($('t-speck').value !== '') w.push(`ลบจุด=${$('t-speck').value}`);
+  if ($('t-cappos').value === 'ล่าง') w.push('คำอธิบาย=ล่าง');
+  for (const l of tlabels) w.push(`ป้าย=${l.col},${l.row}:"${l.text.replace(/"/g, "'")}"`);
   return w.join(' ');
+}
+
+function showLabels() {
+  $('t-labels').replaceChildren(...tlabels.map((l, i) => new Option(`${l.text} — คอลัมน์ ${l.col} บรรทัด ${l.row}`, i)));
+}
+
+function tactileEvents() {
+  $('t-kind').addEventListener('change', () => {
+    const p = PRESETS[$('t-kind').value];
+    if (p) { $('t-mode').value = p[0]; $('t-fill').value = p[1]; $('t-thicken').value = p[2]; $('t-speck').value = p[3]; }
+    if (state.tactilePath) previewPicture();
+  });
+  for (const id of ['t-mode', 't-fill', 't-cappos']) $(id).addEventListener('change', () => { if (state.tactilePath) previewPicture(); });
+  $('t-label-add').addEventListener('click', () => {
+    const text = $('t-label-text').value.trim();
+    if (!text) { $('t-result').textContent = 'พิมพ์ข้อความป้ายก่อน'; $('t-label-text').focus(); return; }
+    tlabels.push({ text, col: Math.max(1, Number($('t-label-col').value) || 1), row: Math.max(1, Number($('t-label-row').value) || 1) });
+    showLabels();
+    $('t-label-text').value = '';
+    $('t-result').textContent = `เพิ่มป้าย "${text}" แล้ว`;
+    if (state.tactilePath) previewPicture();
+  });
+  $('t-label-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('t-label-add').click(); } });
+  $('t-label-del').addEventListener('click', () => {
+    const gone = [...$('t-labels').selectedOptions].map((o) => Number(o.value)).sort((a, b) => b - a);
+    for (const i of gone) tlabels.splice(i, 1);
+    showLabels();
+    if (state.tactilePath) previewPicture();
+  });
+  $('t-labels').addEventListener('keydown', (e) => { if (e.key === 'Delete') { e.preventDefault(); $('t-label-del').click(); } });
+  // a click on the preview: the cell and line there (each cell 2 × 3 dots of 6 pixels)
+  $('t-image').addEventListener('click', (e) => {
+    const img = $('t-image');
+    const ratio = img.naturalWidth / img.clientWidth;
+    const r = img.getBoundingClientRect();
+    $('t-label-col').value = Math.floor(((e.clientX - r.left) * ratio) / 12) + 1;
+    $('t-label-row').value = Math.floor(((e.clientY - r.top) * ratio) / 18) + 1;
+    $('t-result').textContent = `ตำแหน่งป้าย: คอลัมน์ ${$('t-label-col').value} บรรทัด ${$('t-label-row').value}`;
+    $('t-label-text').focus();
+  });
+  const choose = async (tactile) => {
+    try { $('t-result').textContent = await invoke('picture_choose', { key: state.pictureKey, tactile, options: tactileOptions() }); }
+    catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+  };
+  $('t-word-use').addEventListener('click', () => choose(true));
+  $('t-word-describe').addEventListener('click', () => choose(false));
+  $('t-word-reset').addEventListener('click', () => choose(null));
+}
+
+/// The tactile dialog with a picture from Word (its key: the choice is kept for that picture).
+async function openTactileFor(t) {
+  state.tactilePath = t.path;
+  state.pictureKey = t.key || null;
+  $('t-file').textContent = t.key ? 'ภาพจากเอกสาร Word' : t.path;
+  $('t-hires').disabled = false;
+  for (const id of ['t-word-use', 't-word-describe', 't-word-reset']) $(id).hidden = !t.key;
+  $('t-word').hidden = !t.key;
+  $('t-word').textContent = 'ปรับตัวเลือกจนพอใจ แล้วกด "ใช้เป็นภาพนูนในเอกสาร Word" โปรแกรมจำภาพนี้ไว้ ใช้ทุกครั้งที่แปลเอกสารที่มีภาพนี้';
+  $('tactile-dialog').showModal();
+  await previewPicture();
 }
 
 async function pickPicture() {
@@ -823,7 +895,7 @@ async function previewPicture() {
 
 async function tactileOut(to) {
   try {
-    $('t-result').textContent = await invoke('tactile_output', { rows: state.tactileRows, caption: $('t-caption').value, to });
+    $('t-result').textContent = await invoke('tactile_output', { rows: state.tactileRows, caption: $('t-caption').value, below: $('t-cappos').value === 'ล่าง', to });
   } catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
 }
 
@@ -888,7 +960,7 @@ async function start() {
   const correct = await invoke('initial_correct');
   if (correct !== null) openFix(correct);
   if (action === 'settings') openSettings();
-  else if (action === 'tactile') $('tactile-dialog').showModal();
+  else if (action === 'tactile') { const t = await invoke('initial_tactile'); if (t) await openTactileFor(t); else $('tactile-dialog').showModal(); }
   else if (action === 'editor') openEditor();
   else if (action === 'words') $('words').click();
   else if (action === 'open') openFile();
@@ -1023,6 +1095,7 @@ reportEvents();
 proofEvents();
 editorEvents();
 batchEvents();
+tactileEvents();
 wordsEvents();
 for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-clear', () => '']]) {
   $(id).addEventListener('click', async () => {

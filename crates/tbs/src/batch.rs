@@ -60,6 +60,7 @@ pub fn translate(set: &mut crate::RuleSet, settings: &Settings, input: &Path, ou
         let mut opts = settings.options(file.parent().map(|p| p.to_path_buf()), false);
         opts.overrides = document::load_overrides(file);
         opts.corrections = crate::corrections::active(Some(file), &settings.rules, &settings.team_folder);
+        opts.pictures = settings.picture_policy(&crate::pictures::document(file));
         opts.ocr = ocr;
         let laid = document::layout(set, &name, &bytes, &opts)?;
         let brf = document::to_brf(&laid.pages);

@@ -16,9 +16,70 @@ pub enum Mode {
     Areas,
 }
 
+/// How dark areas are filled (in the areas mode): solid, or a texture that reads apart from lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fill { Solid, Sparse, Diagonal }
+
+/// Kinds of pictures, each with settings that suit it; any setting can still be changed after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preset {
+    /// Line drawings, outlines, diagrams drawn with lines.
+    LineArt,
+    /// Simple shapes with little detail (silhouettes, icons, clip art): areas with a sparse texture.
+    Simple,
+    /// Maps and diagrams: lines kept, large areas outlined, lines a little thicker.
+    Map,
+    /// Bar and pie charts: areas with a diagonal texture.
+    Chart,
+    /// Photographs: outlines only, small specks removed.
+    Photo,
+    /// Detailed drawings: everything kept.
+    Detailed,
+}
+
+pub const PRESETS: &[(Preset, &str, &str)] = &[
+    (Preset::LineArt, "ลายเส้น", "ภาพลายเส้น เส้นขอบ แผนภาพที่วาดด้วยเส้น"),
+    (Preset::Simple, "ไม่ซับซ้อน", "ภาพที่มีรายละเอียดไม่ซับซ้อน รูปทรง ภาพเงา ไอคอน: พื้นที่เป็นจุดห่าง"),
+    (Preset::Map, "แผนที่", "แผนที่และแผนผัง: คงเส้น พื้นที่ใหญ่เป็นเส้นขอบ เส้นหนาขึ้น"),
+    (Preset::Chart, "แผนภูมิ", "แผนภูมิแท่งและวงกลม: พื้นที่เป็นลายทแยง"),
+    (Preset::Photo, "ภาพถ่าย", "ภาพถ่าย: เฉพาะเส้นขอบ ลบจุดเล็ก ๆ"),
+    (Preset::Detailed, "ละเอียด", "ภาพที่มีรายละเอียดมาก: เก็บทุกจุด"),
+];
+
+impl Preset {
+    pub fn name(self) -> &'static str { PRESETS.iter().find(|p| p.0 == self).unwrap().1 }
+    fn parse(s: &str) -> Option<Preset> {
+        PRESETS.iter().find(|p| p.1 == s).map(|p| p.0).or(match s {
+            "lineart" | "line-art" | "เส้น" => Some(Preset::LineArt), "simple" => Some(Preset::Simple), "map" | "diagram" | "แผนผัง" => Some(Preset::Map),
+            "chart" | "graph" | "กราฟ" => Some(Preset::Chart), "photo" => Some(Preset::Photo), "detailed" | "detail" => Some(Preset::Detailed), _ => None })
+    }
+    /// The settings it gives: mode, fill, thicken, specks.
+    fn settings(self) -> (Mode, Fill, usize, usize) {
+        match self {
+            Preset::LineArt => (Mode::Auto, Fill::Solid, 0, 3),
+            Preset::Simple => (Mode::Areas, Fill::Sparse, 0, 6),
+            Preset::Map => (Mode::Auto, Fill::Solid, 1, 2),
+            Preset::Chart => (Mode::Areas, Fill::Diagonal, 0, 3),
+            Preset::Photo => (Mode::Lines, Fill::Solid, 0, 8),
+            Preset::Detailed => (Mode::Auto, Fill::Solid, 0, 1),
+        }
+    }
+}
+
+/// Braille on the graphic: its text at a cell (`col`) and line (`row`) from the graphic's top-left corner,
+/// both counted from 1.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Label { pub col: usize, pub row: usize, pub text: String }
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub mode: Mode,
+    pub preset: Option<Preset>,
+    pub fill: Fill,
+    /// Braille labels placed on the graphic.
+    pub labels: Vec<Label>,
+    /// The description under the graphic (above it by default).
+    pub caption_below: bool,
     /// Grey level (1–254) below which a pixel is dark; None: chosen from the picture (Otsu).
     pub threshold: Option<u8>,
     /// Light lines on a dark background.
@@ -38,7 +99,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { mode: Mode::Auto, threshold: None, invert: false, thicken: 0, min_speck: 2, crop: true, cells: None, lines: None, center: false, new_page: false }
+        Options { mode: Mode::Auto, preset: None, fill: Fill::Solid, labels: vec![], caption_below: false, threshold: None, invert: false, thicken: 0, min_speck: 2, crop: true, cells: None, lines: None, center: false, new_page: false }
     }
 }
 
@@ -48,15 +109,36 @@ impl Options {
     /// newpage). Returns the options and the description after them.
     pub fn parse(text: &str) -> Result<(Options, String), String> {
         let mut o = Options::default();
-        let words: Vec<&str> = text.split_whitespace().collect();
+        let words = words_of(text);
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
         let mut i = 0;
         while i < words.len() {
+            // ป้าย=คอลัมน์,บรรทัด:ข้อความ (the text in quotes when it has spaces)
+            if let Some(l) = words[i].strip_prefix("ป้าย=").or_else(|| words[i].strip_prefix("label=")) {
+                let (at, t) = l.split_once(':').ok_or_else(|| format!("[[ภาพนูน …]]: ป้าย={l} ใช้ ป้าย=คอลัมน์,บรรทัด:ข้อความ"))?;
+                let (c, r) = at.split_once(',').ok_or_else(|| format!("[[ภาพนูน …]]: ป้าย={l} ใช้ ป้าย=คอลัมน์,บรรทัด:ข้อความ"))?;
+                let n = |x: &str| x.trim().parse::<usize>().ok().filter(|v| (1..=200).contains(v)).ok_or_else(|| format!("[[ภาพนูน …]]: ตำแหน่งป้าย {at} ต้องเป็นตัวเลข 1–200"));
+                let text = t.trim().trim_matches('"').to_string();
+                if !text.is_empty() { o.labels.push(Label { col: n(c)?, row: n(r)?, text }); }
+                i += 1;
+                continue;
+            }
             let (k, v) = match words[i].split_once('=') { Some((k, v)) => (k.to_lowercase(), Some(v.to_lowercase())), None => (words[i].to_lowercase(), None) };
             let num = |v: &Option<String>| v.as_deref().and_then(|x| x.parse::<i64>().ok());
             match (k.as_str(), &v) {
                 ("กลับสี" | "invert", None) => o.invert = true,
                 ("กลาง" | "center" | "centre", None) => o.center = true,
                 ("หน้าใหม่" | "newpage", None) => o.new_page = true,
+                ("ชนิด" | "kind" | "preset", Some(m)) => {
+                    let p = Preset::parse(m).ok_or_else(|| format!("[[ภาพนูน …]]: ชนิด={m} ใช้ {}", PRESETS.iter().map(|p| p.1).collect::<Vec<_>>().join(", ")))?;
+                    (o.mode, o.fill, o.thicken, o.min_speck) = p.settings();
+                    o.preset = Some(p);
+                }
+                ("ลาย" | "fill", Some(m)) => o.fill = match m.as_str() {
+                    "ทึบ" | "solid" => Fill::Solid, "ห่าง" | "จุดห่าง" | "sparse" | "dots" => Fill::Sparse, "ทแยง" | "diagonal" => Fill::Diagonal,
+                    _ => return Err(format!("[[ภาพนูน …]]: ลาย={m} ใช้ ทึบ, ห่าง หรือ ทแยง")),
+                },
+                ("คำอธิบาย" | "caption", Some(m)) if m == "ล่าง" || m == "below" || m == "บน" || m == "above" => o.caption_below = m == "ล่าง" || m == "below",
                 ("แบบ" | "mode", Some(m)) => o.mode = match m.as_str() {
                     "เส้น" | "ลายเส้น" | "lines" | "line" => Mode::Lines,
                     "พื้นที่" | "ทึบ" | "areas" | "area" => Mode::Areas,
@@ -78,16 +160,56 @@ impl Options {
     /// The options as marker words (defaults left out).
     pub fn words(&self) -> String {
         let mut w = vec![];
-        match self.mode { Mode::Lines => w.push("แบบ=เส้น".to_string()), Mode::Areas => w.push("แบบ=พื้นที่".into()), Mode::Auto => {} }
+        let (mode, fill, thicken, speck) = self.preset.map(|p| p.settings()).unwrap_or((Mode::Auto, Fill::Solid, 0, 2));
+        if let Some(p) = self.preset { w.push(format!("ชนิด={}", p.name())); }
+        if self.mode != mode { w.push(match self.mode { Mode::Lines => "แบบ=เส้น", Mode::Areas => "แบบ=พื้นที่", Mode::Auto => "แบบ=อัตโนมัติ" }.to_string()); }
+        if self.fill != fill { w.push(match self.fill { Fill::Solid => "ลาย=ทึบ", Fill::Sparse => "ลาย=ห่าง", Fill::Diagonal => "ลาย=ทแยง" }.to_string()); }
         if let Some(t) = self.threshold { w.push(format!("เข้ม={t}")); }
-        if self.thicken > 0 { w.push(format!("หนา={}", self.thicken)); }
+        if self.thicken != thicken { w.push(format!("หนา={}", self.thicken)); }
         if self.invert { w.push("กลับสี".into()); }
-        if self.min_speck != 2 { w.push(format!("ลบจุด={}", self.min_speck)); }
+        if self.min_speck != speck { w.push(format!("ลบจุด={}", self.min_speck)); }
+        if self.caption_below { w.push("คำอธิบาย=ล่าง".into()); }
+        for l in &self.labels { w.push(format!("ป้าย={},{}:\"{}\"", l.col, l.row, l.text.replace('"', "'").replace("]]", "] ]"))); }
         if let Some(c) = self.cells { w.push(format!("กว้าง={c}")); }
         if let Some(l) = self.lines { w.push(format!("สูง={l}")); }
         if self.center { w.push("กลาง".into()); }
         if self.new_page { w.push("หน้าใหม่".into()); }
         w.join(" ")
+    }
+}
+
+/// Words of marker options: split at spaces, but a ป้าย= word keeps its quoted text whole.
+fn words_of(text: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quoted = false;
+    for c in text.chars() {
+        if c == '"' && (cur.starts_with("ป้าย=") || cur.starts_with("label=")) { quoted = !quoted; cur.push(c); continue; }
+        if c.is_whitespace() && !quoted { if !cur.is_empty() { out.push(std::mem::take(&mut cur)); } continue; }
+        cur.push(c);
+    }
+    if !cur.is_empty() { out.push(cur); }
+    out
+}
+
+/// Braille labels (their cells, a line each) written over braille-cell graphic rows, a blank cell kept around
+/// each so it reads apart from the graphic; rows added when a label is below them. `width` cells at most.
+pub fn place_labels(rows: &mut Vec<String>, labels: &[(usize, usize, Vec<String>)], width: usize) {
+    const B: char = '\u{2800}';
+    for (col, row, lines) in labels {
+        let (c0, r0) = (col.saturating_sub(1), row.saturating_sub(1));
+        for (k, line) in lines.iter().enumerate() {
+            let r = r0 + k;
+            while rows.len() <= r { rows.push(String::new()); }
+            let mut cells: Vec<char> = rows[r].chars().collect();
+            let text: Vec<char> = line.chars().collect();
+            let end = (c0 + text.len()).min(width);
+            if cells.len() < end + 1 { cells.resize((end + 1).min(width.max(end)), B); }
+            if c0 > 0 && c0 - 1 < cells.len() { cells[c0 - 1] = B; }
+            for (i, ch) in text.iter().enumerate() { if c0 + i < width { if c0 + i < cells.len() { cells[c0 + i] = *ch; } else { cells.push(*ch); } } }
+            if end < cells.len() { cells[end] = B; }
+            rows[r] = cells.into_iter().collect::<String>().trim_end_matches(B).to_string();
+        }
     }
 }
 
@@ -234,6 +356,7 @@ pub fn to_dots(img: &Gray, o: &Options, w: usize, h: usize, dot_w: f64, dot_h: f
     }
     for _ in 0..o.thicken { g = dilate(&g); }
     if o.min_speck > 1 { remove_specks(&mut g, o.min_speck); }
+    if o.mode == Mode::Areas && o.fill != Fill::Solid { g = textured(&g, o.fill); }
     if gw == w && gh == h { return g; }
     let mut full = Dots::new(w, h);
     let ox = (w - gw) / 2;
@@ -271,6 +394,18 @@ fn outline(b: &[bool], w: usize, x0: usize, y0: usize, x1: usize, y1: usize, r: 
     }
     let mut o = vec![false; b.len()];
     for y in y0..=y1 { for x in x0..=x1 { let d = dist[idx(x, y)]; o[idx(x, y)] = d > 0 && d <= r; } }
+    o
+}
+
+/// Areas filled with a texture: their edge kept, the inside sparse dots or diagonal lines.
+fn textured(g: &Dots, fill: Fill) -> Dots {
+    let mut o = Dots::new(g.width, g.height);
+    for y in 0..g.height as isize { for x in 0..g.width as isize {
+        if !g.get(x, y) { continue }
+        let inside = g.get(x - 1, y) && g.get(x + 1, y) && g.get(x, y - 1) && g.get(x, y + 1);
+        let keep = !inside || match fill { Fill::Solid => true, Fill::Sparse => x % 2 == 0 && y % 2 == 0, Fill::Diagonal => (x + y) % 3 == 0 };
+        o.set(x, y, keep);
+    } }
     o
 }
 
@@ -332,28 +467,35 @@ pub struct PageDot { pub x: f64, pub y: f64, pub braille: bool }
 /// A high-resolution tactile page for an embosser driven through its Windows driver: graphic dots at the
 /// graphics pitch, braille labels at standard braille spacing (dots 2.5 mm, cells 6.2 mm, lines 10 mm).
 #[derive(Clone, Debug)]
-pub struct Page { pub width_mm: f64, pub height_mm: f64, pub margin_mm: f64, pub pitch_mm: f64, pub dots: Vec<PageDot> }
+pub struct Page {
+    pub width_mm: f64, pub height_mm: f64, pub margin_mm: f64, pub pitch_mm: f64, pub dots: Vec<PageDot>,
+    /// The size of the braille on the page.
+    pub braille: crate::paper::Geometry,
+    /// The grey of graphic dots (0 black: the highest dots on embossers that emboss shades as heights).
+    pub shade: u8,
+}
 
 pub const DOT_MM: f64 = 2.5;
 
 impl Page {
-    pub fn new(width_mm: f64, height_mm: f64, pitch_mm: f64) -> Page { Page { width_mm, height_mm, margin_mm: 12.7, pitch_mm, dots: vec![] } }
+    pub fn new(width_mm: f64, height_mm: f64, pitch_mm: f64) -> Page { Page { width_mm, height_mm, margin_mm: 12.7, pitch_mm, dots: vec![], braille: Default::default(), shade: 0 } }
     pub fn area_width(&self) -> f64 { self.width_mm - 2.0 * self.margin_mm }
 
     /// Braille cells as dots, the first cell's top-left at (x, y) mm; returns the next line's y.
     pub fn add_braille(&mut self, cells: &str, x: f64, y: f64) -> f64 {
+        let g = self.braille;
         let (mut cx, mut cy) = (x, y);
         for ch in cells.chars() {
-            if ch == '\n' { cx = x; cy += crate::paper::LINE_MM; continue; }
-            if !('\u{2800}'..='\u{28ff}').contains(&ch) { cx += crate::paper::CELL_MM; continue; }
+            if ch == '\n' { cx = x; cy += g.line; continue; }
+            if !('\u{2800}'..='\u{28ff}').contains(&ch) { cx += g.cell; continue; }
             let b = ch as u32 - 0x2800;
-            if cx + DOT_MM > self.width_mm - self.margin_mm + 0.01 { cx = x; cy += crate::paper::LINE_MM; }
+            if cx + g.dot > self.width_mm - self.margin_mm + 0.01 { cx = x; cy += g.line; }
             for (bit, col, row) in [(0x01, 0, 0), (0x02, 0, 1), (0x04, 0, 2), (0x08, 1, 0), (0x10, 1, 1), (0x20, 1, 2), (0x40, 0, 3), (0x80, 1, 3)] {
-                if b & bit != 0 { self.dots.push(PageDot { x: cx + col as f64 * DOT_MM, y: cy + row as f64 * DOT_MM, braille: true }); }
+                if b & bit != 0 { self.dots.push(PageDot { x: cx + col as f64 * g.dot, y: cy + row as f64 * g.dot, braille: true }); }
             }
-            cx += crate::paper::CELL_MM;
+            cx += g.cell;
         }
-        cy + crate::paper::LINE_MM
+        cy + g.line
     }
 
     pub fn add_grid(&mut self, g: &Dots, x: f64, y: f64) {
@@ -369,12 +511,37 @@ impl Page {
 
     /// A picture on a page: its braille caption, then the picture filling the rest of the page.
     pub fn picture(img: &Gray, o: &Options, caption_cells: &str, width_mm: f64, height_mm: f64, pitch_mm: f64) -> Page {
+        Page::picture_with(img, o, caption_cells, &[], Default::default(), width_mm, height_mm, pitch_mm)
+    }
+
+    /// As `picture`, with braille labels (cells) at cell and line positions on the graphic (from 1, at the
+    /// size of braille `braille`), the graphic's dots cleared around them, and the caption below the graphic
+    /// when the options say so.
+    #[allow(clippy::too_many_arguments)]
+    pub fn picture_with(img: &Gray, o: &Options, caption_cells: &str, labels: &[(usize, usize, String)], braille: crate::paper::Geometry, width_mm: f64, height_mm: f64, pitch_mm: f64) -> Page {
         let mut p = Page::new(width_mm, height_mm, pitch_mm);
-        let top = if caption_cells.is_empty() { p.margin_mm } else { p.add_braille(caption_cells, p.margin_mm, p.margin_mm) + 2.0 };
-        let (w, h) = p.grid_size(top);
-        let g = to_dots(img, o, w, h, pitch_mm, pitch_mm);
+        p.braille = braille;
         let m = p.margin_mm;
+        let cap_lines = if caption_cells.is_empty() { 0 } else { caption_cells.lines().count().max(1) };
+        let below = o.caption_below && cap_lines > 0;
+        let top = if caption_cells.is_empty() || below { m } else { p.add_braille(caption_cells, m, m) + 2.0 };
+        let (w, mut h) = p.grid_size(top);
+        if below { h = h.saturating_sub(((cap_lines as f64 * braille.line + 2.0) / pitch_mm).ceil() as usize).max(1); }
+        let g = to_dots(img, o, w, h, pitch_mm, pitch_mm);
         p.add_grid(&g, m, top);
+        for (col, row, cells) in labels {
+            let x = m + (col.saturating_sub(1)) as f64 * braille.cell;
+            let y = top + (row.saturating_sub(1)) as f64 * braille.line;
+            let n = cells.chars().count() as f64;
+            // a cell's room around the label kept free of graphic dots
+            let (x0, x1, y0, y1) = (x - braille.cell * 0.6, x + n * braille.cell + braille.cell * 0.3, y - braille.dot, y + braille.line);
+            p.dots.retain(|d| d.braille || d.x < x0 || d.x > x1 || d.y < y0 || d.y > y1);
+            p.add_braille(cells, x, y);
+        }
+        if below {
+            let y = top + (h.saturating_sub(1)) as f64 * pitch_mm + 2.0 + braille.dot;
+            p.add_braille(caption_cells, m, y);
+        }
         p
     }
 
@@ -441,8 +608,16 @@ pub fn marker_graphic(args: &str, width: usize, lines: usize, base: Option<&std:
     let cells = o.cells.unwrap_or(width).min(width).max(2);
     let cap = if description.trim().is_empty() { vec![] } else { caption(description.trim(), width) };
     let h = o.lines.unwrap_or(lines.saturating_sub(cap.len() + 1).max(1));
-    let rows = to_cells(&img, &o, cells, h, false);
+    let mut rows = to_cells(&img, &o, cells, h, false);
     if rows.is_empty() { return Err(format!("{}: ไม่มีจุดนูนเลย ลองลดความเข้มหรือเปลี่ยนแบบ", path.display())); }
+    let labels: Vec<(usize, usize, Vec<String>)> = o.labels.iter().filter(|l| l.col <= cells)
+        .map(|l| (l.col, l.row, caption(&l.text, cells + 1 - l.col))).collect();
+    place_labels(&mut rows, &labels, cells);
+    if o.caption_below && !cap.is_empty() {
+        rows.push(String::new());
+        rows.extend(cap);
+        return Ok((vec![], rows, o.center, o.new_page));
+    }
     Ok((cap, rows, o.center, o.new_page))
 }
 
@@ -463,6 +638,29 @@ mod tests {
         assert_eq!(d, "แผนที่ประเทศไทย");
         assert_eq!(Options::parse(&o.words()).unwrap().0, o);
         assert!(Options::parse("แบบ=อื่น ก").is_err());
+    }
+    #[test]
+    fn presets_labels_and_fills() {
+        let (o, d) = Options::parse("ชนิด=ไม่ซับซ้อน หนา=1 ป้าย=3,2:\"แม่น้ำ ปิง\" ป้าย=10,1:ก คำอธิบาย=ล่าง แผนที่").unwrap();
+        assert_eq!((o.preset, o.mode, o.fill, o.thicken, o.min_speck, o.caption_below), (Some(Preset::Simple), Mode::Areas, Fill::Sparse, 1, 6, true));
+        assert_eq!(o.labels, vec![Label { col: 3, row: 2, text: "แม่น้ำ ปิง".into() }, Label { col: 10, row: 1, text: "ก".into() }]);
+        assert_eq!(d, "แผนที่");
+        assert_eq!(o.words(), "ชนิด=ไม่ซับซ้อน หนา=1 คำอธิบาย=ล่าง ป้าย=3,2:\"แม่น้ำ ปิง\" ป้าย=10,1:\"ก\"");
+        assert_eq!(Options::parse(&o.words()).unwrap().0, o);
+        assert!(Options::parse("ชนิด=อื่น").is_err() && Options::parse("ป้าย=ก:ข").is_err() && Options::parse("ลาย=x").is_err());
+        for (p, name, _) in PRESETS { assert_eq!(Options::parse(&format!("ชนิด={name}")).unwrap().0.preset, Some(*p)); }
+        // a sparse texture keeps the edge and fewer dots inside
+        let img = picture();
+        let solid = to_dots(&img, &Options { mode: Mode::Areas, ..Default::default() }, 40, 40, 1.0, 1.0);
+        let sparse = to_dots(&img, &Options { mode: Mode::Areas, fill: Fill::Sparse, ..Default::default() }, 40, 40, 1.0, 1.0);
+        assert!(sparse.count() * 2 < solid.count() && sparse.count() > 0);
+        // labels over the graphic, a blank cell around, rows added below
+        let mut rows = vec!["⠿⠿⠿⠿⠿⠿".to_string(), "⠿⠿⠿⠿⠿⠿".to_string()];
+        place_labels(&mut rows, &[(3, 2, vec!["⠁⠃".into()]), (1, 4, vec!["⠉".into()])], 6);
+        assert_eq!(rows, vec!["⠿⠿⠿⠿⠿⠿", "⠿⠀⠁⠃⠀⠿", "", "⠉"]);
+        let mut rows = vec!["⠿⠿⠿".to_string()];
+        place_labels(&mut rows, &[(2, 1, vec!["⠁⠃⠉⠙".into()])], 3);
+        assert_eq!(rows, vec!["⠀⠁⠃"]);
     }
     #[test]
     fn areas_fill_and_lines_outline() {
@@ -497,6 +695,16 @@ mod tests {
         assert!(p.dots.iter().all(|d| d.x >= 12.0 && d.x <= 210.0 - 12.0 && d.y >= 12.0 && d.y <= 297.0 - 12.0));
         // the 5 cm scale: ticks 10 mm apart
         let pic = Page::picture(&picture(), &Options::default(), "\u{2801}", 210.0, 297.0, 2.0);
+        // labels clear the graphic around them; jumbo braille is wider apart; the caption can go below
+        let o = Options { caption_below: true, ..Default::default() };
+        let jumbo = crate::paper::DotSize::Jumbo.geometry();
+        let lp = Page::picture_with(&picture(), &o, "\u{2801}", &[(3, 2, "\u{2803}".into())], jumbo, 210.0, 297.0, 2.0);
+        let b: Vec<&PageDot> = lp.dots.iter().filter(|d| d.braille).collect();
+        assert_eq!(b.len(), 3);
+        let label = b.iter().find(|d| (d.x - (12.7 + 2.0 * jumbo.cell)).abs() < 1e-9).expect("label at column 3");
+        assert!(lp.dots.iter().all(|d| d.braille || (d.x - label.x).abs() > jumbo.cell * 0.5 || (d.y - label.y).abs() > jumbo.dot * 0.9));
+        let cap = b.iter().find(|d| (d.x - 12.7).abs() < 1e-9).unwrap();
+        assert!(cap.y > lp.dots.iter().filter(|d| !d.braille).map(|d| d.y).fold(0.0, f64::max), "caption below the graphic");
         assert!(pic.dots.iter().any(|d| !d.braille));
         assert!(Gray::decode(&picture().png()).is_ok());
     }

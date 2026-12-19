@@ -57,6 +57,7 @@ Thai Braille Studio รุ่นใหม่ เขียนใหม่ทั�
 คำแก้ของผู้ใช้และคำแก้ร่วมของทีม (F2, Ctrl+Shift+K): [docs/corrections.md](docs/corrections.md)
 สำรองข้อมูลและตั้งเครื่องในห้องเรียน: [docs/backup.md](docs/backup.md)
 Notepad++, Notepad และ NVDA: [docs/notepad-nvda.md](docs/notepad-nvda.md)
+ภาพนูน ภาพใน Word และขนาดจุดอักษรเบรลล์: [docs/tactile.md](docs/tactile.md)
 
 ตัวแก้ไขอักษรเบรลล์ 6 จุด (Ctrl+E), ตัวพิมพ์ใต้บรรทัด (F9) และแปลกลับ (Ctrl+T): [docs/editor.md](docs/editor.md)
 

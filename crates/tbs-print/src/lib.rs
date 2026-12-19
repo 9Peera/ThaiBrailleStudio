@@ -26,8 +26,14 @@ pub fn draw(printer: &str, document: &str, pages: &[tactile::Page]) -> Result<()
 /// Braille pages (cells) as pages of dots at standard braille spacing on paper of `w` × `h` mm, the text
 /// area's top-left corner at (`left`, `top`) mm (for embossers printed through their driver).
 pub fn braille_dot_pages(pages: &[Vec<String>], w: f64, h: f64, left: f64, top: f64) -> Vec<tactile::Page> {
+    braille_dot_pages_sized(pages, w, h, left, top, Default::default())
+}
+
+/// As `braille_dot_pages`, at a size of braille.
+pub fn braille_dot_pages_sized(pages: &[Vec<String>], w: f64, h: f64, left: f64, top: f64, size: tbs::paper::Geometry) -> Vec<tactile::Page> {
     pages.iter().map(|p| {
         let mut page = tactile::Page::new(w, h, 2.0);
+        page.braille = size;
         page.margin_mm = 0.0;
         let mut y = top;
         for line in p { y = page.add_braille(line, left, y); }
@@ -40,7 +46,8 @@ mod imp {
     use tbs::tactile;
     use windows::core::{HSTRING, PCWSTR, PWSTR};
     use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::Graphics::Gdi::{CreateDCW, DeleteDC, Ellipse, GetDeviceCaps, GetStockObject, SelectObject, BLACK_BRUSH, HDC, LOGPIXELSX, LOGPIXELSY, NULL_PEN, PHYSICALOFFSETX, PHYSICALOFFSETY};
+    use windows::Win32::Foundation::COLORREF;
+    use windows::Win32::Graphics::Gdi::{CreateDCW, CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, GetDeviceCaps, GetStockObject, SelectObject, BLACK_BRUSH, HDC, HGDIOBJ, LOGPIXELSX, LOGPIXELSY, NULL_PEN, PHYSICALOFFSETX, PHYSICALOFFSETY};
     use windows::Win32::Graphics::Printing::{ClosePrinter, EndDocPrinter, EndPagePrinter, EnumPrintersW, OpenPrinterW, StartDocPrinterW, StartPagePrinter, WritePrinter, DOC_INFO_1W, PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_HANDLE, PRINTER_INFO_4W};
     use windows::Win32::Storage::Xps::{EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
 
@@ -90,15 +97,24 @@ mod imp {
                 if StartDocW(hdc, &info) <= 0 { return Err("เริ่มงานพิมพ์ไม่ได้".into()); }
                 let (dx, dy) = (GetDeviceCaps(Some(hdc), LOGPIXELSX) as f64 / 25.4, GetDeviceCaps(Some(hdc), LOGPIXELSY) as f64 / 25.4);
                 let (ox, oy) = (GetDeviceCaps(Some(hdc), PHYSICALOFFSETX) as f64, GetDeviceCaps(Some(hdc), PHYSICALOFFSETY) as f64);
-                SelectObject(hdc, GetStockObject(BLACK_BRUSH));
                 SelectObject(hdc, GetStockObject(NULL_PEN));
-                let r = super::DOT_DIAMETER_MM / 2.0;
+                let black = GetStockObject(BLACK_BRUSH);
                 for p in pages {
                     if StartPage(hdc) <= 0 { return Err("เริ่มหน้าไม่ได้".into()); }
-                    for d in &p.dots {
-                        let (x, y) = (d.x * dx - ox, d.y * dy - oy);
-                        let _ = Ellipse(hdc, (x - r * dx) as i32, (y - r * dy) as i32, (x + r * dx) as i32, (y + r * dy) as i32);
+                    // braille dots black at the braille size; graphic dots in the page's grey (their height on
+                    // embossers that emboss shades as heights)
+                    let s = p.shade as u32;
+                    let grey: HGDIOBJ = if s == 0 { black } else { CreateSolidBrush(COLORREF(s | (s << 8) | (s << 16))).into() };
+                    for braille in [true, false] {
+                        SelectObject(hdc, if braille { black } else { grey });
+                        let r = if braille { p.braille.diameter } else { super::DOT_DIAMETER_MM } / 2.0;
+                        for d in p.dots.iter().filter(|d| d.braille == braille) {
+                            let (x, y) = (d.x * dx - ox, d.y * dy - oy);
+                            let _ = Ellipse(hdc, (x - r * dx) as i32, (y - r * dy) as i32, (x + r * dx) as i32, (y + r * dy) as i32);
+                        }
                     }
+                    SelectObject(hdc, black);
+                    if s != 0 { let _ = DeleteObject(grey); }
                     if EndPage(hdc) <= 0 { return Err("จบหน้าไม่ได้".into()); }
                 }
                 if EndDoc(hdc) <= 0 { return Err("จบงานพิมพ์ไม่ได้".into()); }
@@ -146,5 +162,8 @@ mod tests {
         let d = &pages[0].dots;
         assert_eq!(d.len(), 3);
         assert!((d[1].x - 16.2).abs() < 1e-9 && (d[2].y - 12.5).abs() < 1e-9);
+        let j = super::braille_dot_pages_sized(&[vec!["\u{2801}\u{2803}".into()]], 210.0, 297.0, 10.0, 10.0, tbs::paper::DotSize::Jumbo.geometry());
+        let d = &j[0].dots;
+        assert!((d[1].x - 17.9).abs() < 1e-9 && (d[2].y - 13.2).abs() < 1e-9);
     }
 }

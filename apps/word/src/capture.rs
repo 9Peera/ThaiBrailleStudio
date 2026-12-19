@@ -34,19 +34,34 @@ fn notes(doc: &IDispatch) -> Vec<(i32, String)> {
     out
 }
 
-/// (position, alternative text) of the pictures in the text.
-fn pictures(doc: &IDispatch) -> Vec<(i32, String)> {
+/// (position, alternative text, the picture's file when asked for) of the pictures in the text.
+fn pictures(doc: &IDispatch, images: bool) -> Vec<(i32, String, Option<Vec<u8>>)> {
     let mut out = vec![];
     let Ok(coll) = object(doc, "InlineShapes", vec![]) else { return out };
     for i in 1..=i32_of(&coll, "Count").unwrap_or(0) {
         let Some(s) = item(&coll, i) else { continue };
-        let Some(at) = object(&s, "Range", vec![]).ok().and_then(|r| i32_of(&r, "Start")) else { continue };
+        let Ok(r) = object(&s, "Range", vec![]) else { continue };
+        let Some(at) = i32_of(&r, "Start") else { continue };
         let mut alt = text_of(&s, "AlternativeText").trim().to_string();
         if alt.is_empty() { alt = text_of(&s, "Title").trim().to_string(); }
-        out.push((at, alt));
+        let image = if images { picture_bytes(&text_of(&r, "WordOpenXML")) } else { None };
+        out.push((at, alt, image));
     }
     out.sort_by_key(|x| x.0);
     out
+}
+
+/// The picture file in a range's Word XML.
+pub fn picture_bytes(xml: &str) -> Option<Vec<u8>> { tbs::pictures::from_word_xml(xml) }
+
+/// The first picture in Word's selection.
+pub fn selected_picture(app: &IDispatch) -> Option<Vec<u8>> {
+    let sel = object(app, "Selection", vec![]).ok()?;
+    let shapes = object(&sel, "InlineShapes", vec![]).ok()?;
+    if i32_of(&shapes, "Count").unwrap_or(0) < 1 { return None }
+    let s = item(&shapes, 1)?;
+    let r = object(&s, "Range", vec![]).ok()?;
+    picture_bytes(&text_of(&r, "WordOpenXML"))
 }
 
 /// The local names of Word's built-in styles (the names differ by Office language).
@@ -86,9 +101,13 @@ fn table_block(t: &IDispatch) -> Block {
 }
 
 /// The document's blocks, with the notes and pictures of each paragraph.
-pub fn capture(doc: &IDispatch) -> Result<Captured> {
+pub fn capture(doc: &IDispatch) -> Result<Captured> { capture_with(doc, false) }
+
+/// As `capture`, with the pictures' files when `images` (for tactile graphics).
+pub fn capture_with(doc: &IDispatch, images: bool) -> Result<Captured> {
     let notes = notes(doc);
-    let pics = pictures(doc);
+    let all = pictures(doc, images);
+    let pics: Vec<(i32, String)> = all.iter().map(|x| (x.0, x.1.clone())).collect();
     let tables = tables(doc);
     let quotes: Vec<String> = [-181, -182, -85].iter().filter_map(|&b| style_name(doc, b)).collect(); // Quote, Intense Quote, Block Text
     let title = style_name(doc, -63); // Title
@@ -128,7 +147,8 @@ pub fn capture(doc: &IDispatch) -> Result<Captured> {
             else if quotes.iter().any(|q| !q.is_empty() && *q == style) { Kind::Quote }
             else { Kind::Body };
         let in_para = |list: &[(i32, String)]| -> Vec<String> { list.iter().filter(|(at, _)| *at >= start && *at < end).map(|x| x.1.clone()).collect() };
-        out.blocks.push(Block::Para { text, kind, notes: in_para(&notes), pictures: in_para(&pics) });
+        let images = all.iter().filter(|(at, _, _)| *at >= start && *at < end).map(|x| x.2.clone()).collect();
+        out.blocks.push(Block::Para { text, kind, notes: in_para(&notes), pictures: in_para(&pics), images });
         out.paras.push(number);
         p = next;
     }

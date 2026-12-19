@@ -104,10 +104,10 @@ fn markdown_blocks(text: &str) -> Vec<Block> {
         let h = l.chars().take_while(|c| *c == '#').count();
         let t = if h > 0 { l[h..].trim() } else { l.trim() };
         let t = crate::repair::repair(t, false, true).text;
-        Block::Para { text: t, kind: if h > 0 { Kind::Heading(h as u8) } else { Kind::Body }, notes: vec![], pictures: vec![] }
+        Block::Para { text: t, kind: if h > 0 { Kind::Heading(h as u8) } else { Kind::Body }, notes: vec![], pictures: vec![], images: vec![] }
     }).collect();
     let top = blocks.iter().filter_map(|b| match b { Block::Para { kind: Kind::Heading(h), .. } => Some(*h), _ => None }).min().unwrap_or(1);
-    blocks.into_iter().map(|b| match b { Block::Para { text, kind: Kind::Heading(h), notes, pictures } => Block::Para { text, kind: Kind::Heading(h - top + 1), notes, pictures }, b => b }).collect()
+    blocks.into_iter().map(|b| match b { Block::Para { text, kind: Kind::Heading(h), notes, pictures, images } => Block::Para { text, kind: Kind::Heading(h - top + 1), notes, pictures, images }, b => b }).collect()
 }
 
 /// The blocks of a document. `base` is the folder of the file, for a book in a folder (DAISY).
@@ -233,7 +233,7 @@ fn daisy2(ncc: &str, files: Files) -> Result<Vec<Block>, String> {
     for (tag, attrs, inner) in elements(ncc) {
         if let Some(h) = tag.strip_prefix('h').and_then(|d| d.parse::<u8>().ok()) {
             let t = strip_tags(&inner);
-            if !t.trim().is_empty() { headings.push(Block::Para { text: t.trim().to_string(), kind: Kind::Heading(h), notes: vec![], pictures: vec![] }); }
+            if !t.trim().is_empty() { headings.push(Block::Para { text: t.trim().to_string(), kind: Kind::Heading(h), notes: vec![], pictures: vec![], images: vec![] }); }
             if let Some(href) = href_in(&inner) { let f = join("", &href); if f.ends_with(".smil") && !smils.contains(&f) { smils.push(f); } }
         }
         let _ = attrs;
@@ -620,7 +620,7 @@ impl HtmlReader {
                 let t = t.trim().trim_start_matches(|c: char| c.is_ascii_digit() || "[]().*†‡ ".contains(c)).trim().trim_end_matches(['↩', '↑']).trim().to_string();
                 t
             }).collect();
-            out.push(Block::Para { text: p.text, kind: p.kind, notes: texts, pictures: p.pictures });
+            out.push(Block::Para { text: p.text, kind: p.kind, notes: texts, pictures: p.pictures, images: vec![] });
         }
         out
     }
@@ -724,7 +724,7 @@ fn docx(files: Files) -> Result<Vec<Block>, String> {
     }
     let body = doc.find(&["w:document", "w:body"]).ok_or("เอกสาร Word ไม่มีเนื้อหา")?;
     let mut blocks = vec![];
-    fn walk(x: &X, out: &mut Vec<Block>, kind_of: &dyn Fn(&str) -> Option<Kind>, style_numbering: &dyn Fn(&str) -> Option<(String, u8)>, num: &mut Numbering, notes: &HashMap<(bool, String), String>) {
+    fn walk(x: &X, out: &mut Vec<Block>, kind_of: &dyn Fn(&str) -> Option<Kind>, style_numbering: &dyn Fn(&str) -> Option<(String, u8)>, num: &mut Numbering, notes: &HashMap<(bool, String), String>, image: &dyn Fn(&str) -> Option<Vec<u8>>) {
         for k in &x.kids {
             match k.name.as_str() {
                 "w:p" => {
@@ -732,7 +732,9 @@ fn docx(files: Files) -> Result<Vec<Block>, String> {
                     let sid = ppr.and_then(|p| p.child("w:pStyle")).and_then(|s| s.attr("w:val")).unwrap_or("");
                     let outline = ppr.and_then(|p| p.child("w:outlineLvl")).and_then(|o| o.attr("w:val")).and_then(|v| v.parse::<u8>().ok()).filter(|o| *o < 9);
                     let numpr = ppr.and_then(|p| p.child("w:numPr"));
-                    let (text, refs, pics) = runs(k);
+                    let (text, refs, pics) = runs_with_images(k);
+                    let images = pics.iter().map(|(_, rid)| if rid.is_empty() { None } else { image(rid) }).collect();
+                    let pics: Vec<String> = pics.into_iter().map(|x| x.0).collect();
                     let mut kind = outline.map(|o| Kind::Heading(o + 1)).or_else(|| kind_of(sid)).unwrap_or(Kind::Body);
                     let from_style = style_numbering(sid);
                     let list = numpr.map(|np| {
@@ -744,7 +746,7 @@ fn docx(files: Files) -> Result<Vec<Block>, String> {
                         if id != "0" { kind = Kind::List { level: ilvl + 1, label: num.label(&id, ilvl) }; }
                     }
                     let notes_here = refs.iter().map(|r| notes.get(r).cloned().unwrap_or_default()).collect();
-                    out.push(Block::Para { text, kind, notes: notes_here, pictures: pics });
+                    out.push(Block::Para { text, kind, notes: notes_here, pictures: pics, images });
                 }
                 "w:tbl" => {
                     let rows: Vec<Vec<String>> = k.all("w:tr").map(|r| r.all("w:tc").map(|c| {
@@ -754,7 +756,7 @@ fn docx(files: Files) -> Result<Vec<Block>, String> {
                     }).collect()).collect();
                     out.push(Block::Table { rows, header: true });
                 }
-                "w:sdt" | "w:sdtContent" | "w:customXml" | "w:ins" | "w:smartTag" => walk(k, out, kind_of, style_numbering, num, notes),
+                "w:sdt" | "w:sdtContent" | "w:customXml" | "w:ins" | "w:smartTag" => walk(k, out, kind_of, style_numbering, num, notes, image),
                 _ => {}
             }
         }
@@ -764,7 +766,14 @@ fn docx(files: Files) -> Result<Vec<Block>, String> {
         for _ in 0..8 { if let Some(n) = style_num.get(&id) { return Some(n.clone()) } id = style.get(&id)?.2.clone()?; }
         None
     };
-    walk(body, &mut blocks, &kind_of, &style_numbering, &mut num, &notes);
+    // pictures: relationship id → word/media/…
+    let rels: HashMap<String, String> = files("word/_rels/document.xml.rels").map(|b| parse_xml(&text(&b))).map(|x| find_all(&x, "Relationship").iter()
+        .filter_map(|r| Some((r.attr("Id")?.to_string(), r.attr("Target")?.to_string()))).collect()).unwrap_or_default();
+    let image = |rid: &str| -> Option<Vec<u8>> {
+        let t = rels.get(rid)?;
+        files(&if let Some(abs) = t.strip_prefix('/') { abs.to_string() } else { format!("word/{t}") })
+    };
+    walk(body, &mut blocks, &kind_of, &style_numbering, &mut num, &notes, &image);
     Ok(blocks)
 }
 
@@ -804,11 +813,17 @@ fn number(n: i64, fmt: &str) -> String {
 /// A Word paragraph's text: \u{2} at note references (with their (endnote, id)), \u{1} at pictures (with their
 /// descriptions), \u{b} at line breaks; deleted text and field codes left out.
 fn runs(p: &X) -> (String, Vec<(bool, String)>, Vec<String>) {
+    let (t, refs, pics) = runs_with_images(p);
+    (t, refs, pics.into_iter().map(|x| x.0).collect())
+}
+
+/// As `runs`, with the relationship id of each picture's image ("" when it has none).
+fn runs_with_images(p: &X) -> (String, Vec<(bool, String)>, Vec<(String, String)>) {
     let mut t = String::new();
     let mut refs = vec![];
     let mut pics = vec![];
     let mut in_code = 0i32;
-    fn go(x: &X, t: &mut String, refs: &mut Vec<(bool, String)>, pics: &mut Vec<String>, in_code: &mut i32) {
+    fn go(x: &X, t: &mut String, refs: &mut Vec<(bool, String)>, pics: &mut Vec<(String, String)>, in_code: &mut i32) {
         for k in &x.kids {
             match k.name.as_str() {
                 "w:t" if *in_code <= 0 => t.push_str(&k.text),
@@ -822,8 +837,10 @@ fn runs(p: &X) -> (String, Vec<(bool, String)>, Vec<String>) {
                 "w:drawing" | "w:pict" | "w:object" => {
                     let alt = find_all(k, "docPr").first().and_then(|d| d.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| d.attr("title"))).unwrap_or("").trim().to_string();
                     let alt = if alt.is_empty() { find_all(k, "shape").first().and_then(|s| s.attr("alt")).unwrap_or("").to_string() } else { alt };
+                    let rid = find_all(k, "blip").first().and_then(|b| b.attr("r:embed"))
+                        .or_else(|| find_all(k, "imagedata").first().and_then(|b| b.attr("r:id"))).unwrap_or("").to_string();
                     t.push('\u{1}');
-                    pics.push(alt);
+                    pics.push((alt, rid));
                 }
                 _ => go(k, t, refs, pics, in_code),
             }

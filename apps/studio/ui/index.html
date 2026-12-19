@@ -204,6 +204,14 @@
         <label>เครื่องพิมพ์ใน Windows (คิวพิมพ์) <select name="printer"></select></label>
         <label class="check"><input name="duplex" type="checkbox"> พิมพ์สองหน้า</label>
         <label>จำนวนชุด <input name="copies" type="number" min="1" max="99"></label>
+        <label>ขนาดจุดอักษรเบรลล์
+          <select name="dot_size" aria-describedby="dot-size-note">
+            <option value="standard">มาตรฐาน (จุดห่าง 2.5 มม.)</option>
+            <option value="small">เล็ก (จุดห่าง 2.2 มม.)</option>
+            <option value="jumbo">ใหญ่ Jumbo (จุดห่าง 3.2 มม. จำนวนช่องต่อหน้าน้อยลง)</option>
+          </select>
+        </label>
+        <p id="dot-size-note" class="muted">ส่งไปกับงานพิมพ์ของ Index V3–V5 (ยกเว้น 4X4 PRO) และใช้กับเครื่องที่พิมพ์ผ่านไดรเวอร์และการพิมพ์ตัวพิมพ์ เครื่องรุ่นอื่นโปรแกรมจะบอกให้ตั้งที่เครื่อง ความแรงหรือจำนวนครั้งที่กดจุดของ Index ตั้งที่เมนูของเครื่อง</p>
       </fieldset>
       <fieldset>
         <legend>ขนาดและตำแหน่งข้อความ</legend>
@@ -260,6 +268,16 @@
         <legend>ภาพนูนความละเอียดสูง</legend>
         <label>เครื่องพิมพ์สำหรับภาพความละเอียดสูง (ไดรเวอร์ของเครื่อง) <select name="graphics_printer"></select></label>
         <label>ระยะห่างจุดภาพ (มม.) <input name="graphics_pitch" type="number" min="1" max="5" step="0.1"></label>
+        <label>ความสูงของจุดภาพ (เครื่องที่พิมพ์เฉดสีเป็นความสูง เช่น ViewPlus)
+          <select name="dot_height"><option value="high">สูง</option><option value="medium">กลาง</option><option value="low">ต่ำ</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>ภาพในเอกสาร Word</legend>
+        <label>ภาพในเอกสาร
+          <select name="pictures"><option value="describe">ใช้คำอธิบายภาพ (ข้อความแสดงแทน)</option><option value="tactile">ทำเป็นภาพนูน พร้อมคำอธิบายเป็นชื่อภาพ</option></select>
+        </label>
+        <p class="muted">เลือกทีละภาพได้: ใน Word เลือกภาพแล้วกดปุ่ม ภาพนูน จะเปิดหน้าต่างภาพนูนพร้อมปุ่ม "ใช้เป็นภาพนูนในเอกสาร Word"</p>
       </fieldset>
       <fieldset>
         <legend>OCR สำหรับ PDF สแกนและภาพ</legend>
@@ -324,8 +342,23 @@
         <button type="button" id="t-pick">เลือกภาพ…</button>
         <span id="t-file" class="muted">ยังไม่ได้เลือกภาพ</span>
       </div>
+      <p id="t-word" class="muted" hidden></p>
+      <label>ชนิดภาพ
+        <select id="t-kind">
+          <option value="">กำหนดเอง</option>
+          <option value="ลายเส้น">ภาพลายเส้น (เส้นขอบ แผนภาพที่วาดด้วยเส้น)</option>
+          <option value="ไม่ซับซ้อน">ภาพที่มีรายละเอียดไม่ซับซ้อน (รูปทรง ภาพเงา ไอคอน)</option>
+          <option value="แผนที่">แผนที่และแผนผัง</option>
+          <option value="แผนภูมิ">แผนภูมิแท่งและวงกลม</option>
+          <option value="ภาพถ่าย">ภาพถ่าย</option>
+          <option value="ละเอียด">ภาพที่มีรายละเอียดมาก</option>
+        </select>
+      </label>
       <label>รูปแบบ
-        <select id="t-mode"><option value="">อัตโนมัติ (แผนภาพ แผนที่)</option><option value="แบบ=เส้น">ลายเส้น (ภาพถ่าย ภาพระบายสี)</option><option value="แบบ=พื้นที่">พื้นที่ทึบ (ภาพเงา แผนภูมิแท่ง)</option></select>
+        <select id="t-mode"><option value="อัตโนมัติ">อัตโนมัติ (คงเส้น พื้นที่ใหญ่เป็นเส้นขอบ)</option><option value="เส้น">เฉพาะเส้นขอบ</option><option value="พื้นที่">พื้นที่</option></select>
+      </label>
+      <label>ลายของพื้นที่ (รูปแบบพื้นที่)
+        <select id="t-fill"><option value="ทึบ">ทึบ</option><option value="ห่าง">จุดห่าง</option><option value="ทแยง">ลายทแยง</option></select>
       </label>
       <label>ความเข้ม (ว่าง = เลือกจากภาพ) <input id="t-threshold" type="number" min="1" max="254"></label>
       <label class="check"><input id="t-invert" type="checkbox"> กลับสี (เส้นสีอ่อนบนพื้นเข้ม)</label>
@@ -333,7 +366,20 @@
       <label>ลบกลุ่มจุดเล็กกว่า (จุด) <input id="t-speck" type="number" min="0" max="50" value="2"></label>
       <label>ความกว้าง (ช่อง) <input id="t-cells" type="number" min="2" max="100" value="30"></label>
       <label>ความสูงไม่เกิน (บรรทัด) <input id="t-lines" type="number" min="1" max="60" value="20"></label>
-      <label>ชื่อภาพ <input id="t-caption" type="text"></label>
+      <label>ชื่อภาพ (คำอธิบาย) <input id="t-caption" type="text"></label>
+      <label>ตำแหน่งคำอธิบาย <select id="t-cappos"><option value="บน">เหนือภาพ</option><option value="ล่าง">ใต้ภาพ</option></select></label>
+      <fieldset>
+        <legend>ป้ายอักษรเบรลล์บนภาพ</legend>
+        <p class="muted" id="t-label-hint">ระบุคอลัมน์ (ช่อง) และบรรทัดนับจากมุมซ้ายบนของภาพ เริ่มที่ 1 หรือคลิกบนภาพตัวอย่างเพื่อเลือกตำแหน่ง รอบป้ายเว้นว่างหนึ่งช่องให้อ่านแยกจากภาพ</p>
+        <label>ข้อความป้าย <input id="t-label-text" type="text" aria-describedby="t-label-hint"></label>
+        <label>คอลัมน์ <input id="t-label-col" type="number" min="1" max="200" value="1"></label>
+        <label>บรรทัด <input id="t-label-row" type="number" min="1" max="200" value="1"></label>
+        <div class="buttons inline">
+          <button type="button" id="t-label-add">เพิ่มป้าย</button>
+          <button type="button" id="t-label-del">เอาป้ายที่เลือกออก</button>
+        </div>
+        <label>ป้ายบนภาพ <select id="t-labels" multiple size="4"></select></label>
+      </fieldset>
       <div class="buttons">
         <button type="button" id="t-preview">ดูผล</button>
       </div>
@@ -349,6 +395,9 @@
         <button type="button" id="t-print" disabled>พิมพ์ภาพนูน</button>
         <button type="button" id="t-hires" disabled>พิมพ์ความละเอียดสูง</button>
         <button type="button" id="t-test">พิมพ์หน้าทดสอบ</button>
+        <button type="button" id="t-word-use" hidden>ใช้เป็นภาพนูนในเอกสาร Word</button>
+        <button type="button" id="t-word-describe" hidden>ใช้คำอธิบายแทนภาพนูน</button>
+        <button type="button" id="t-word-reset" hidden>ใช้ตามการตั้งค่า</button>
         <button value="close">ปิด</button>
       </div>
     </form>

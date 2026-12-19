@@ -92,3 +92,31 @@ fn pdf_text_and_scans() {
     let (b, _) = tbs::import::pdf_with(&read("sample.pdf"), Some(&fake), true).unwrap();
     assert!(tbs::structured::build(&b).text.contains("อักษรเบรลล์ไทย"));
 }
+
+#[test]
+fn word_pictures_as_tactile_graphics() {
+    // the picture's bytes come with its description
+    let blocks = tbs::import::read("rich.docx", &std::fs::read(fixture("rich.docx")).unwrap(), None).unwrap();
+    let pics: Vec<(String, Vec<u8>)> = blocks.iter().filter_map(|b| match b {
+        tbs::structured::Block::Para { pictures, images, .. } => Some(pictures.iter().cloned().zip(images.iter().cloned()).filter_map(|(a, i)| i.map(|i| (a, i))).collect::<Vec<_>>()),
+        _ => None,
+    }).flatten().collect();
+    assert_eq!(pics.len(), 1);
+    assert!(pics[0].1.starts_with(b"\x89PNG"));
+    // a picture made a tactile graphic in the layout, the description its caption
+    let mut g = tbs::tactile::Gray::new(60, 60);
+    for i in 5..55 { for j in 28..32 { g.pixels[j * 60 + i] = 0; g.pixels[i * 60 + j] = 0; } }
+    let png = g.png();
+    let block = tbs::structured::Block::Para { text: "ดู\u{1}".into(), kind: tbs::structured::Kind::Body, notes: vec![], pictures: vec!["เครื่องหมายบวก".into()], images: vec![Some(png.clone())] };
+    let dir = std::env::temp_dir().join(format!("tbs-wordpic-{}", std::process::id()));
+    let policy = tbs::pictures::Policy { all: true, chosen: Default::default(), cache: Some(dir.clone()) };
+    let d = tbs::structured::build_with(&[block.clone()], &|b, a| policy.marker(b, a));
+    assert!(d.text.contains("[[ภาพนูน \"") && d.text.contains("ภาพ: เครื่องหมายบวก]]"), "{}", d.text);
+    let mut set = tbs::RuleSet::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rules"), "th/g1").unwrap();
+    let laid = tbs::document::text_layout(&mut set, &d.text, &tbs::document::Options { width: 28, lines: 25, ..Default::default() });
+    assert!(laid.checks.iter().all(|c| !c.contains("ภาพนูน")), "{:?}", laid.checks);
+    assert!(laid.pages.iter().flatten().filter(|l| l.chars().any(|c| c != '\u{2800}' && c != ' ')).count() > 8, "{:?}", laid.pages);
+    // described only, by default
+    assert!(tbs::structured::build(&[block]).text.contains("ภาพ: เครื่องหมายบวก"));
+    std::fs::remove_dir_all(dir).ok();
+}

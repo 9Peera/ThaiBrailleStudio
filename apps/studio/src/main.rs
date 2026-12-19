@@ -112,6 +112,7 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
         opts.ocr = tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)).ok().flatten().map(tbs_ocr::reader);
         opts.overrides = document::load_overrides(p);
         opts.corrections = tbs::corrections::active(Some(p), &s.rules, &s.team_folder);
+        opts.pictures = s.picture_policy(&tbs::pictures::document(p));
         let kind = match document::kind_of(&file, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",
@@ -393,9 +394,10 @@ fn emboss(s: &Settings, chosen: &[Vec<String>], title: &str) -> Result<String, S
         if e.through_driver() {
             let a = s.area();
             let p = &a.paper;
-            let left = (p.width_mm - p.cells as f64 * paper::CELL_MM) / 2.0 + a.left as f64 * paper::CELL_MM;
-            let top = (p.height_mm - p.lines as f64 * paper::LINE_MM) / 2.0 + a.top as f64 * paper::LINE_MM;
-            let dots = tbs_print::braille_dot_pages(chosen, p.width_mm, p.height_mm, left, top);
+            let g = s.geometry();
+            let left = (p.width_mm - p.cells as f64 * g.cell) / 2.0 + a.left as f64 * g.cell;
+            let top = (p.height_mm - p.lines as f64 * g.line) / 2.0 + a.top as f64 * g.line;
+            let dots = tbs_print::braille_dot_pages_sized(chosen, p.width_mm, p.height_mm, left, top, g);
             for _ in 0..s.copies.max(1) { tbs_print::draw(&s.printer, title, &dots)?; }
         } else {
             let (bytes, times, _) = s.job(chosen)?;
@@ -511,12 +513,40 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// A picture as a braille graphic: its rows, a preview, a description and the marker for a document.
+/// Labels of the options in braille: (column, line, cells), wrapped at the graphic's width.
+fn label_cells(sets: &Sets, rules: &str, o: &tactile::Options, cells: usize) -> Result<Vec<(usize, usize, Vec<String>)>, String> {
+    o.labels.iter().filter(|l| l.col <= cells).map(|l| {
+        let c = with_set(sets, rules, |rs| rs.translate(&l.text).cells)?;
+        let room = (cells + 1 - l.col).max(1);
+        let ch: Vec<char> = c.chars().collect();
+        Ok((l.col, l.row, ch.chunks(room).map(|x| x.iter().collect()).collect()))
+    }).collect()
+}
+
+/// Rows of cells as a grid of dots (for the preview).
+fn rows_dots(rows: &[String], cells: usize) -> tactile::Dots {
+    let mut d = tactile::Dots::new(cells.max(1) * 2, rows.len().max(1) * 3);
+    for (r, line) in rows.iter().enumerate() {
+        for (c, ch) in line.chars().enumerate() {
+            let b = (ch as u32).wrapping_sub(0x2800);
+            if b > 0xff { continue }
+            for (bit, x, y) in [(1, 0, 0), (2, 0, 1), (4, 0, 2), (8, 1, 0), (16, 1, 1), (32, 1, 2)] {
+                if b & bit != 0 { d.set((c * 2 + x) as isize, (r * 3 + y) as isize, true); }
+            }
+        }
+    }
+    d
+}
+
 #[tauri::command]
-fn tactile_preview(path: String, options: String, cells: usize, lines: usize, caption: String) -> Result<TactileView, String> {
+fn tactile_preview(sets: tauri::State<Sets>, path: String, options: String, cells: usize, lines: usize, caption: String) -> Result<TactileView, String> {
     let img = tactile::Gray::load(std::path::Path::new(&path))?;
     let (o, _) = tactile::Options::parse(&options)?;
-    let rows = tactile::to_cells(&img, &o, cells.max(2), lines.max(1), false);
-    let dots = tactile::to_dots(&img, &o, cells.max(2) * 2, lines.max(1) * 3, 3.1, 10.0 / 3.0);
+    let cells = cells.max(2);
+    let mut rows = tactile::to_cells(&img, &o, cells, lines.max(1), false);
+    let rules = Settings::load().rules;
+    tactile::place_labels(&mut rows, &label_cells(&sets, &rules, &o, cells)?, cells);
+    let dots = rows_dots(&rows, cells);
     let quoted = if path.contains(' ') { format!("\"{path}\"") } else { path.clone() };
     let words = o.words();
     let marker = format!("[[ภาพนูน {quoted}{}{}{}]]", if words.is_empty() { "" } else { " " }, words, if caption.trim().is_empty() { String::new() } else { format!(" {}", caption.trim()) });
@@ -525,18 +555,20 @@ fn tactile_preview(path: String, options: String, cells: usize, lines: usize, ca
 
 /// A braille graphic embossed (rows of cells, caption first) or saved as BRF.
 #[tauri::command]
-async fn tactile_output(sets: tauri::State<'_, Sets>, rows: Vec<String>, caption: String, to: String) -> Result<String, String> {
+async fn tactile_output(sets: tauri::State<'_, Sets>, rows: Vec<String>, caption: String, below: Option<bool>, to: String) -> Result<String, String> {
     let sets = sets.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let s = Settings::load();
         let a = s.area();
-        let mut lines: Vec<String> = vec![];
+        let mut cap: Vec<String> = vec![];
         if !caption.trim().is_empty() {
             let c = with_set(&sets, &s.rules, |rs| rs.translate(caption.trim()).cells)?;
             let ch: Vec<char> = c.chars().collect();
-            lines.extend(ch.chunks(a.cells.max(1)).map(|x| x.iter().collect::<String>()));
+            cap.extend(ch.chunks(a.cells.max(1)).map(|x| x.iter().collect::<String>()));
         }
-        lines.extend(rows);
+        let mut lines: Vec<String> = vec![];
+        if below.unwrap_or(false) { lines.extend(rows); if !cap.is_empty() { lines.push(String::new()); } lines.extend(cap); }
+        else { lines.extend(cap); lines.extend(rows); }
         let pages: Vec<Vec<String>> = lines.chunks(a.lines.max(1)).map(|c| c.to_vec()).collect();
         if to == "print" {
             let (bytes, times, _) = s.job(&pages)?;
@@ -561,12 +593,42 @@ async fn tactile_hires(sets: tauri::State<'_, Sets>, path: String, options: Stri
         let page = if test { tactile::Page::test(&caption_cells, p.width_mm, p.height_mm, pitch) } else {
             let img = tactile::Gray::load(std::path::Path::new(&path))?;
             let (o, _) = tactile::Options::parse(&options)?;
-            tactile::Page::picture(&img, &o, &caption_cells, p.width_mm, p.height_mm, pitch)
+            let g = s.geometry();
+            let room = (((p.width_mm - 25.4) / g.cell).floor() as usize).max(2);
+            let labels: Vec<(usize, usize, String)> = label_cells(&sets, &s.rules, &o, room)?.into_iter().map(|(c, r, l)| (c, r, l.concat())).collect();
+            let mut page = tactile::Page::picture_with(&img, &o, &caption_cells, &labels, g, p.width_mm, p.height_mm, pitch);
+            page.shade = s.dot_shade();
+            page
         };
         let printer = if s.graphics_printer.is_empty() { s.printer.clone() } else { s.graphics_printer.clone() };
         tbs_print::draw(&printer, "ภาพนูน", &[page])?;
         Ok(format!("ส่งภาพความละเอียดสูงไปที่ {printer} แล้ว"))
     }).await.map_err(|e| e.to_string())?
+}
+
+/// A picture to make a tactile graphic of, from Word: --tactile <file> [--picture <key>].
+#[derive(Serialize)]
+struct TactileStart { path: String, key: Option<String> }
+
+#[tauri::command]
+fn initial_tactile() -> Option<TactileStart> {
+    let a: Vec<String> = std::env::args().collect();
+    let path = a.iter().position(|x| x == "--tactile").and_then(|i| a.get(i + 1)).filter(|p| std::path::Path::new(p).is_file())?.clone();
+    let key = a.iter().position(|x| x == "--picture").and_then(|i| a.get(i + 1)).cloned();
+    Some(TactileStart { path, key })
+}
+
+/// The choice for a picture of a Word document (by its key): a tactile graphic with these options, or its
+/// description only; None forgets it.
+#[tauri::command]
+fn picture_choose(key: String, tactile: Option<bool>, options: String) -> Result<String, String> {
+    if let Some(t) = tactile { tactile::Options::parse(&options)?; tbs::pictures::save_user(&key, Some(tbs::pictures::Choice { tactile: t, options: if t { options } else { String::new() } }))?; }
+    else { tbs::pictures::save_user(&key, None)?; }
+    Ok(match tactile {
+        Some(true) => "จำแล้ว: ภาพนี้เป็นภาพนูนตามตัวเลือกนี้ แปลเอกสาร Word ใหม่เพื่อดูผล".into(),
+        Some(false) => "จำแล้ว: ภาพนี้ใช้คำอธิบายแทนภาพนูน".into(),
+        None => "ภาพนี้กลับไปใช้ตามการตั้งค่า".into(),
+    })
 }
 
 /// A file given when the program started (double-clicking a .musicxml, .mxl or .abc file).
@@ -576,7 +638,7 @@ fn initial_file() -> Option<String> {
     // a file named after --text, else the first file that is not the value of an option
     if let Some(t) = origin().text.clone() { return Some(t) }
     a.iter().enumerate().find(|(i, x)| !x.starts_with('-') && std::path::Path::new(x).is_file()
-        && !(*i > 0 && ["--name", "--goto", "--report", "--correct", "--restore"].contains(&a[i - 1].as_str()))).map(|(_, x)| x.clone())
+        && !(*i > 0 && ["--name", "--goto", "--report", "--correct", "--restore", "--tactile", "--picture"].contains(&a[i - 1].as_str()))).map(|(_, x)| x.clone())
 }
 
 // ───────── text from another program (Notepad++, NVDA) and going back to it ─────────
@@ -790,7 +852,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

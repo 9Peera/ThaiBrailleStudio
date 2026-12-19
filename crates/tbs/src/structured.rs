@@ -20,7 +20,9 @@ pub enum Kind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Block {
-    Para { text: String, kind: Kind, notes: Vec<String>, pictures: Vec<String> },
+    /// `pictures` the descriptions of the pictures (\u{1} in the text), `images` their bytes when known (for
+    /// tactile graphics, tbs::pictures).
+    Para { text: String, kind: Kind, notes: Vec<String>, pictures: Vec<String>, images: Vec<Option<Vec<u8>>> },
     Table { rows: Vec<Vec<String>>, header: bool },
 }
 
@@ -64,7 +66,11 @@ fn cell_text(s: &str) -> String {
 }
 
 /// The text for the format engine (with Profile::line_paragraphs on).
-pub fn build(blocks: &[Block]) -> Doc {
+pub fn build(blocks: &[Block]) -> Doc { build_with(blocks, &|_, _| None) }
+
+/// As `build`, `picture` giving a picture's line (a [[ภาพนูน …]] marker) from its bytes and description, or
+/// None for its description.
+pub fn build_with(blocks: &[Block], picture: &dyn Fn(&[u8], &str) -> Option<String>) -> Doc {
     let styled = blocks.iter().any(|b| matches!(b, Block::Para { kind: Kind::Heading(_) | Kind::List { .. } | Kind::Quote, .. }));
     let mut d = Doc::default();
     let push = |d: &mut Doc, line: String, src: usize| { d.text.push_str(&line); d.text.push('\n'); d.sources.push(src); };
@@ -85,14 +91,14 @@ pub fn build(blocks: &[Block]) -> Doc {
                 }
                 push(&mut d, String::new(), i);
             }
-            Block::Para { text, kind, notes, pictures } => {
+            Block::Para { text, kind, notes, pictures, images } => {
                 let mut notes = notes.iter();
                 let mut pics = vec![];
                 let mut t = String::new();
                 for c in clean(text).chars() {
                     match c {
                         '\u{2}' => if let Some(n) = notes.next() { let n = note_text(n); if !n.is_empty() { t.push_str(&format!("[[เชิงอรรถ {n}]]")); } },
-                        '\u{1}' => pics.push(pictures.get(pics.len()).cloned().unwrap_or_default()),
+                        '\u{1}' => { let k = pics.len(); pics.push((pictures.get(k).cloned().unwrap_or_default(), images.get(k).cloned().flatten())); }
                         '\n' => {}
                         c => t.push(c),
                     }
@@ -118,9 +124,12 @@ pub fn build(blocks: &[Block]) -> Doc {
                     push(&mut d, if f.is_empty() || only_marks { body } else { format!("[[รูปแบบ {f}]]{body}") }, i);
                     first = false;
                 }
-                for alt in pics {
+                for (alt, image) in pics {
                     let alt = note_text(&alt);
-                    if alt.is_empty() {
+                    if let Some(m) = image.as_deref().and_then(|b| picture(b, &alt)) {
+                        if alt.is_empty() { d.warnings.push(format!("ภาพนูนในย่อหน้าที่ {} ไม่มีคำอธิบาย (ข้อความแสดงแทน)", i + 1)); }
+                        push(&mut d, m, i);
+                    } else if alt.is_empty() {
                         d.warnings.push(format!("ภาพในย่อหน้าที่ {} ไม่มีคำอธิบาย (ข้อความแสดงแทน)", i + 1));
                         push(&mut d, "[[รูปแบบ ชิดซ้าย]]ภาพ".into(), i);
                     } else {
@@ -137,12 +146,12 @@ pub fn build(blocks: &[Block]) -> Doc {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn para(text: &str, kind: Kind) -> Block { Block::Para { text: text.into(), kind, notes: vec![], pictures: vec![] } }
+    fn para(text: &str, kind: Kind) -> Block { Block::Para { text: text.into(), kind, notes: vec![], pictures: vec![], images: vec![] } }
     #[test]
     fn word_structure() {
         let blocks = vec![
             para("บทที่ 1 เริ่มต้น", Kind::Heading(1)),
-            Block::Para { text: "ข้อความ\u{2} มีเชิงอรรถ \u{13} PAGE \u{14}5\u{15}\u{1}".into(), kind: Kind::Body, notes: vec!["หมายเหตุ ]] หนึ่ง".into()], pictures: vec!["แผนที่ประเทศไทย".into()] },
+            Block::Para { text: "ข้อความ\u{2} มีเชิงอรรถ \u{13} PAGE \u{14}5\u{15}\u{1}".into(), kind: Kind::Body, notes: vec!["หมายเหตุ ]] หนึ่ง".into()], pictures: vec!["แผนที่ประเทศไทย".into()], images: vec![] },
             para("แรก", Kind::List { level: 1, label: "1.".into() }),
             para("บรรทัด\u{b}ที่สอง", Kind::Quote),
             Block::Table { rows: vec![vec!["ชื่อ".into(), "อายุ".into()], vec!["ก|ข".into(), "12\r\u{7}".into()]], header: true },

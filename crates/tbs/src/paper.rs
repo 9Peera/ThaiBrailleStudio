@@ -7,6 +7,58 @@ pub const CELL_MM: f64 = 6.2;
 pub const LINE_MM: f64 = 10.0;
 const INCH: f64 = 25.4;
 
+/// The size of braille dots and cells on paper.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DotSize {
+    /// Dots 2.5 mm apart: standard braille.
+    Standard,
+    /// Dots 2.2 mm apart (Index: Japanese braille): smaller cells.
+    Small,
+    /// Dots 3.2 mm apart (Index: Jumbo): large braille for readers who need it, fewer cells on a page.
+    Jumbo,
+}
+
+/// Distances of braille on paper (mm): dots in a cell, cell to cell, line to line, and the dot's diameter.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Geometry { pub dot: f64, pub cell: f64, pub line: f64, pub diameter: f64 }
+
+pub const DOT_SIZES: &[(DotSize, &str, &str)] = &[
+    (DotSize::Standard, "standard", "มาตรฐาน (จุดห่าง 2.5 มม.)"),
+    (DotSize::Small, "small", "เล็ก (จุดห่าง 2.2 มม.)"),
+    (DotSize::Jumbo, "jumbo", "ใหญ่ Jumbo (จุดห่าง 3.2 มม. ช่องน้อยลง)"),
+];
+
+impl DotSize {
+    pub fn parse(s: &str) -> DotSize { DOT_SIZES.iter().find(|d| d.1 == s).map_or(DotSize::Standard, |d| d.0) }
+    pub fn id(self) -> &'static str { DOT_SIZES.iter().find(|d| d.0 == self).unwrap().1 }
+    pub fn label(self) -> &'static str { DOT_SIZES.iter().find(|d| d.0 == self).unwrap().2 }
+    pub fn geometry(self) -> Geometry {
+        match self {
+            DotSize::Standard => Geometry { dot: 2.5, cell: CELL_MM, line: LINE_MM, diameter: 1.5 },
+            DotSize::Small => Geometry { dot: 2.2, cell: 5.5, line: 8.8, diameter: 1.3 },
+            DotSize::Jumbo => Geometry { dot: 3.2, cell: 7.9, line: 12.8, diameter: 1.8 },
+        }
+    }
+    /// Index's text dot distance (ESC D "TD"): 0 = 2.5 mm, 1 = 2.2 mm, 2 = 3.2 mm.
+    pub fn index_td(self) -> u8 { match self { DotSize::Standard => 0, DotSize::Small => 1, DotSize::Jumbo => 2 } }
+    /// A paper's cells and lines at this size: fewer for jumbo, as many as standard for small (the paper's
+    /// counts are the embosser's own at standard size).
+    pub fn fit(self, p: &Paper) -> Paper {
+        if self != DotSize::Jumbo { return p.clone() }
+        let g = self.geometry();
+        let cells = ((p.cells as f64 * CELL_MM / g.cell).floor() as usize).max(8);
+        let lines = ((p.lines as f64 * LINE_MM / g.line).floor() as usize).max(4);
+        Paper::new(p.id, p.name, p.width_mm, p.height_mm, cells, lines, p.booklet)
+    }
+}
+
+impl Default for Geometry { fn default() -> Self { DotSize::Standard.geometry() } }
+
+impl Embosser {
+    /// Whether the size of braille is sent in the job (Index V3–V5 except the 4X4 PRO, ESC D "TD").
+    pub fn sends_dot_size(&self) -> bool { self.sends_layout() && !self.id.contains("4x4") }
+}
+
 /// A paper type: one page (for a booklet, half of the landscape sheet, folded), how many cells and lines fit
 /// on it, and margins (lines top/bottom, cells left/right) that centre a well-proportioned text area.
 #[derive(Clone, Debug, PartialEq)]
@@ -255,8 +307,14 @@ pub fn embosser(id: &str) -> Embosser {
 /// from the paper and margins set on the embosser). A booklet's print type is left to the embosser's panel
 /// (Index does not publish its code); one binding cell is sent.
 pub fn layout_command(e: &Embosser, cells: usize, lines: usize, duplex: bool, copies: usize, booklet: bool) -> String {
+    layout_command_sized(e, cells, lines, duplex, copies, booklet, DotSize::Standard)
+}
+
+/// As `layout_command`, with the size of braille (TD) where the model takes it.
+pub fn layout_command_sized(e: &Embosser, cells: usize, lines: usize, duplex: bool, copies: usize, booklet: bool, size: DotSize) -> String {
     if !e.sends_layout() { return String::new(); }
-    let mut s = String::from("\u{1b}DBT0,TD0,LS50");
+    let td = if e.sends_dot_size() { size.index_td() } else { 0 };
+    let mut s = format!("\u{1b}DBT0,TD{td},LS50");
     if !booklet { s.push_str(if duplex && e.duplex { ",DP2" } else { ",DP1" }); }
     if copies > 1 { s.push_str(&format!(",MC{copies}")); }
     s.push_str(",PN0");
@@ -284,10 +342,15 @@ pub fn check(e: &Embosser, brf: Option<&str>, cells: usize, lines: usize) -> Res
 
 /// The bytes of one print job and how many times to send them (copies the embosser cannot count itself).
 pub fn job(e: &Embosser, brf: &str, cells: usize, lines: usize, duplex: bool, copies: usize, booklet: bool) -> Result<(Vec<u8>, usize), String> {
+    job_sized(e, brf, cells, lines, duplex, copies, booklet, DotSize::Standard)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn job_sized(e: &Embosser, brf: &str, cells: usize, lines: usize, duplex: bool, copies: usize, booklet: bool, size: DotSize) -> Result<(Vec<u8>, usize), String> {
     if e.through_driver() { return Err(format!("{} พิมพ์ผ่านไดรเวอร์ Windows", e.name)); }
     let copies = copies.max(1);
     check(e, Some(brf), cells, lines)?;
-    let mut s = layout_command(e, cells, lines, duplex, copies, booklet);
+    let mut s = layout_command_sized(e, cells, lines, duplex, copies, booklet, size);
     s.push_str(brf);
     if e.sends_layout() { s.push('\u{1a}'); }   // end of document (Ctrl+Z), as Index V3–V5 expect
     if !s.is_ascii() { return Err("ข้อมูลที่จะส่งไม่ใช่ BRF".into()); }
@@ -354,6 +417,14 @@ mod tests {
         let v3 = embosser("index-4x4-pro-v3");
         assert_eq!(layout_command(&v3, 32, 27, false, 1, false), "\u{1b}DBT0,TD0,LS50,DP1,PN0,IM1,OM0,TM0,BM0;");
         assert_eq!(layout_command(&embosser("index-basic-d-v2"), 32, 27, true, 1, false), "");
+        assert_eq!(layout_command_sized(&v5, 24, 21, true, 1, false, DotSize::Jumbo), "\u{1b}DBT0,TD2,LS50,DP2,PN0,CH24,LP21,BI0,TM0;");
+        assert_eq!(layout_command_sized(&v5, 30, 27, false, 1, false, DotSize::Small), "\u{1b}DBT0,TD1,LS50,DP1,PN0,CH30,LP27,BI0,TM0;");
+        let a4 = v5.paper("a4");
+        let j = DotSize::Jumbo.fit(a4);
+        assert!(j.cells < a4.cells && j.lines < a4.lines && j.text_cells() > 0, "{j:?}");
+        assert_eq!(DotSize::Small.fit(a4), a4.clone());
+        assert_eq!(DotSize::parse("jumbo"), DotSize::Jumbo);
+        assert_eq!(DotSize::parse("x"), DotSize::Standard);
         // Index V3-V5 count copies; others get the job sent again
         let (bytes, sends) = job(&v5, "AB\r\n", 30, 27, false, 3, false).unwrap();
         assert!(bytes.ends_with(b"AB\r\n\x1a") && sends == 1);
