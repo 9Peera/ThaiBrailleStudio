@@ -26,6 +26,7 @@ jobs:
         with:
           name: ThaiBrailleStudio-1.0-dev-nvda-addon
           path: dist/*.nvda-addon
+          retention-days: 7
 
   windows:
     runs-on: windows-latest
@@ -84,3 +85,4 @@ jobs:
         with:
           name: ThaiBrailleStudio-1.0-dev-windows
           path: dist
+          retention-days: 7
