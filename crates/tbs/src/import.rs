@@ -381,7 +381,7 @@ pub fn html_with_css(src: &str, css: HashMap<String, f32>) -> Vec<Block> { html_
 /// As `html_with_css`, the pictures' files found by their src (`data:` pictures read from the src itself).
 pub fn html_with_pictures(src: &str, css: HashMap<String, f32>, picture: Files) -> Vec<Block> {
     let mut b = HtmlReader { css, ..Default::default() };
-    b.run(src);
+    b.run(&ruby_readings(src));
     let mut blocks = b.finish_srcs();
     for (block, srcs) in blocks.iter_mut() {
         if let Block::Para { images, .. } = block {
@@ -389,6 +389,47 @@ pub fn html_with_pictures(src: &str, css: HashMap<String, f32>, picture: Files) 
         }
     }
     blocks.into_iter().map(|x| x.0).collect()
+}
+
+/// Ruby (furigana) replaced by its reading: braille writes words as they are read. `<ruby>漢字<rt>かんじ</rt>
+/// </ruby>` becomes かんじ; `<rp>` parentheses go; ruby without a reading keeps its base text.
+fn ruby_readings(src: &str) -> String {
+    let low = src.to_ascii_lowercase();
+    if !low.contains("<ruby") { return src.to_string() }
+    let mut out = String::with_capacity(src.len());
+    let mut at = 0;
+    while let Some(a) = low[at..].find("<ruby").map(|p| p + at) {
+        let Some(e) = low[a..].find("</ruby>").map(|p| p + a) else { break };
+        out.push_str(&src[at..a]);
+        let inner_start = low[a..].find('>').map_or(e, |g| a + g + 1).min(e);
+        let inner = &src[inner_start..e];
+        let inner_low = &low[inner_start..e];
+        // the readings: the text of each <rt>…</rt>
+        let mut reading = String::new();
+        let mut base = String::new();
+        let mut i = 0;
+        while i < inner.len() {
+            if inner_low[i..].starts_with("<rt") {
+                let g = inner_low[i..].find('>').map_or(inner.len(), |g| i + g + 1);
+                let end = inner_low[g..].find("</rt>").map_or(inner.len(), |x| g + x);
+                reading.push_str(&inner[g..end]);
+                i = (end + 5).min(inner.len());
+            } else if inner_low[i..].starts_with("<rp") {
+                let end = inner_low[i..].find("</rp>").map_or(inner.len(), |x| i + x + 5);
+                i = end.min(inner.len());
+            } else {
+                let ch = inner[i..].chars().next().unwrap();
+                base.push(ch);
+                i += ch.len_utf8();
+            }
+        }
+        let strip = |s: &str| -> String { let mut o = String::new(); let mut tag = false; for c in s.chars() { match c { '<' => tag = true, '>' => tag = false, c if !tag => o.push(c), _ => {} } } o };
+        let r = strip(&reading);
+        out.push_str(if r.trim().is_empty() { &base } else { &r });
+        at = e + "</ruby>".len();
+    }
+    out.push_str(&src[at..]);
+    out
 }
 
 /// The bytes of a base64 data: URI picture.
@@ -865,6 +906,13 @@ fn runs_with_images(p: &X) -> (String, Vec<(bool, String)>, Vec<(String, String)
                 "w:footnoteReference" | "w:endnoteReference" => { if let Some(id) = k.attr("w:id") { t.push('\u{2}'); refs.push((k.name == "w:endnoteReference", id.to_string())); } }
                 "w:fldChar" => match k.attr("w:fldCharType") { Some("begin") => *in_code += 1, Some("separate") => *in_code -= 1, _ => {} },
                 "w:instrText" | "w:del" | "w:delText" | "w:pPr" | "w:rPr" | "w:footnoteRef" | "w:endnoteRef" => {}
+                // ruby (furigana): braille writes the reading, so the reading is taken when there is one
+                "w:ruby" => {
+                    let rt = k.kids.iter().find(|c| c.name == "w:rt");
+                    let mut reading = String::new();
+                    if let Some(rt) = rt { go(rt, &mut reading, refs, pics, in_code); }
+                    if reading.trim().is_empty() { if let Some(b) = k.kids.iter().find(|c| c.name == "w:rubyBase") { go(b, t, refs, pics, in_code); } } else { t.push_str(&reading); }
+                }
                 "w:drawing" | "w:pict" | "w:object" => {
                     let alt = find_all(k, "docPr").first().and_then(|d| d.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| d.attr("title"))).unwrap_or("").trim().to_string();
                     let alt = if alt.is_empty() { find_all(k, "shape").first().and_then(|s| s.attr("alt")).unwrap_or("").to_string() } else { alt };
@@ -909,6 +957,14 @@ mod tests {
         assert_eq!(p[6], "Body|[[หน้า 12]]");
         assert!(matches!(&b[7], Block::Table { rows, header: true } if rows == &vec![vec!["ชื่อ".to_string(), "อายุ".to_string()], vec!["ก".to_string(), "1".to_string()]]), "{p:?}");
         assert_eq!(p.len(), 8, "{p:?}");
+    }
+    #[test]
+    fn ruby_reads() {
+        assert_eq!(ruby_readings("<p><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を<RUBY>読<rt>よ</rt></RUBY>む</p>"), "<p>かんじを<RUBY>よむ</p>".replace("<RUBY>", ""));
+        assert_eq!(ruby_readings("<ruby><rb>東</rb><rt>とう</rt><rb>京</rb><rt>きょう</rt></ruby>"), "とうきょう");
+        assert_eq!(ruby_readings("<ruby>字</ruby>"), "字");
+        let b = html("<p><ruby>日本<rt>にほん</rt></ruby>の<ruby>点字<rt>てんじ</rt></ruby></p>");
+        assert_eq!(paras(&b), vec!["Body|にほんのてんじ"]);
     }
     #[test]
     fn dtbook() {

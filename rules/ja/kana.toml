@@ -1,0 +1,851 @@
+# Japanese braille (日本点字), kana: the fifty sounds, voiced and half-voiced sounds (濁音符 5, 半濁音符 6),
+# contracted sounds (拗音符 4, 拗濁音符 45, 拗半濁音符 46), special sounds of loanwords (特殊音: 2-6 and 4
+# groups), the geminate っ (2), the long sound ー (25), numbers (数符 3456, つなぎ符 36 before ア and ラ rows),
+# letters (外字符 56) and punctuation. Hiragana and katakana are written the same.
+# Sources: the braille tables of 日本点字図書館 (braille.jp) and 北海道点字図書館 (hokuten.com) for the
+# special sounds. Kanji need their reading in kana (ruby, or a text in kana): Japanese braille is written in
+# kana, words separated (分かち書き) as the text gives them.
+description = "ภาษาญี่ปุ่น (คานะ; คันจิต้องมีคำอ่าน)"
+
+[classes]
+digit = "0-9"
+numsep = ",."
+kana = "\u3041-\u30ff"
+arow = "あいうえおアイウエオらりるれろラリルレロ"
+latin = "A-Za-z"
+upper = "A-Z"
+lower = "a-z"
+word = "!-~¡-\uffff"
+
+[capitals]
+letter = "6"
+word = "6-6"
+upper = "upper"
+lower = "lower"
+caseless = "kana"
+before_caps = "56"
+
+[chars]
+" " = "0"
+"\u3000" = "0"
+"あ" = "1"
+"ア" = "1"
+"い" = "12"
+"イ" = "12"
+"う" = "14"
+"ウ" = "14"
+"え" = "124"
+"エ" = "124"
+"お" = "24"
+"オ" = "24"
+"か" = "16"
+"カ" = "16"
+"き" = "126"
+"キ" = "126"
+"く" = "146"
+"ク" = "146"
+"け" = "1246"
+"ケ" = "1246"
+"こ" = "246"
+"コ" = "246"
+"さ" = "156"
+"サ" = "156"
+"し" = "1256"
+"シ" = "1256"
+"す" = "1456"
+"ス" = "1456"
+"せ" = "12456"
+"セ" = "12456"
+"そ" = "2456"
+"ソ" = "2456"
+"た" = "135"
+"タ" = "135"
+"ち" = "1235"
+"チ" = "1235"
+"つ" = "1345"
+"ツ" = "1345"
+"て" = "12345"
+"テ" = "12345"
+"と" = "2345"
+"ト" = "2345"
+"な" = "13"
+"ナ" = "13"
+"に" = "123"
+"ニ" = "123"
+"ぬ" = "134"
+"ヌ" = "134"
+"ね" = "1234"
+"ネ" = "1234"
+"の" = "234"
+"ノ" = "234"
+"は" = "136"
+"ハ" = "136"
+"ひ" = "1236"
+"ヒ" = "1236"
+"ふ" = "1346"
+"フ" = "1346"
+"へ" = "12346"
+"ヘ" = "12346"
+"ほ" = "2346"
+"ホ" = "2346"
+"ま" = "1356"
+"マ" = "1356"
+"み" = "12356"
+"ミ" = "12356"
+"む" = "13456"
+"ム" = "13456"
+"め" = "123456"
+"メ" = "123456"
+"も" = "23456"
+"モ" = "23456"
+"ら" = "15"
+"ラ" = "15"
+"り" = "125"
+"リ" = "125"
+"る" = "145"
+"ル" = "145"
+"れ" = "1245"
+"レ" = "1245"
+"ろ" = "245"
+"ロ" = "245"
+"や" = "34"
+"ヤ" = "34"
+"ゆ" = "346"
+"ユ" = "346"
+"よ" = "345"
+"ヨ" = "345"
+"わ" = "3"
+"ワ" = "3"
+"ゐ" = "23"
+"ヰ" = "23"
+"ゑ" = "235"
+"ヱ" = "235"
+"を" = "35"
+"ヲ" = "35"
+"ん" = "356"
+"ン" = "356"
+"っ" = "2"
+"ッ" = "2"
+"ー" = "25"
+"が" = "5-16"
+"ガ" = "5-16"
+"ぎ" = "5-126"
+"ギ" = "5-126"
+"ぐ" = "5-146"
+"グ" = "5-146"
+"げ" = "5-1246"
+"ゲ" = "5-1246"
+"ご" = "5-246"
+"ゴ" = "5-246"
+"ざ" = "5-156"
+"ザ" = "5-156"
+"じ" = "5-1256"
+"ジ" = "5-1256"
+"ず" = "5-1456"
+"ズ" = "5-1456"
+"ぜ" = "5-12456"
+"ゼ" = "5-12456"
+"ぞ" = "5-2456"
+"ゾ" = "5-2456"
+"だ" = "5-135"
+"ダ" = "5-135"
+"ぢ" = "5-1235"
+"ヂ" = "5-1235"
+"づ" = "5-1345"
+"ヅ" = "5-1345"
+"で" = "5-12345"
+"デ" = "5-12345"
+"ど" = "5-2345"
+"ド" = "5-2345"
+"ば" = "5-136"
+"バ" = "5-136"
+"び" = "5-1236"
+"ビ" = "5-1236"
+"ぶ" = "5-1346"
+"ブ" = "5-1346"
+"べ" = "5-12346"
+"ベ" = "5-12346"
+"ぼ" = "5-2346"
+"ボ" = "5-2346"
+"ぱ" = "6-136"
+"パ" = "6-136"
+"ぴ" = "6-1236"
+"ピ" = "6-1236"
+"ぷ" = "6-1346"
+"プ" = "6-1346"
+"ぺ" = "6-12346"
+"ペ" = "6-12346"
+"ぽ" = "6-2346"
+"ポ" = "6-2346"
+"ヴ" = "5-14"
+"ゔ" = "5-14"
+"a" = "1"
+"A" = "1"
+"b" = "12"
+"B" = "12"
+"c" = "14"
+"C" = "14"
+"d" = "145"
+"D" = "145"
+"e" = "15"
+"E" = "15"
+"f" = "124"
+"F" = "124"
+"g" = "1245"
+"G" = "1245"
+"h" = "125"
+"H" = "125"
+"i" = "24"
+"I" = "24"
+"j" = "245"
+"J" = "245"
+"k" = "13"
+"K" = "13"
+"l" = "123"
+"L" = "123"
+"m" = "134"
+"M" = "134"
+"n" = "1345"
+"N" = "1345"
+"o" = "135"
+"O" = "135"
+"p" = "1234"
+"P" = "1234"
+"q" = "12345"
+"Q" = "12345"
+"r" = "1235"
+"R" = "1235"
+"s" = "234"
+"S" = "234"
+"t" = "2345"
+"T" = "2345"
+"u" = "136"
+"U" = "136"
+"v" = "1236"
+"V" = "1236"
+"w" = "2456"
+"W" = "2456"
+"x" = "1346"
+"X" = "1346"
+"y" = "13456"
+"Y" = "13456"
+"z" = "1356"
+"Z" = "1356"
+"1" = "1"
+"2" = "12"
+"3" = "14"
+"4" = "145"
+"5" = "15"
+"6" = "124"
+"7" = "1245"
+"8" = "125"
+"9" = "24"
+"0" = "245"
+"。" = "256"
+"、" = "56"
+"？" = "26"
+"?" = "26"
+"！" = "235"
+"!" = "235"
+"・" = "5"
+"「" = "36"
+"」" = "36"
+"『" = "56-36"
+"』" = "36-23"
+"（" = "2356"
+"）" = "2356"
+"(" = "2356"
+")" = "2356"
+"〜" = "36-36"
+"…" = "3-3-3"
+
+# ── 拗音: 拗音符 4 (45 voiced, 46 half-voiced) before the a, u or o of the row ──
+[[rule]]
+match = "きゃ"
+braille = "4-16"
+
+[[rule]]
+match = "キャ"
+braille = "4-16"
+
+[[rule]]
+match = "きゅ"
+braille = "4-146"
+
+[[rule]]
+match = "キュ"
+braille = "4-146"
+
+[[rule]]
+match = "きょ"
+braille = "4-246"
+
+[[rule]]
+match = "キョ"
+braille = "4-246"
+
+[[rule]]
+match = "しゃ"
+braille = "4-156"
+
+[[rule]]
+match = "シャ"
+braille = "4-156"
+
+[[rule]]
+match = "しゅ"
+braille = "4-1456"
+
+[[rule]]
+match = "シュ"
+braille = "4-1456"
+
+[[rule]]
+match = "しょ"
+braille = "4-2456"
+
+[[rule]]
+match = "ショ"
+braille = "4-2456"
+
+[[rule]]
+match = "ちゃ"
+braille = "4-135"
+
+[[rule]]
+match = "チャ"
+braille = "4-135"
+
+[[rule]]
+match = "ちゅ"
+braille = "4-1345"
+
+[[rule]]
+match = "チュ"
+braille = "4-1345"
+
+[[rule]]
+match = "ちょ"
+braille = "4-2345"
+
+[[rule]]
+match = "チョ"
+braille = "4-2345"
+
+[[rule]]
+match = "にゃ"
+braille = "4-13"
+
+[[rule]]
+match = "ニャ"
+braille = "4-13"
+
+[[rule]]
+match = "にゅ"
+braille = "4-134"
+
+[[rule]]
+match = "ニュ"
+braille = "4-134"
+
+[[rule]]
+match = "にょ"
+braille = "4-234"
+
+[[rule]]
+match = "ニョ"
+braille = "4-234"
+
+[[rule]]
+match = "ひゃ"
+braille = "4-136"
+
+[[rule]]
+match = "ヒャ"
+braille = "4-136"
+
+[[rule]]
+match = "ひゅ"
+braille = "4-1346"
+
+[[rule]]
+match = "ヒュ"
+braille = "4-1346"
+
+[[rule]]
+match = "ひょ"
+braille = "4-2346"
+
+[[rule]]
+match = "ヒョ"
+braille = "4-2346"
+
+[[rule]]
+match = "みゃ"
+braille = "4-1356"
+
+[[rule]]
+match = "ミャ"
+braille = "4-1356"
+
+[[rule]]
+match = "みゅ"
+braille = "4-13456"
+
+[[rule]]
+match = "ミュ"
+braille = "4-13456"
+
+[[rule]]
+match = "みょ"
+braille = "4-23456"
+
+[[rule]]
+match = "ミョ"
+braille = "4-23456"
+
+[[rule]]
+match = "りゃ"
+braille = "4-15"
+
+[[rule]]
+match = "リャ"
+braille = "4-15"
+
+[[rule]]
+match = "りゅ"
+braille = "4-145"
+
+[[rule]]
+match = "リュ"
+braille = "4-145"
+
+[[rule]]
+match = "りょ"
+braille = "4-245"
+
+[[rule]]
+match = "リョ"
+braille = "4-245"
+
+[[rule]]
+match = "ぎゃ"
+braille = "45-16"
+
+[[rule]]
+match = "ギャ"
+braille = "45-16"
+
+[[rule]]
+match = "ぎゅ"
+braille = "45-146"
+
+[[rule]]
+match = "ギュ"
+braille = "45-146"
+
+[[rule]]
+match = "ぎょ"
+braille = "45-246"
+
+[[rule]]
+match = "ギョ"
+braille = "45-246"
+
+[[rule]]
+match = "じゃ"
+braille = "45-156"
+
+[[rule]]
+match = "ジャ"
+braille = "45-156"
+
+[[rule]]
+match = "じゅ"
+braille = "45-1456"
+
+[[rule]]
+match = "ジュ"
+braille = "45-1456"
+
+[[rule]]
+match = "じょ"
+braille = "45-2456"
+
+[[rule]]
+match = "ジョ"
+braille = "45-2456"
+
+[[rule]]
+match = "ぢゃ"
+braille = "45-135"
+
+[[rule]]
+match = "ヂャ"
+braille = "45-135"
+
+[[rule]]
+match = "ぢゅ"
+braille = "45-1345"
+
+[[rule]]
+match = "ヂュ"
+braille = "45-1345"
+
+[[rule]]
+match = "ぢょ"
+braille = "45-2345"
+
+[[rule]]
+match = "ヂョ"
+braille = "45-2345"
+
+[[rule]]
+match = "びゃ"
+braille = "45-136"
+
+[[rule]]
+match = "ビャ"
+braille = "45-136"
+
+[[rule]]
+match = "びゅ"
+braille = "45-1346"
+
+[[rule]]
+match = "ビュ"
+braille = "45-1346"
+
+[[rule]]
+match = "びょ"
+braille = "45-2346"
+
+[[rule]]
+match = "ビョ"
+braille = "45-2346"
+
+[[rule]]
+match = "ぴゃ"
+braille = "46-136"
+
+[[rule]]
+match = "ピャ"
+braille = "46-136"
+
+[[rule]]
+match = "ぴゅ"
+braille = "46-1346"
+
+[[rule]]
+match = "ピュ"
+braille = "46-1346"
+
+[[rule]]
+match = "ぴょ"
+braille = "46-2346"
+
+[[rule]]
+match = "ピョ"
+braille = "46-2346"
+
+# ── 特殊音 of loanwords ──
+[[rule]]
+match = "ファ"
+braille = "26-136"
+
+[[rule]]
+match = "ふぁ"
+braille = "26-136"
+
+[[rule]]
+match = "フィ"
+braille = "26-1236"
+
+[[rule]]
+match = "ふぃ"
+braille = "26-1236"
+
+[[rule]]
+match = "フェ"
+braille = "26-12346"
+
+[[rule]]
+match = "ふぇ"
+braille = "26-12346"
+
+[[rule]]
+match = "フォ"
+braille = "26-2346"
+
+[[rule]]
+match = "ふぉ"
+braille = "26-2346"
+
+[[rule]]
+match = "ヴァ"
+braille = "256-136"
+
+[[rule]]
+match = "ゔぁ"
+braille = "256-136"
+
+[[rule]]
+match = "ヴィ"
+braille = "256-1236"
+
+[[rule]]
+match = "ゔぃ"
+braille = "256-1236"
+
+[[rule]]
+match = "ヴェ"
+braille = "256-12346"
+
+[[rule]]
+match = "ゔぇ"
+braille = "256-12346"
+
+[[rule]]
+match = "ヴォ"
+braille = "256-2346"
+
+[[rule]]
+match = "ゔぉ"
+braille = "256-2346"
+
+[[rule]]
+match = "イェ"
+braille = "4-124"
+
+[[rule]]
+match = "いぇ"
+braille = "4-124"
+
+[[rule]]
+match = "キェ"
+braille = "4-1246"
+
+[[rule]]
+match = "きぇ"
+braille = "4-1246"
+
+[[rule]]
+match = "シェ"
+braille = "4-12456"
+
+[[rule]]
+match = "しぇ"
+braille = "4-12456"
+
+[[rule]]
+match = "ジェ"
+braille = "45-12456"
+
+[[rule]]
+match = "じぇ"
+braille = "45-12456"
+
+[[rule]]
+match = "チェ"
+braille = "4-12345"
+
+[[rule]]
+match = "ちぇ"
+braille = "4-12345"
+
+[[rule]]
+match = "ニェ"
+braille = "4-1234"
+
+[[rule]]
+match = "にぇ"
+braille = "4-1234"
+
+[[rule]]
+match = "ヒェ"
+braille = "4-12346"
+
+[[rule]]
+match = "ひぇ"
+braille = "4-12346"
+
+[[rule]]
+match = "スィ"
+braille = "4-1256"
+
+[[rule]]
+match = "すぃ"
+braille = "4-1256"
+
+[[rule]]
+match = "ズィ"
+braille = "45-1256"
+
+[[rule]]
+match = "ずぃ"
+braille = "45-1256"
+
+[[rule]]
+match = "ティ"
+braille = "4-1235"
+
+[[rule]]
+match = "てぃ"
+braille = "4-1235"
+
+[[rule]]
+match = "ディ"
+braille = "45-1235"
+
+[[rule]]
+match = "でぃ"
+braille = "45-1235"
+
+[[rule]]
+match = "テュ"
+braille = "46-1345"
+
+[[rule]]
+match = "てゅ"
+braille = "46-1345"
+
+[[rule]]
+match = "デュ"
+braille = "456-1345"
+
+[[rule]]
+match = "でゅ"
+braille = "456-1345"
+
+[[rule]]
+match = "ウィ"
+braille = "26-12"
+
+[[rule]]
+match = "うぃ"
+braille = "26-12"
+
+[[rule]]
+match = "ウェ"
+braille = "26-124"
+
+[[rule]]
+match = "うぇ"
+braille = "26-124"
+
+[[rule]]
+match = "ウォ"
+braille = "26-24"
+
+[[rule]]
+match = "うぉ"
+braille = "26-24"
+
+[[rule]]
+match = "クァ"
+braille = "26-16"
+
+[[rule]]
+match = "くぁ"
+braille = "26-16"
+
+[[rule]]
+match = "クィ"
+braille = "26-126"
+
+[[rule]]
+match = "くぃ"
+braille = "26-126"
+
+[[rule]]
+match = "クェ"
+braille = "26-1246"
+
+[[rule]]
+match = "くぇ"
+braille = "26-1246"
+
+[[rule]]
+match = "クォ"
+braille = "26-246"
+
+[[rule]]
+match = "くぉ"
+braille = "26-246"
+
+[[rule]]
+match = "グァ"
+braille = "256-16"
+
+[[rule]]
+match = "ぐぁ"
+braille = "256-16"
+
+[[rule]]
+match = "ツァ"
+braille = "26-135"
+
+[[rule]]
+match = "つぁ"
+braille = "26-135"
+
+[[rule]]
+match = "ツィ"
+braille = "26-1235"
+
+[[rule]]
+match = "つぃ"
+braille = "26-1235"
+
+[[rule]]
+match = "ツェ"
+braille = "26-12345"
+
+[[rule]]
+match = "つぇ"
+braille = "26-12345"
+
+[[rule]]
+match = "ツォ"
+braille = "26-2345"
+
+[[rule]]
+match = "つぉ"
+braille = "26-2345"
+
+# ── numbers: 数符 3456; つなぎ符 36 before kana of the ア and ラ rows, which read as digits ──
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{numsep} !{digit}"
+examples = [["2026", "3456-12-245-12-124"]]
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{digit}{numsep} !{digit}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "$1"
+before = "{digit}{numsep}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1 36"
+before = "!{numsep} !{digit}"
+after = "{arow}"
+examples = [["5えん", "3456-15-36-124-356"]]
+
+# letters: 外字符 56 before a run of Latin letters
+[[rule]]
+match = "({latin}+)"
+braille = "56 $1"
+before = "!{latin}"
+examples = [["NHK", "56-6-6-1345-125-13"]]
+
+[[rule]]
+match = "あ"
+braille = "1"
+examples = [["さくら", "156-146-15"], ["がっこう", "5-16-2-246-14"], ["きょう", "4-246-14"], ["ぎゅうにゅう", "45-146-14-4-134-14"], ["ぴょん", "46-2346-356"], ["コーヒー", "246-25-1236-25"], ["ファイル", "26-136-12-145"], ["パーティー", "6-136-25-4-1235-25"], ["ありがとう。", "1-125-5-16-2345-14-256"], ["にほんご", "123-2346-356-5-246"]]
+

@@ -1,0 +1,110 @@
+# Chinese braille (国家通用盲文方案, GF 0019-2018), Mandarin. The `zh` step reads Chinese characters in pinyin
+# (data/zh, pypinyin, MIT), joins them into words (分词连写) and writes each syllable as initial, final and
+# tone with the tones the scheme leaves out; this file writes the punctuation, numbers and letters.
+# Sources: Braille Australia, "Chinese Mandarin and UEB" (2024) for the cells of the initials, finals, tones
+# and punctuation; the tone rules of the scheme. Latin letters are written as plain letters (capital sign 6).
+description = "ภาษาจีนกลาง (国家通用盲文 พร้อมเสียงวรรณยุกต์)"
+prepare = ["zh"]
+
+[classes]
+digit = "0-9"
+numsep = ",."
+latin = "A-Za-z"
+upper = "A-Z"
+lower = "a-z"
+word = "!-~¡-\uffff"
+
+[capitals]
+letter = "6"
+word = "6-6"
+upper = "upper"
+lower = "lower"
+
+[chars]
+" " = "0"
+"\u3000" = "0"
+"a" = "1"
+"b" = "12"
+"c" = "14"
+"d" = "145"
+"e" = "15"
+"f" = "124"
+"g" = "1245"
+"h" = "125"
+"i" = "24"
+"j" = "245"
+"k" = "13"
+"l" = "123"
+"m" = "134"
+"n" = "1345"
+"o" = "135"
+"p" = "1234"
+"q" = "12345"
+"r" = "1235"
+"s" = "234"
+"t" = "2345"
+"u" = "136"
+"v" = "1236"
+"w" = "2456"
+"x" = "1346"
+"y" = "13456"
+"z" = "1356"
+"1" = "1"
+"2" = "12"
+"3" = "14"
+"4" = "145"
+"5" = "15"
+"6" = "124"
+"7" = "1245"
+"8" = "125"
+"9" = "24"
+"0" = "245"
+"，" = "5"
+"," = "5"
+"、" = "4"
+"；" = "56"
+";" = "56"
+"：" = "36"
+":" = "36"
+"。" = "5-23"
+"？" = "5-3"
+"?" = "5-3"
+"！" = "56-2"
+"!" = "56-2"
+"“" = "45"
+"”" = "45"
+"‘" = "45-45"
+"’" = "45-45"
+"（" = "56-3"
+"(" = "56-3"
+"）" = "6-23"
+")" = "6-23"
+"【" = "56-23"
+"】" = "56-23"
+"《" = "5-36"
+"》" = "36-2"
+"…" = "5"
+"—" = "6-36"
+"-" = "36"
+"·" = "5"
+
+[[rule]]
+match = "……"
+braille = "5-5-5"
+examples = [["我们的中国。", "135-134-356-145-0-34-256-1-1245-135-2-5-23"], ["你好！", "1345-24-3-125-235-3-56-2"], ["银行", "126-2-125-236"], ["一个人", "24-1245-26-0-245-356"], ["他说：“我爱北京。”", "2345-35-1-0-156-135-1-36-45-135-0-246-0-12-2346-3-1245-16-1-5-23-45"], ["学习汉语", "125-23456-2-125-24-2-0-125-1236-23-346-3"], ["等等……", "145-3456-3-145-3456-3-5-5-5"]]
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{numsep} !{digit}"
+examples = [["2026年", "3456-12-245-12-124-0-1345-146"]]
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{digit}{numsep} !{digit}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "$1"
+before = "{digit}{numsep}"

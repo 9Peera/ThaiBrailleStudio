@@ -1,0 +1,6 @@
+# Vietnamese braille, uncontracted (grade 0).
+# Sources: the letters as in Vietnamese braille (French braille base, đ = 2346 since 2009); the tone letters,
+# numbers, capital signs, letter sign and punctuation from Sao Mai Center for the Blind, "Rules and Guidelines
+# for Vietnamese Braille Grade 0 Uncontracted" (saomaicenter.org).
+description = "ภาษาเวียดนาม ไม่ย่อ (Vietnamese grade 0)"
+include = ["vi/chars"]

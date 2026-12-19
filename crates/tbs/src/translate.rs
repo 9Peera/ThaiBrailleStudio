@@ -39,7 +39,13 @@ impl RuleSet {
     /// refer to the text as given.
     pub fn translate(&self, text: &str) -> Translation {
         let orig: Vec<char> = text.chars().collect();
-        let (norm, map) = crate::normalize::normalize(&orig);
+        let (mut norm, mut map) = crate::normalize::normalize(&orig);
+        // the language's own preparation (tones of Vietnamese, Korean syllables in letters, …)
+        for step in &self.prepare {
+            let (next, m) = crate::langs::prepare(step, &norm);
+            map = m.into_iter().map(|i| if i < map.len() { map[i] } else { orig.len() }).collect();
+            norm = next;
+        }
         if norm == orig { return self.translate_raw(text); }
         let mut t = self.translate_raw(&norm.iter().collect::<String>());
         let back = |p: usize, end: bool| -> usize {
@@ -281,6 +287,13 @@ impl RuleSet {
                     }
                     prev_len = end - pos;
                     pos = end;
+                }
+                // a braille cell in the text (written by a prepare step, or typed) is itself
+                None if ('\u{2801}'..='\u{28FF}').contains(&text[pos]) => {
+                    out.cells.push(text[pos]);
+                    out.sources.push((pos, pos + 1));
+                    pos += 1;
+                    prev_len = 1;
                 }
                 None => {
                     for ch in placeholder(text[pos]).chars() {

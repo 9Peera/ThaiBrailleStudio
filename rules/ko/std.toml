@@ -1,0 +1,702 @@
+# Korean braille (한국 점자), from 한국 점자 규정 (문화체육관광부 고시 제2024-0005호): initial consonants
+# (제1항, ㅇ not written), tense consonants with the 된소리표 6, finals (제3–4항), vowels (제6–7항), the
+# abbreviations of syllables (약자, 제13–17항) and of words (약어, 제18항), the separator 36 (제11–12항),
+# numbers (제40–44항) and punctuation (제49항). Korean braille uses these abbreviations as standard.
+description = "ภาษาเกาหลี (한국 점자 ตามมาตรฐาน 2024)"
+prepare = ["hangul"]
+
+[classes]
+initial = "\u1100-\u1112"
+vowel = "\u1161-\u1175"
+final = "\u11a8-\u11c2"
+ieung = "\u110b"
+yawu = "\u1163\u116a\u116e\u116f"
+sjc = "\u1109\u110a\u110c\u110d\u110e"
+digit = "0-9"
+numsep = ",."
+hangul = "\u1100-\u11ff\uac00-\ud7a3"
+numconfuse = "\u1102\u1103\u1106\u110f\u1110\u1111\u1112"
+upper = "A-Z"
+lower = "a-z"
+latin = "A-Za-z"
+word = "!-~¡-\uffff"
+
+[capitals]
+letter = "6"
+word = "6-6"
+upper = "upper"
+lower = "lower"
+caseless = "hangul"
+before_caps = "356"
+
+[chars]
+" " = "0"
+"ᄀ" = "4"
+"ᄂ" = "14"
+"ᄃ" = "24"
+"ᄅ" = "5"
+"ᄆ" = "15"
+"ᄇ" = "45"
+"ᄉ" = "6"
+"ᄌ" = "46"
+"ᄎ" = "56"
+"ᄏ" = "124"
+"ᄐ" = "125"
+"ᄑ" = "145"
+"ᄒ" = "245"
+"ᄁ" = "6-4"
+"ᄄ" = "6-24"
+"ᄈ" = "6-45"
+"ᄊ" = "6-6"
+"ᄍ" = "6-46"
+"ᅡ" = "126"
+"ᅢ" = "1235"
+"ᅣ" = "345"
+"ᅤ" = "345-1235"
+"ᅥ" = "234"
+"ᅦ" = "1345"
+"ᅧ" = "156"
+"ᅨ" = "34"
+"ᅩ" = "136"
+"ᅪ" = "1236"
+"ᅫ" = "1236-1235"
+"ᅬ" = "13456"
+"ᅭ" = "346"
+"ᅮ" = "134"
+"ᅯ" = "1234"
+"ᅰ" = "1234-1235"
+"ᅱ" = "134-1235"
+"ᅲ" = "146"
+"ᅳ" = "246"
+"ᅴ" = "2456"
+"ᅵ" = "135"
+"ᆨ" = "1"
+"ᆫ" = "25"
+"ᆮ" = "35"
+"ᆯ" = "2"
+"ᆷ" = "26"
+"ᆸ" = "12"
+"ᆺ" = "3"
+"ᆼ" = "2356"
+"ᆽ" = "13"
+"ᆾ" = "23"
+"ᆿ" = "235"
+"ᇀ" = "236"
+"ᇁ" = "256"
+"ᇂ" = "356"
+"ᆩ" = "1-1"
+"ᆻ" = "34"
+"ᆪ" = "1-3"
+"ᆬ" = "25-13"
+"ᆭ" = "25-356"
+"ᆰ" = "2-1"
+"ᆱ" = "2-26"
+"ᆲ" = "2-12"
+"ᆳ" = "2-3"
+"ᆴ" = "2-236"
+"ᆵ" = "2-256"
+"ᆶ" = "2-356"
+"ᆹ" = "12-3"
+"a" = "1"
+"A" = "1"
+"b" = "12"
+"B" = "12"
+"c" = "14"
+"C" = "14"
+"d" = "145"
+"D" = "145"
+"e" = "15"
+"E" = "15"
+"f" = "124"
+"F" = "124"
+"g" = "1245"
+"G" = "1245"
+"h" = "125"
+"H" = "125"
+"i" = "24"
+"I" = "24"
+"j" = "245"
+"J" = "245"
+"k" = "13"
+"K" = "13"
+"l" = "123"
+"L" = "123"
+"m" = "134"
+"M" = "134"
+"n" = "1345"
+"N" = "1345"
+"o" = "135"
+"O" = "135"
+"p" = "1234"
+"P" = "1234"
+"q" = "12345"
+"Q" = "12345"
+"r" = "1235"
+"R" = "1235"
+"s" = "234"
+"S" = "234"
+"t" = "2345"
+"T" = "2345"
+"u" = "136"
+"U" = "136"
+"v" = "1236"
+"V" = "1236"
+"w" = "2456"
+"W" = "2456"
+"x" = "1346"
+"X" = "1346"
+"y" = "13456"
+"Y" = "13456"
+"z" = "1356"
+"Z" = "1356"
+"1" = "1"
+"2" = "12"
+"3" = "14"
+"4" = "145"
+"5" = "15"
+"6" = "124"
+"7" = "1245"
+"8" = "125"
+"9" = "24"
+"0" = "245"
+"." = "256"
+"?" = "236"
+"!" = "235"
+"," = "5"
+"·" = "5-23"
+":" = "5-2"
+"/" = "456-34"
+"…" = "6-6-6"
+"“" = "236"
+"”" = "356"
+"‘" = "6-236"
+"’" = "356-3"
+"(" = "236-3"
+")" = "6-356"
+"{" = "236-2"
+"}" = "5-356"
+"[" = "236-23"
+"]" = "56-356"
+"『" = "56-236"
+"』" = "356-23"
+"「" = "5-236"
+"」" = "356-2"
+"《" = "56-2356"
+"》" = "2356-23"
+"〈" = "5-2356"
+"〉" = "2356-2"
+"—" = "36-36"
+"-" = "36"
+"~" = "4-35"
+
+# initial ㅇ is not written (제1항 다만)
+[[rule]]
+match = "\u110b"
+braille = ""
+examples = [["아버지", "126-45-234-46-135"], ["어머니", "234-15-234-14-135"]]
+
+# ── 약자 of syllables (제13항): 가 사 always; 나 다 마 바 자 카 타 파 하 not when a vowel follows (제14항) ──
+[[rule]]
+match = "ᄀ\u1161"
+braille = "1246"
+examples = [["가위", "1246-134-1235"], ["강산", "1246-2356-123-25"]]
+
+[[rule]]
+match = "ᄁ\u1161"
+braille = "6-1246"
+
+[[rule]]
+match = "ᄂ\u1161"
+braille = "14"
+after = "!{ieung}"
+examples = [["나무", "14-15-134"], ["나이", "14-126-135"], ["낮잠", "14-13-46-26"]]
+
+[[rule]]
+match = "ᄃ\u1161"
+braille = "24"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄄ\u1161"
+braille = "6-24"
+after = "!{ieung}"
+
+[[rule]]
+match = "ᄆ\u1161"
+braille = "15"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄇ\u1161"
+braille = "45"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄈ\u1161"
+braille = "6-45"
+after = "!{ieung}"
+
+[[rule]]
+match = "ᄉ\u1161"
+braille = "123"
+
+
+[[rule]]
+match = "ᄊ\u1161"
+braille = "6-123"
+
+[[rule]]
+match = "ᄌ\u1161"
+braille = "46"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄍ\u1161"
+braille = "6-46"
+after = "!{ieung}"
+
+[[rule]]
+match = "ᄏ\u1161"
+braille = "124"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄐ\u1161"
+braille = "125"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄑ\u1161"
+braille = "145"
+after = "!{ieung}"
+
+
+[[rule]]
+match = "ᄒ\u1161"
+braille = "245"
+after = "!{ieung}"
+examples = [["하나", "245-14"]]
+
+# ── 약자 of a vowel with its final (제15항), after any initial ──
+[[rule]]
+match = "ᅥᆨ"
+braille = "1456"
+examples = [["덕망", "24-1456-15-2356"]]
+
+[[rule]]
+match = "ᅥᆫ"
+braille = "23456"
+examples = [["건전", "4-23456-46-23456"]]
+
+[[rule]]
+match = "ᅥᆯ"
+braille = "2345"
+
+
+[[rule]]
+match = "ᅧᆫ"
+braille = "16"
+
+
+[[rule]]
+match = "ᅧᆯ"
+braille = "1256"
+
+
+[[rule]]
+match = "ᅧᆼ"
+braille = "12456"
+
+
+[[rule]]
+match = "ᅩᆨ"
+braille = "1346"
+
+
+[[rule]]
+match = "ᅩᆫ"
+braille = "12356"
+
+
+[[rule]]
+match = "ᅩᆼ"
+braille = "123456"
+
+
+[[rule]]
+match = "ᅮᆫ"
+braille = "1245"
+examples = [["운동", "1245-24-123456"]]
+
+[[rule]]
+match = "ᅮᆯ"
+braille = "12346"
+
+
+[[rule]]
+match = "ᅳᆫ"
+braille = "1356"
+
+
+[[rule]]
+match = "ᅳᆯ"
+braille = "2346"
+examples = [["을", "2346"]]
+
+[[rule]]
+match = "ᅵᆫ"
+braille = "12345"
+examples = [["인사", "12345-123"]]
+
+# a compound or double final after a vowel: the abbreviation of the vowel with its first part, then the second (제15항)
+[[rule]]
+match = "ᅥᆩ"
+braille = "1456-1"
+examples = [["꺾다", "6-4-1456-1-24"]]
+
+[[rule]]
+match = "ᅥᆪ"
+braille = "1456-3"
+examples = [["넋", "14-1456-3"]]
+
+[[rule]]
+match = "ᅥᆬ"
+braille = "23456-13"
+examples = [["얹다", "23456-13-24"]]
+
+[[rule]]
+match = "ᅥᆭ"
+braille = "23456-356"
+
+
+[[rule]]
+match = "ᅥᆰ"
+braille = "2345-1"
+examples = [["얽다", "2345-1-24"]]
+
+[[rule]]
+match = "ᅥᆱ"
+braille = "2345-26"
+
+
+[[rule]]
+match = "ᅥᆲ"
+braille = "2345-12"
+examples = [["넓다", "14-2345-12-24"], ["젊다", "46-2345-26-24"]]
+
+[[rule]]
+match = "ᅥᆳ"
+braille = "2345-3"
+
+
+[[rule]]
+match = "ᅥᆴ"
+braille = "2345-236"
+
+
+[[rule]]
+match = "ᅥᆵ"
+braille = "2345-256"
+
+
+[[rule]]
+match = "ᅥᆶ"
+braille = "2345-356"
+
+
+[[rule]]
+match = "ᅧᆬ"
+braille = "16-13"
+
+
+[[rule]]
+match = "ᅧᆭ"
+braille = "16-356"
+
+
+[[rule]]
+match = "ᅧᆰ"
+braille = "1256-1"
+
+
+[[rule]]
+match = "ᅧᆱ"
+braille = "1256-26"
+
+
+[[rule]]
+match = "ᅧᆲ"
+braille = "1256-12"
+
+
+[[rule]]
+match = "ᅧᆳ"
+braille = "1256-3"
+
+
+[[rule]]
+match = "ᅧᆴ"
+braille = "1256-236"
+
+
+[[rule]]
+match = "ᅧᆵ"
+braille = "1256-256"
+
+
+[[rule]]
+match = "ᅧᆶ"
+braille = "1256-356"
+
+
+[[rule]]
+match = "ᅩᆩ"
+braille = "1346-1"
+
+
+[[rule]]
+match = "ᅩᆪ"
+braille = "1346-3"
+
+
+[[rule]]
+match = "ᅩᆬ"
+braille = "12356-13"
+
+
+[[rule]]
+match = "ᅩᆭ"
+braille = "12356-356"
+
+
+[[rule]]
+match = "ᅮᆬ"
+braille = "1245-13"
+
+
+[[rule]]
+match = "ᅮᆭ"
+braille = "1245-356"
+
+
+[[rule]]
+match = "ᅮᆰ"
+braille = "12346-1"
+
+
+[[rule]]
+match = "ᅮᆱ"
+braille = "12346-26"
+
+
+[[rule]]
+match = "ᅮᆲ"
+braille = "12346-12"
+
+
+[[rule]]
+match = "ᅮᆳ"
+braille = "12346-3"
+
+
+[[rule]]
+match = "ᅮᆴ"
+braille = "12346-236"
+
+
+[[rule]]
+match = "ᅮᆵ"
+braille = "12346-256"
+
+
+[[rule]]
+match = "ᅮᆶ"
+braille = "12346-356"
+
+
+[[rule]]
+match = "ᅳᆬ"
+braille = "1356-13"
+
+
+[[rule]]
+match = "ᅳᆭ"
+braille = "1356-356"
+
+
+[[rule]]
+match = "ᅳᆰ"
+braille = "2346-1"
+
+
+[[rule]]
+match = "ᅳᆱ"
+braille = "2346-26"
+
+
+[[rule]]
+match = "ᅳᆲ"
+braille = "2346-12"
+
+
+[[rule]]
+match = "ᅳᆳ"
+braille = "2346-3"
+
+
+[[rule]]
+match = "ᅳᆴ"
+braille = "2346-236"
+
+
+[[rule]]
+match = "ᅳᆵ"
+braille = "2346-256"
+
+
+[[rule]]
+match = "ᅳᆶ"
+braille = "2346-356"
+
+
+[[rule]]
+match = "ᅵᆬ"
+braille = "12345-13"
+
+
+[[rule]]
+match = "ᅵᆭ"
+braille = "12345-356"
+
+
+# 것 (제15항), 껏
+[[rule]]
+match = "\u1100\u1165\u11ba"
+braille = "456-234"
+examples = [["것", "456-234"]]
+
+[[rule]]
+match = "\u1101\u1165\u11ba"
+braille = "6-456-234"
+
+# 성 썽 정 쩡 청: the 영 abbreviation after ㅅ ㅆ ㅈ ㅉ ㅊ (제17항)
+[[rule]]
+match = "({sjc})\u1165\u11bc"
+braille = "$1 12456"
+examples = [["성", "6-12456"], ["정", "46-12456"], ["청", "56-12456"]]
+
+# 예 after a syllable ending in a vowel, 애 after ㅑ ㅘ ㅜ ㅝ: the separator 36 (제11–12항)
+[[rule]]
+match = "\u110b\u1168"
+braille = "36-34"
+before = "{vowel}"
+examples = [["아예", "126-36-34"]]
+
+[[rule]]
+match = "\u110b\u1162"
+braille = "36-1235"
+before = "{yawu}"
+examples = [["구애", "4-134-36-1235"]]
+
+# ── 약어 of words (제18항), as whole words or at the start of a word ──
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1162\u1109\u1165"
+braille = "1-234"
+before = "!{hangul}"
+
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1165\u1102\u1161"
+braille = "1-14"
+before = "!{hangul}"
+
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1165\u1106\u1167\u11ab"
+braille = "1-25"
+before = "!{hangul}"
+
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1165\u1106\u1173\u1105\u1169"
+braille = "1-26"
+before = "!{hangul}"
+
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1165\u11ab\u1103\u1166"
+braille = "1-1345"
+before = "!{hangul}"
+
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1175\u1100\u1169"
+braille = "1-136"
+before = "!{hangul}"
+examples = [["그리고 나서", "1-136-0-14-6-234"]]
+
+[[rule]]
+match = "\u1100\u1173\u1105\u1175\u1112\u1161\u110b\u1167"
+braille = "1-156"
+before = "!{hangul}"
+
+
+# ── numbers: the number sign 3456 (제40항); ㄴ ㄷ ㅁ ㅋ ㅌ ㅍ ㅎ and 운 after a number with a space (제44항) ──
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{numsep} !{digit}"
+examples = [["2026년", "3456-12-245-12-124-0-14-16"]]
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{digit}{numsep} !{digit}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "$1"
+before = "{digit}{numsep}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1 0"
+before = "!{numsep} !{digit}"
+after = "{numconfuse}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1 0"
+before = "!{numsep} !{digit}"
+after = "\u110b\u116e\u11ab"
+
+# English (로마자) inside Korean: the 로마자표 356 before, the 로마자 종료표 256 after (부록, 제69항)
+[[rule]]
+match = "({latin}+)"
+braille = "356 $1 256"
+before = "!{latin}"
+after = "!{latin}"
+examples = [["KBS 뉴스", "356-6-6-13-12-234-256-0-14-146-6-246"]]
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "!{word}"
+
+[[rule]]
+match = "\""
+braille = "356"
+before = "{word}"
+
+[[rule]]
+match = "\u1112\u1161\u11ab"
+braille = "245-25"
+examples = [["한국 점자", "245-25-4-134-1-0-46-234-26-46"], ["안녕하세요.", "126-25-14-12456-245-6-1345-346-256"], ["성공", "6-12456-4-123456"], ["까치", "6-1246-56-135"], ["나이", "14-126-135"], ["없다", "234-12-3-24"], ["사랑", "123-5-126-2356"]]
+

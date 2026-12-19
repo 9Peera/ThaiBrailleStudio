@@ -94,6 +94,9 @@ struct RuleFile {
     /// Braille music (see music.rs).
     #[serde(default)]
     music: Option<FileMusic>,
+    /// Steps that prepare the text for the rules (see langs.rs): "vi-tones", "hangul", "zh-pinyin".
+    #[serde(default)]
+    prepare: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -318,6 +321,8 @@ pub struct RuleSet {
     pub(crate) math: Option<crate::nemeth::Nemeth>,
     /// Braille music (see music.rs).
     pub(crate) music: Option<crate::music::MusicConf>,
+    /// Steps that prepare the text before the rules (langs.rs), in order.
+    pub(crate) prepare: Vec<String>,
 }
 
 impl RuleSet {
@@ -448,6 +453,10 @@ impl RuleSet {
                     let _ = &e.note;
                 }
             }
+        }
+        for p in &file.prepare {
+            if !crate::langs::STEPS.contains(&p.as_str()) { return err(format!("{name}: prepare {p:?}: {}", crate::langs::STEPS.join(", "))) }
+            if !self.prepare.contains(p) { self.prepare.push(p.clone()); }
         }
         if let Some(w) = &file.words {
             self.words = Some(WordBounds { lead: CharClass::parse(&w.lead), trail: CharClass::parse(&w.trail), space: CharClass::parse(&w.space) });

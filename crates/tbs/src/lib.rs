@@ -13,6 +13,8 @@ pub mod capitals;
 pub mod corrections;
 pub mod backup;
 pub mod goto;
+pub mod langs;
+pub mod zh;
 pub mod pictures;
 pub mod update;
 pub mod document;
