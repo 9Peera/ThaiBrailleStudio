@@ -60,7 +60,39 @@ fn ko_letter(c: char) -> Option<char> {
 /// An old vowel letter on its own is written without the 온표 (제25항: ㆍ 5-3456).
 fn ko_old_vowel(c: char) -> bool { ('\u{3187}'..='\u{318E}').contains(&c) }
 
+/// Hanyang PUA characters (old Hangul of HWP documents) as Unicode jamo (data/ko, from hypua2jamo, LGPLv3+).
+fn hypua(c: char) -> Option<&'static [char]> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static T: OnceLock<HashMap<char, Vec<char>>> = OnceLock::new();
+    if !('\u{E0BC}'..='\u{F8F7}').contains(&c) { return None }
+    T.get_or_init(|| {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&include_bytes!("../../../data/ko/hypua.tsv.gz")[..]), &mut text);
+        text.lines().filter_map(|l| {
+            let (k, v) = l.split_once('\t')?;
+            let k = char::from_u32(u32::from_str_radix(k, 16).ok()?)?;
+            let v: Vec<char> = v.split(' ').filter_map(|x| char::from_u32(u32::from_str_radix(x, 16).ok()?)).collect();
+            Some((k, v))
+        }).collect()
+    }).get(&c).map(Vec::as_slice)
+}
+
 fn hangul(text: &[char]) -> (Vec<char>, Vec<usize>) {
+    // old Hangul typed as Hanyang PUA characters: as Unicode jamo first, each pointing at its character
+    if text.iter().any(|&c| hypua(c).is_some()) {
+        let mut t = vec![];
+        let mut m0 = vec![];
+        for (i, &c) in text.iter().enumerate() {
+            match hypua(c) { Some(j) => { t.extend_from_slice(j); m0.extend(std::iter::repeat(i).take(j.len())); } None => { t.push(c); m0.push(i); } }
+        }
+        let (out, map) = hangul_jamo(&t);
+        return (out, map.into_iter().map(|k| m0.get(k).copied().unwrap_or(text.len())).collect());
+    }
+    hangul_jamo(text)
+}
+
+fn hangul_jamo(text: &[char]) -> (Vec<char>, Vec<usize>) {
     // a syllable, a letter of a syllable written in jamo, or a Chinese character (洪ㄱ字, 烽火ㅣ: 제23항, 제26항)
     let syllable = |c: Option<&char>| c.is_some_and(|c| ('\u{AC00}'..='\u{D7A3}').contains(c) || ('\u{1100}'..='\u{11FF}').contains(c)
         || ('\u{A960}'..='\u{A97F}').contains(c) || ('\u{D7B0}'..='\u{D7FF}').contains(c) || ('\u{4E00}'..='\u{9FFF}').contains(c) || ('\u{3400}'..='\u{4DBF}').contains(c));
@@ -204,6 +236,8 @@ mod tests {
         assert_eq!(h("ㅿ"), "=\u{11eb}");
         assert_eq!(h("ㆍ"), "\u{119e}");
         assert_eq!(h("\u{111b}"), "=\u{111b}");
+        // a Hanyang PUA character: ᄔᆞ
+        assert_eq!(hangul(&['\u{e2c9}']).0, vec!['\u{1114}', '\u{119e}']);
         assert!(h("洪ㄱ字").contains("_\u{11a8}"));
     }
     #[test]
