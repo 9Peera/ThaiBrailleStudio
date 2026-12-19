@@ -15,6 +15,7 @@ pub mod backup;
 pub mod goto;
 pub mod langs;
 pub mod zh;
+pub mod simbraille;
 pub mod pictures;
 pub mod update;
 pub mod document;

@@ -136,6 +136,20 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
     }).await.map_err(|e| e.to_string())?
 }
 
+// ───────── simulated braille ─────────
+
+/// Braille pages drawn as dots (ซิมเบรลล์) for the screen or an ordinary printer: the settings' layout, size
+/// and dot places unless given (`layout`, `scale`, `shadow`); `print` holds the print of each line.
+#[tauri::command]
+fn simbraille(pages: Vec<Vec<String>>, labels: Vec<String>, print: Option<Vec<Vec<String>>>, title: String, layout: Option<String>, scale: Option<f64>, shadow: Option<bool>) -> String {
+    let s = Settings::load();
+    let mut o = s.simbraille();
+    if let Some(l) = layout { o.layout = tbs::simbraille::Layout::parse(&l); }
+    if let Some(k) = scale { o.scale = k.clamp(0.5, 6.0); }
+    if let Some(b) = shadow { o.shadow = b; }
+    tbs::simbraille::body(&title, &labels, &pages, print.as_deref(), &o)
+}
+
 // ───────── back-translation ─────────
 
 /// Each braille line as print (for the view with print under the braille, and the editor's F6).
@@ -996,7 +1010,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, update_check, update_skip, update_install, quit, open_release_page, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, update_check, update_skip, update_install, quit, open_release_page, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, simbraille, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

@@ -88,6 +88,11 @@ pub struct Settings {
     pub pictures: String,
     /// The size of braille on paper: "standard", "small" or "jumbo" (paper::DotSize).
     pub dot_size: String,
+    /// Simulated braille (simbraille.rs) on an ordinary printer and on screen: "braille", "under" or
+    /// "beside"; times the real size; the empty places of a cell drawn faintly.
+    pub sim_layout: String,
+    pub sim_scale: f64,
+    pub sim_shadow: bool,
     /// The height of graphic dots drawn through a driver: "high", "medium" or "low" (embossers that emboss
     /// shades as heights, such as ViewPlus).
     pub dot_height: String,
@@ -100,6 +105,19 @@ pub struct Settings {
     pub approver: bool,
 }
 
+impl Settings {
+    /// The options of simulated braille (simbraille.rs) from these settings.
+    pub fn simbraille(&self) -> crate::simbraille::Options {
+        crate::simbraille::Options {
+            layout: crate::simbraille::Layout::parse(&self.sim_layout),
+            scale: if self.sim_scale > 0.0 { self.sim_scale.clamp(0.5, 6.0) } else { 1.0 },
+            shadow: self.sim_shadow,
+            geometry: crate::paper::DotSize::parse(&self.dot_size).geometry(),
+            print_pt: 11.0,
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -107,7 +125,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), dot_height: "high".into(), check_updates: true, update_checked: String::new(), skip_version: String::new(), user_name: String::new(), approver: false,
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), sim_layout: "under".into(), sim_scale: 1.0, sim_shadow: true, dot_height: "high".into(), check_updates: true, update_checked: String::new(), skip_version: String::new(), user_name: String::new(), approver: false,
         }
     }
 }

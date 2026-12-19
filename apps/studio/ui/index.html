@@ -18,7 +18,7 @@
       <button id="settings" type="button" aria-keyshortcuts="Control+Comma">ตั้งค่า… <kbd>Ctrl+,</kbd></button>
       <button id="editor-open" type="button" aria-keyshortcuts="Control+E">แก้ไขอักษรเบรลล์ <kbd>Ctrl+E</kbd></button>
       <button id="back" type="button" aria-keyshortcuts="Control+T">แปลกลับเป็นตัวพิมพ์… <kbd>Ctrl+T</kbd></button>
-      <button id="ink" type="button" aria-keyshortcuts="Control+Shift+P">พิมพ์กระดาษธรรมดา… <kbd>Ctrl+Shift+P</kbd></button>
+      <button id="ink" type="button" aria-keyshortcuts="Control+Shift+P">พิมพ์ซิมเบรลล์… <kbd>Ctrl+Shift+P</kbd></button>
       <button id="batch" type="button" aria-keyshortcuts="Control+Shift+O">แปลทั้งโฟลเดอร์… <kbd>Ctrl+Shift+O</kbd></button>
       <button id="words" type="button" aria-keyshortcuts="Control+Shift+K">คำแก้… <kbd>Ctrl+Shift+K</kbd></button>
       <button id="update" type="button" hidden>มีรุ่นใหม่…</button>
@@ -30,6 +30,16 @@
     <label class="check"><input id="thai-music" type="checkbox"> ไฟล์ข้อความนี้เป็นโน้ตไทย (ด ร ม ฟ ซ ล ท)</label>
     <label class="check"><input id="show-dots" type="checkbox"> แสดงเป็นเลขจุด</label>
     <label class="check"><input id="dual" type="checkbox" aria-keyshortcuts="F9"> ตัวพิมพ์ใต้บรรทัด (F9)</label>
+    <label class="check"><input id="sim-view" type="checkbox"> แสดงเป็นจุด (ซิมเบรลล์)</label>
+    <label class="inline">ขนาดบนจอ
+      <select id="view-size">
+        <option value="1">เล็ก</option>
+        <option value="1.5" selected>ปกติ</option>
+        <option value="2">ใหญ่</option>
+        <option value="3">ใหญ่มาก</option>
+        <option value="4">ใหญ่พิเศษ</option>
+      </select>
+    </label>
     <span id="area" class="muted"></span>
   </div>
 
@@ -56,7 +66,7 @@
     <p id="ed-said" class="visually-hidden" aria-live="assertive"></p>
   </section>
 
-  <!-- plain paper: braille dots with the print under each line (only this is printed) -->
+  <!-- plain paper: simulated braille (only this is printed) -->
   <section id="ink-sheet" aria-hidden="true"></section>
 
   <!-- a new version -->
@@ -189,6 +199,36 @@
         <button type="button" id="back-save">บันทึกเป็นไฟล์ข้อความ…</button>
         <button type="button" id="back-copy">คัดลอก</button>
         <button type="button" id="back-remember">จำการเลือกคำเหล่านี้</button>
+        <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- simulated braille on an ordinary printer -->
+  <dialog id="sim-dialog" aria-labelledby="sim-title">
+    <form method="dialog" id="sim-form">
+      <h2 id="sim-title">พิมพ์ซิมเบรลล์ (กระดาษธรรมดา)</h2>
+      <p class="muted">จุดอักษรเบรลล์วาดเป็นวงกลมดำสำหรับครู ผู้ปกครอง และผู้ตรวจที่อ่านด้วยตา</p>
+      <fieldset>
+        <legend>รูปแบบ</legend>
+        <label class="check"><input type="radio" name="sim-layout" value="braille"> อักษรเบรลล์อย่างเดียว</label>
+        <label class="check"><input type="radio" name="sim-layout" value="under" checked> อักษรเบรลล์และตัวพิมพ์ใต้บรรทัด</label>
+        <label class="check"><input type="radio" name="sim-layout" value="beside"> อักษรเบรลล์และตัวพิมพ์ข้างกัน</label>
+      </fieldset>
+      <label>ขนาดจุด
+        <select id="sim-scale">
+          <option value="1">เท่าของจริง</option>
+          <option value="1.5">1.5 เท่า</option>
+          <option value="2">2 เท่า</option>
+          <option value="3">3 เท่า</option>
+          <option value="4">4 เท่า</option>
+        </select>
+      </label>
+      <label class="check"><input id="sim-shadow" type="checkbox" checked> แสดงตำแหน่งจุดที่ว่างเป็นจุดจาง (นับจุดได้ง่าย)</label>
+      <p id="sim-status" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button type="button" id="sim-print">พิมพ์…</button>
+        <button type="button" id="sim-save">บันทึกเป็นไฟล์ HTML…</button>
         <button value="close">ปิด</button>
       </div>
     </form>

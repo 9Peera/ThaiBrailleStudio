@@ -60,6 +60,7 @@ Notepad++, Notepad และ NVDA: [docs/notepad-nvda.md](docs/notepad-nvda.md)
 ภาพนูน ภาพใน Word และขนาดจุดอักษรเบรลล์: [docs/tactile.md](docs/tactile.md)
 รุ่นใหม่ของโปรแกรม: [docs/update.md](docs/update.md)
 ภาษาลาว เวียดนาม จีน ญี่ปุ่น เกาหลี: [docs/languages.md](docs/languages.md)
+ซิมเบรลล์ (จุดบนจอหลายขนาด พิมพ์กระดาษธรรมดา อักษรเบรลล์อย่างเดียวหรือคู่ตัวพิมพ์): [docs/simbraille.md](docs/simbraille.md)
 
 ตัวแก้ไขอักษรเบรลล์ 6 จุด (Ctrl+E), ตัวพิมพ์ใต้บรรทัด (F9) และแปลกลับ (Ctrl+T): [docs/editor.md](docs/editor.md)
 

@@ -97,7 +97,7 @@ fn main() {
             // tbs layout <rules> <text file> [--paper id] [--cells n --lines n] [--page-numbers topleft|topright|bottomright|none]
             //            [--print-pages corner|line|both|none] [--running-head text] [--original] [--notes paragraph|chapter|end|inline]
             //            [--tables auto|columns|listed] [--cover --contents --volume-pages n --title t --author a]
-            //            [--brf | --pef] [-o file]
+            //            [--brf | --pef | --sim braille|under|beside [--scale n] [--no-shadow]] [-o file]
             use tbs::format::*;
             let set = load(&args[1]);
             let path = &args[2];
@@ -133,6 +133,24 @@ fn main() {
             let f = layout(&set, words.as_ref().unwrap_or(&set), &text, &p, &graphics);
             for c in &f.checks { eprintln!("ตรวจ: {}{}", if c.page.is_empty() { String::new() } else { format!("[{}] ", c.page) }, c.what); }
             if !f.report.is_empty() { eprintln!("จัดรูปแบบ: {}", f.report); }
+            if let Some(l) = opt("--sim") {
+                // simulated braille (ซิมเบรลล์) as an HTML file to print on an ordinary printer:
+                // --sim braille|under|beside [--scale n] [--no-shadow] [--dot-size standard|small|jumbo]
+                let mut o = tbs::simbraille::Options { layout: tbs::simbraille::Layout::parse(&l), shadow: !flag("--no-shadow"), ..Default::default() };
+                if let Some(k) = opt("--scale").and_then(|x| x.parse().ok()) { o.scale = k; }
+                if let Some(d) = opt("--dot-size") { o.geometry = tbs::paper::DotSize::parse(&d).geometry(); }
+                let pages: Vec<Vec<String>> = f.pages.iter().map(|pg| pg.lines.clone()).collect();
+                let labels: Vec<String> = f.pages.iter().map(|pg| pg.label.clone()).collect();
+                let print: Option<Vec<Vec<String>>> = if o.layout == tbs::simbraille::Layout::Braille { None } else {
+                    let b = tbs::back::Back::of(&args[1]).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+                    let (mut en, mut r, mut k) = (false, tbs::back::Read::default(), 0);
+                    Some(pages.iter().map(|pg| pg.iter().map(|l| { k += 1; b.line(l.trim_matches('\u{2800}'), k - 1, &mut en, &mut r) }).collect()).collect())
+                };
+                let title = opt("--title").unwrap_or_else(|| std::path::Path::new(path).file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default());
+                let html = tbs::simbraille::document(&title, &labels, &pages, print.as_deref(), &o);
+                match opt("-o") { Some(o) => std::fs::write(&o, html).unwrap(), None => { let _ = std::io::stdout().lock().write_all(html.as_bytes()); } }
+                return;
+            }
             let out = if flag("--brf") { to_brf(&f.pages) } else if flag("--pef") { to_pef(&f, p.cells, p.lines, &p.book.title, "th", false, "2026-12-15") }
                 else { f.pages.iter().map(|pg| format!("── หน้า {} (เล่ม {}) ──\n{}", if pg.label.is_empty() { "ปก".into() } else { pg.label.clone() }, pg.volume, pg.lines.join("\n"))).collect::<Vec<_>>().join("\n") + "\n" };
             match opt("-o") { Some(o) => std::fs::write(&o, out).unwrap(), None => { let _ = std::io::stdout().lock().write_all(out.as_bytes()); } }

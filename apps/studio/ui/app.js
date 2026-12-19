@@ -12,6 +12,25 @@ function say(text) { $('status').textContent = text; }
 
 // ───────── pages ─────────
 
+// the size of braille on screen (a light preference of this computer) and the view drawn as dots
+const VIEW = { size: 1.5, sim: false };
+try { const v = JSON.parse(localStorage.getItem('tbs-view') || '{}'); if (v.size) VIEW.size = Number(v.size); VIEW.sim = !!v.sim; } catch (_) { /* no storage */ }
+function saveView() { try { localStorage.setItem('tbs-view', JSON.stringify(VIEW)); } catch (_) { /* no storage */ } }
+function applyViewSize() { document.documentElement.style.setProperty('--braille-size', `${(0.9 * VIEW.size).toFixed(2)}rem`); }
+
+async function drawSim(sec, i) {
+  const r = state.result;
+  const dual = $('dual').checked && r.print && r.print[i];
+  try {
+    const html = await invoke('simbraille', { pages: [r.pages[i]], labels: [r.labels[i] || ''], print: dual ? [r.print[i]] : null, title: r.name, layout: dual ? 'under' : 'braille', scale: VIEW.size, shadow: true });
+    const div = document.createElement('div');
+    div.className = 'sim-view';
+    div.setAttribute('aria-hidden', 'true');
+    div.innerHTML = html;
+    sec.insertBefore(div, sec.querySelector('textarea'));
+  } catch (e) { say(`วาดจุดไม่สำเร็จ: ${e}`); }
+}
+
 function render() {
   const main = $('pages');
   main.replaceChildren();
@@ -42,6 +61,7 @@ function render() {
     box.setAttribute('aria-labelledby', h.id);
     sec.append(h, box);
     main.append(sec);
+    if (VIEW.sim && !$('show-dots').checked) drawSim(sec, i);
   });
   const ul = $('checks');
   ul.replaceChildren(...r.checks.map((c) => { const li = document.createElement('li'); li.textContent = c; return li; }));
@@ -378,48 +398,71 @@ function editorEvents() {
   }, true);
 }
 
-// ───────── plain paper (Ctrl+Shift+P): dots and the print under each line ─────────
+// ───────── simulated braille on an ordinary printer (Ctrl+Shift+P) ─────────
 
-// the size of braille (tbs::paper::DotSize): dot to dot, cell to cell, line height, diameter (mm)
-const GEOMETRY = { standard: [2.5, 6.2, 9, 1.5], small: [2.2, 5.5, 8, 1.3], jumbo: [3.2, 7.9, 11.5, 1.8] };
-function geometry() { return GEOMETRY[(state.view && state.view.settings.dot_size) || 'standard'] || GEOMETRY.standard; }
+async function printLines(r) {
+  if (!r.print) {
+    const flat = await invoke('back_lines', { lines: r.pages.flat() });
+    let k = 0;
+    r.print = r.pages.map((p) => p.map(() => flat[k++]));
+  }
+  return r.print;
+}
 
-function cellSvg(line) {
-  const cells = [...line];
-  const [dot, w, h, dia] = geometry(); // mm
-  const r = dia / 2;
-  let dots = '';
-  cells.forEach((c, i) => {
-    const n = c.codePointAt(0) - 0x2800;
-    if (n < 0 || n > 255) return;
-    const pos = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
-    pos.forEach(([x, y], d) => {
-      const on = n & (1 << d);
-      if (d >= 6 && !on) return;
-      const cx = i * w + 1.4 + x * dot, cy = 1.4 + y * dot;
-      dots += on ? `<circle cx="${cx}" cy="${cy}" r="${r}"/>` : `<circle cx="${cx}" cy="${cy}" r="0.25" fill="#bbb"/>`;
-    });
-  });
-  const width = Math.max(1, cells.length) * w;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${h * 0.8}mm" viewBox="0 0 ${width} ${h * 0.8}">${dots}</svg>`;
+function simChoice() {
+  return {
+    layout: document.querySelector('input[name="sim-layout"]:checked').value,
+    scale: Number($('sim-scale').value),
+    shadow: $('sim-shadow').checked,
+  };
 }
 
 async function inkPrint() {
+  if (!state.result) { say('แปลเอกสารหรือเปิดไฟล์อักษรเบรลล์ก่อน'); return; }
+  const s = state.view && state.view.settings;
+  if (s) {
+    for (const r of document.querySelectorAll('input[name="sim-layout"]')) r.checked = r.value === (s.sim_layout || 'under');
+    $('sim-scale').value = String(s.sim_scale || 1);
+    if (!$('sim-scale').value) $('sim-scale').value = '1';
+    $('sim-shadow').checked = s.sim_shadow !== false;
+  }
+  $('sim-status').textContent = '';
+  $('sim-dialog').showModal();
+}
+
+async function simPages() {
   const r = state.result;
-  if (!r) { say('แปลเอกสารหรือเปิดไฟล์อักษรเบรลล์ก่อน'); return; }
-  say('กำลังเตรียมหน้าสำหรับเครื่องพิมพ์ปกติ…');
+  const c = simChoice();
+  // remembered for next time
+  if (state.view) {
+    const s = { ...state.view.settings, sim_layout: c.layout, sim_scale: c.scale, sim_shadow: c.shadow };
+    try { state.view = await invoke('settings_set', { settings: s }); } catch (_) { /* keep going */ }
+  }
+  const print = c.layout === 'braille' ? null : await printLines(r);
+  return invoke('simbraille', { pages: r.pages, labels: r.labels, print, title: r.name, layout: c.layout, scale: c.scale, shadow: c.shadow });
+}
+
+async function simPrint() {
+  $('sim-status').textContent = 'กำลังเตรียมหน้า…';
   try {
-    if (!r.print) {
-      const flat = await invoke('back_lines', { lines: r.pages.flat() });
-      let k = 0;
-      r.print = r.pages.map((p) => p.map(() => flat[k++]));
-    }
-    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    $('ink-sheet').innerHTML = r.pages.map((p, i) => `<div class="ink-page"><h2>${esc(r.name)} · หน้าอักษรเบรลล์ ${esc(r.labels[i] || String(i + 1))}</h2>${
-      p.map((l, k) => { const lead = [...l].findIndex((c) => c !== '\u2800'); return `<div class="ink-line">${cellSvg(l.replace(/\u2800+$/u, ''))}<div class="print" style="padding-left:${Math.max(0, lead) * geometry()[1]}mm">${esc(r.print[i][k] || '')}</div></div>`; }).join('')}</div>`).join('');
+    $('ink-sheet').innerHTML = await simPages();
+    $('sim-dialog').close();
     window.print();
-    say('เปิดหน้าต่างพิมพ์แล้ว เลือกเครื่องพิมพ์ปกติ');
-  } catch (e) { say(`เตรียมพิมพ์ไม่สำเร็จ: ${e}`); }
+    say('เปิดหน้าต่างพิมพ์แล้ว เลือกเครื่องพิมพ์ปกติหรือบันทึกเป็น PDF');
+  } catch (e) { $('sim-status').textContent = `เตรียมพิมพ์ไม่สำเร็จ: ${e}`; }
+}
+
+async function simSave() {
+  const r = state.result;
+  $('sim-status').textContent = 'กำลังเตรียมไฟล์…';
+  try {
+    const body = await simPages();
+    const html = `<!DOCTYPE html>\n<html lang="th"><head><meta charset="utf-8"><title>${r.name} — ซิมเบรลล์</title><style>body{font-family:"Leelawadee UI","Noto Sans Thai",sans-serif;margin:12mm}.sim-page{margin:0 0 8mm}.sim-page h2{font-size:10pt;color:#555;margin:0 0 3mm}.sim-line{margin:0 0 1.2mm;break-inside:avoid}.sim-line svg{display:block;fill:#000;margin-bottom:1.5mm}.sim-print{font-size:11pt;line-height:1.25;white-space:pre-wrap;min-height:1em}.sim-row{display:flex;gap:6mm;align-items:center}.sim-cells{flex:0 0 auto}@media print{.sim-page{break-after:page;margin:0}}@page{margin:12mm}</style></head><body>${body}</body></html>\n`;
+    const path = await dialog.save({ defaultPath: `${r.name} ซิมเบรลล์.html`, filters: [{ name: 'HTML', extensions: ['html'] }] });
+    if (!path) { $('sim-status').textContent = ''; return; }
+    await invoke('save_text', { path, text: html });
+    $('sim-status').textContent = `บันทึกแล้ว: ${path}`;
+  } catch (e) { $('sim-status').textContent = `บันทึกไม่สำเร็จ: ${e}`; }
 }
 
 // ───────── a whole folder (Ctrl+Shift+O) ─────────
@@ -496,6 +539,14 @@ function batchEvents() {
     if (e.ctrlKey && e.code === 'KeyA') { e.preventDefault(); [...$('batch-list').options].forEach((o) => { o.selected = true; }); }
   });
   $('ink').addEventListener('click', inkPrint);
+  $('sim-print').addEventListener('click', simPrint);
+  $('sim-save').addEventListener('click', simSave);
+  $('view-size').value = String(VIEW.size);
+  if (!$('view-size').value) $('view-size').value = '1.5';
+  $('sim-view').checked = VIEW.sim;
+  applyViewSize();
+  $('view-size').addEventListener('change', () => { VIEW.size = Number($('view-size').value); saveView(); applyViewSize(); if (VIEW.sim) render(); });
+  $('sim-view').addEventListener('change', () => { VIEW.sim = $('sim-view').checked; saveView(); render(); });
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || !e.ctrlKey || !e.shiftKey || e.altKey) return;
     if (e.code === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); inkPrint(); }
