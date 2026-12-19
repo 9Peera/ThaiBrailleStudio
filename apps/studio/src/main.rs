@@ -877,9 +877,9 @@ fn backup_restore(path: String) -> Result<String, String> { tbs::backup::restore
 struct UpdateView { version: String, current: String, name: String, notes: String, page: String, size: u64, installable: bool }
 
 fn http_get(url: &str) -> Result<Vec<u8>, String> {
-    let agent = ureq::AgentBuilder::new().try_proxy_from_env(true).build();
+    let agent = tbs_ocr::agent(url, std::time::Duration::from_secs(120));
     let r = agent.get(url).set("User-Agent", concat!("ThaiBrailleStudio/", env!("CARGO_PKG_VERSION"))).set("Accept", "application/vnd.github+json")
-        .timeout(std::time::Duration::from_secs(60)).call();
+        .call();
     match r {
         Ok(resp) => { let mut b = vec![]; std::io::Read::read_to_end(&mut resp.into_reader(), &mut b).map_err(|e| e.to_string())?; Ok(b) }
         Err(ureq::Error::Status(404, _)) => Err("404".into()),

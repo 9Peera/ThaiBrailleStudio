@@ -58,6 +58,33 @@ pub struct Typhoon { url: String, model: String, key: String, figure: String }
 /// The free tier allows 20 requests a minute: one every 3.1 seconds.
 static LAST: Mutex<Option<Instant>> = Mutex::new(None);
 
+/// An HTTP agent for `url`: through the proxy of the environment (HTTPS_PROXY, ALL_PROXY), with the computer's
+/// own certificates (schools behind a proxy), except for this computer, the local network and the hosts of
+/// NO_PROXY (a school's own OCR server).
+pub fn agent(url: &str, timeout: Duration) -> ureq::Agent {
+    let b = ureq::AgentBuilder::new().timeout(timeout);
+    if direct(url, &std::env::var("NO_PROXY").or_else(|_| std::env::var("no_proxy")).unwrap_or_default()) { b.build() } else { b.try_proxy_from_env(true).build() }
+}
+
+/// Whether `url` is reached without a proxy: localhost, private and link-local addresses, *.local, and the
+/// hosts or domains of a NO_PROXY list ("*" for all).
+pub fn direct(url: &str, no_proxy: &str) -> bool {
+    let rest = url.split_once("://").map_or(url, |x| x.1);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = authority.rsplit_once('@').map_or(authority, |x| x.1);
+    let host = if let Some(h) = authority.strip_prefix('[') { h.split(']').next().unwrap_or("") } else { authority.split(':').next().unwrap_or("") }.to_ascii_lowercase();
+    if host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") || host == "::1" { return true }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        let local = match ip { std::net::IpAddr::V4(v) => v.is_loopback() || v.is_private() || v.is_link_local(), std::net::IpAddr::V6(v) => v.is_loopback() || (v.segments()[0] & 0xfe00) == 0xfc00 || (v.segments()[0] & 0xffc0) == 0xfe80 };
+        if local { return true }
+    }
+    no_proxy.split(',').map(|x| x.trim().to_ascii_lowercase()).filter(|x| !x.is_empty()).any(|n| {
+        if n == "*" { return true }
+        let n = n.split(':').next().unwrap_or("").trim_start_matches('*').trim_start_matches('.').to_string();
+        !n.is_empty() && (host == n || host.ends_with(&format!(".{n}")))
+    })
+}
+
 impl Typhoon {
     pub fn new(c: &Config) -> Result<Typhoon, String> {
         let url = if c.url.trim().is_empty() { TYPHOON_URL.to_string() } else { c.url.trim().trim_end_matches('/').to_string() };
@@ -67,12 +94,11 @@ impl Typhoon {
         Ok(Typhoon { url, model, key: key.trim().to_string(), figure: c.figure_language.clone() })
     }
 
-    /// The proxy of the environment (HTTPS_PROXY) and the computer's own certificates (schools behind a proxy).
-    fn agent() -> ureq::Agent { ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).try_proxy_from_env(true).build() }
+    fn agent(&self) -> ureq::Agent { agent(&self.url, Duration::from_secs(300)) }
 
     /// The models the server offers (to test the connection and the key).
     pub fn models(&self) -> Result<Vec<String>, String> {
-        let mut r = Self::agent().get(&format!("{}/models", self.url));
+        let mut r = self.agent().get(&format!("{}/models", self.url));
         if !self.key.is_empty() { r = r.set("Authorization", &format!("Bearer {}", self.key)); }
         let v: serde_json::Value = r.call().map_err(|e| self.problem(e))?.into_json().map_err(|e| e.to_string())?;
         Ok(v["data"].as_array().map(|a| a.iter().filter_map(|m| m["id"].as_str().map(|s| s.to_string())).collect()).unwrap_or_default())
@@ -107,7 +133,7 @@ impl Engine for Typhoon {
                 if let Some(t) = *last { let wait = Duration::from_millis(3100).saturating_sub(t.elapsed()); std::thread::sleep(wait); }
                 *last = Some(Instant::now());
             }
-            let mut r = Self::agent().post(&format!("{}/chat/completions", self.url));
+            let mut r = self.agent().post(&format!("{}/chat/completions", self.url));
             if !self.key.is_empty() { r = r.set("Authorization", &format!("Bearer {}", self.key)); }
             match r.send_json(body.clone()) {
                 Ok(resp) => {
@@ -244,4 +270,19 @@ pub mod key {
 /// The OCR function tbs::document uses.
 pub fn reader(e: Box<dyn Engine>) -> tbs::document::OcrFn {
     tbs::document::OcrFn(std::sync::Arc::new(move |img: &[u8], mime: &str| e.recognize(img, mime)))
+}
+
+#[cfg(test)]
+mod proxy_tests {
+    #[test]
+    fn direct_hosts() {
+        use super::direct;
+        for u in ["http://localhost:8000/v1", "http://127.0.0.1:8765/x", "http://192.168.1.20:11434", "http://10.0.0.5", "http://[::1]:8000", "http://ocr.local/v1", "http://172.20.1.1"] { assert!(direct(u, ""), "{u}"); }
+        for u in ["https://api.opentyphoon.ai/v1", "https://api.github.com/repos", "http://172.32.0.1", "https://8.8.8.8"] { assert!(!direct(u, ""), "{u}"); }
+        assert!(direct("https://ocr.school.ac.th/v1", "example.org, .school.ac.th"));
+        assert!(direct("https://school.ac.th/v1", "*.school.ac.th"));
+        assert!(!direct("https://notschool.ac.th", "school.ac.th"));
+        assert!(direct("https://anything", "*"));
+        assert!(direct("http://user:pw@localhost:9/x", ""));
+    }
 }
