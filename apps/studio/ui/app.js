@@ -845,7 +845,11 @@ async function start() {
     else if (k === ',') { e.preventDefault(); openSettings(); }
   });
   const first = await invoke('initial_file');
-  if (first) { state.path = first; await convert(); }
+  if (first && /\.tbsbackup$/i.test(first)) {
+    if (await dialog.ask(`ใช้การตั้งค่าและคำแก้จากไฟล์ ${first.split(/[\\/]/).pop()} ไหม เครื่องพิมพ์ของเครื่องนี้ไม่ถูกเปลี่ยน`, { title: 'นำข้อมูลกลับ', kind: 'info', okLabel: 'นำข้อมูลกลับ', cancelLabel: 'ไม่ใช่' })) {
+      try { say(await invoke('backup_restore', { path: first })); state.view = await invoke('settings_get'); showView(state.view); } catch (e) { say(String(e)); }
+    }
+  } else if (first) { state.path = first; await convert(); }
   const action = await invoke('initial_action');
   const asked = await invoke('initial_report');
   if (asked !== null) openReport(asked);
@@ -992,6 +996,21 @@ for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-c
     catch (e) { $('ocr-status').textContent = String(e); }
   });
 }
+$('backup-save').addEventListener('click', async () => {
+  const p = await dialog.save({ defaultPath: await invoke('backup_name'), filters: [{ name: 'ข้อมูลสำรอง Thai Braille Studio', extensions: ['tbsbackup'] }] });
+  if (!p) return;
+  try { $('backup-status').textContent = await invoke('backup_save', { path: p }); } catch (e) { $('backup-status').textContent = String(e); }
+});
+$('backup-restore').addEventListener('click', async () => {
+  const p = await dialog.open({ filters: [{ name: 'ข้อมูลสำรอง Thai Braille Studio', extensions: ['tbsbackup'] }] });
+  if (!p) return;
+  try {
+    $('backup-status').textContent = await invoke('backup_restore', { path: p });
+    state.view = await invoke('settings_get');
+    showView(state.view);
+    await fillPrinters($('settings-form'), state.view);
+  } catch (e) { $('backup-status').textContent = String(e); }
+});
 $('ocr-test').addEventListener('click', async () => {
   $('ocr-status').textContent = 'กำลังทดสอบ…';
   try { await saveSettingsQuietly(); $('ocr-status').textContent = await invoke('ocr_test'); } catch (e) { $('ocr-status').textContent = String(e); }

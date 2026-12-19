@@ -88,15 +88,21 @@ pub fn remove_user(kind: Kind, source: &str) -> Result<(), String> {
     write(&p, &l)
 }
 
-/// Corrections from a file (an export of someone's): the new ones added to the person's own. Returns how many.
+/// Corrections from a file (an export of someone's): the words the person has no correction for added to
+/// their own; their own corrections of the same words are kept. Returns how many were added.
 pub fn import(file: &Path) -> Result<usize, String> {
     let incoming = read(file);
     if incoming.is_empty() { return Err("ไม่พบคำแก้ในไฟล์นี้".into()) }
+    merge_user(incoming)
+}
+
+/// As `import`, from rules in hand (a backup).
+pub fn merge_user(incoming: Vec<Rule>) -> Result<usize, String> {
     let p = user_path().ok_or("ไม่พบโฟลเดอร์การตั้งค่า")?;
     let mut l = read(&p);
     let mut n = 0;
-    for r in incoming { if !l.iter().any(|x| x.kind == r.kind && x.source == r.source && x.result == r.result) { put(&mut l, r); n += 1; } }
-    write(&p, &l)?;
+    for r in incoming { if !l.iter().any(|x| x.kind == r.kind && x.source == r.source) { l.push(r); n += 1; } }
+    if n > 0 { write(&p, &l)?; }
     Ok(n)
 }
 

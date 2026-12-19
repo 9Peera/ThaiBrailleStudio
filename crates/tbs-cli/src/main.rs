@@ -154,6 +154,15 @@ fn main() {
         }
         Some("report") if args.len() >= 2 => report(&args[1..]),
         Some("words") => words(&args[1..]),
+        // tbs backup <file.tbsbackup> [--about "ข้อความ"]   |   tbs restore <file.tbsbackup>
+        Some("backup") if args.len() >= 2 => match tbs::backup::save(std::path::Path::new(&args[1]), &option(&args, "--about").unwrap_or_default()) {
+            Ok(n) => println!("สำรองการตั้งค่าและคำแก้ {n} คำแล้ว (ไม่มี API key)"),
+            Err(e) => { eprintln!("{e}"); std::process::exit(2) }
+        },
+        Some("restore") if args.len() >= 2 => match tbs::backup::restore(std::path::Path::new(&args[1])) {
+            Ok(r) => println!("ใช้การตั้งค่าจากข้อมูลสำรองแล้ว เพิ่มคำแก้ {} คำ (มีอยู่แล้ว {} คำ){}", r.added, r.kept, if r.about.is_empty() { String::new() } else { format!(" — {}", r.about) }),
+            Err(e) => { eprintln!("{e}"); std::process::exit(2) }
+        },
         Some("back") if args.len() >= 2 => back(&args[1..]),
         Some("import") if args.len() >= 2 => import(&args[1..]),
         Some("backtest") => backtest(&args[1..]),

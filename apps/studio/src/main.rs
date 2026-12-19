@@ -672,11 +672,38 @@ fn initial_action() -> Option<String> {
     std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), "--editor" => Some("editor".into()), "--back" => Some("back".into()), _ => None })
 }
 
+// ───────────────────────────── backup ─────────────────────────────
+
+#[tauri::command]
+fn backup_name() -> String { tbs::backup::default_name(&today()) }
+
+#[tauri::command]
+fn backup_save(path: String) -> Result<String, String> {
+    let about = format!("Thai Braille Studio {} · {}", env!("CARGO_PKG_VERSION"), today());
+    tbs::backup::save(std::path::Path::new(&path), &about).map(|n| format!("สำรองการตั้งค่าและคำแก้ {n} คำแล้ว (ไม่มี API key)"))
+}
+
+fn restored(r: tbs::backup::Restored) -> String {
+    format!("ใช้การตั้งค่าจากข้อมูลสำรองแล้ว เพิ่มคำแก้ {} คำ{}", r.added, if r.kept > 0 { format!(" (มีอยู่แล้ว {} คำ คงของเครื่องนี้ไว้)", r.kept) } else { String::new() })
+}
+
+#[tauri::command]
+fn backup_restore(path: String) -> Result<String, String> { tbs::backup::restore(std::path::Path::new(&path)).map(restored) }
+
 fn main() {
+    // thai-braille-studio --restore <file.tbsbackup>: for a log-on script setting up the computers of a
+    // classroom; no window, the result in the exit code
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--restore") {
+        match args.get(i + 1).ok_or_else(|| "--restore <ไฟล์ .tbsbackup>".to_string()).and_then(|p| tbs::backup::restore(std::path::Path::new(p))) {
+            Ok(r) => { println!("{}", restored(r)); std::process::exit(0) }
+            Err(e) => { eprintln!("{e}"); std::process::exit(2) }
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

@@ -284,6 +284,15 @@
         <label>ตำแหน่ง tesseract.exe (เว้นว่าง = หาเอง) <input name="tesseract_path" type="text"></label>
         <p id="ocr-status" role="status" aria-live="polite"></p>
       </fieldset>
+      <fieldset>
+        <legend>สำรองและนำกลับ</legend>
+        <p class="muted">การตั้งค่าและคำแก้ทั้งหมดเป็นไฟล์ .tbsbackup ไฟล์เดียว ใช้ย้ายเครื่องหรือตั้งเครื่องในห้องเรียนให้เหมือนกัน ไม่มี API key ในไฟล์ และเครื่องพิมพ์ของเครื่องที่นำกลับไม่ถูกเปลี่ยน</p>
+        <div class="buttons inline">
+          <button type="button" id="backup-save" accesskey="b">สำรองข้อมูล… (Alt+B)</button>
+          <button type="button" id="backup-restore" accesskey="r">นำข้อมูลกลับ… (Alt+R)</button>
+        </div>
+        <p id="backup-status" role="status" aria-live="polite"></p>
+      </fieldset>
       <div class="buttons">
         <button value="save" id="settings-save">บันทึก</button>
         <button value="cancel" formnovalidate>ยกเลิก</button>
