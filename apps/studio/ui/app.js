@@ -101,8 +101,9 @@ async function saveFile() {
   if (!path) return;
   const format = path.toLowerCase().endsWith('.pef') ? 'pef' : path.toLowerCase().endsWith('.txt') ? 'txt' : 'brf';
   try {
-    await invoke('save', { path, pages: state.result.pages, format, title: base });
-    say(`บันทึก ${path} แล้ว`);
+    const r = state.result;
+    const more = await invoke('save', { path, pages: r.pages, format, title: base, volumes: r.page_volumes || null, source: r.edited ? null : (r.source || null) });
+    say(`บันทึก ${path} แล้ว${more ? ' ' + more : ''}`);
   } catch (e) { say(`บันทึกไม่สำเร็จ: ${e}`); }
 }
 
@@ -235,7 +236,8 @@ async function showBack() {
   if (!$('back-dialog').open) $('back-dialog').showModal();
   $('back-status').textContent = 'กำลังแปลกลับ…';
   try {
-    const r = await invoke('back_pages', { pages, english: state.english || {} });
+    const unchanged = !editorOpen() && state.result && !state.result.edited;
+    const r = await invoke('back_pages', { pages, english: state.english || {}, path: unchanged ? state.path : null });
     $('back-text').value = r.text;
     const box = $('back-choices');
     box.replaceChildren(...r.choices.map((c) => {
@@ -283,7 +285,7 @@ function closeEditor() {
   const old = state.result || {};
   const a = state.view || {};
   state.result = {
-    ...old, kind: old.kind || 'braille', name: old.name || 'อักษรเบรลล์ใหม่', pages,
+    ...old, kind: old.kind || 'braille', name: old.name || 'อักษรเบรลล์ใหม่', pages, edited: true, page_volumes: pages.map(() => 1),
     dots: pages.map((p) => p.map(dotsOfCells)), labels: pages.map((_, i) => String(i + 1)), volumes: 1,
     paras: pages.map((p) => p.map(() => -1)), paragraphs: [], review: [], checks: old.checks || [], report: '', print: undefined,
     area: old.area || a.area || '', cells: old.cells || a.cells || 40, lines: old.lines || a.lines || 25,
@@ -373,6 +375,127 @@ function editorEvents() {
     else if (e.code === 'KeyT') { e.preventDefault(); showBack(); }
     else if (editorOpen() && e.code === 'KeyS') { e.preventDefault(); e.stopImmediatePropagation(); closeEditor(); saveFile(); }
     else if (editorOpen() && e.code === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); closeEditor(); openPrint(); }
+  }, true);
+}
+
+// ───────── plain paper (Ctrl+Shift+P): dots and the print under each line ─────────
+
+function cellSvg(line) {
+  const cells = [...line];
+  const w = 6.2, h = 9; // mm per cell and per row of dots
+  const r = 0.75;
+  let dots = '';
+  cells.forEach((c, i) => {
+    const n = c.codePointAt(0) - 0x2800;
+    if (n < 0 || n > 255) return;
+    const pos = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+    pos.forEach(([x, y], d) => {
+      const on = n & (1 << d);
+      if (d >= 6 && !on) return;
+      const cx = i * w + 1.4 + x * 2.5, cy = 1.4 + y * 2.5;
+      dots += on ? `<circle cx="${cx}" cy="${cy}" r="${r}"/>` : `<circle cx="${cx}" cy="${cy}" r="0.25" fill="#bbb"/>`;
+    });
+  });
+  const width = Math.max(1, cells.length) * w;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${h * 0.8}mm" viewBox="0 0 ${width} ${h * 0.8}">${dots}</svg>`;
+}
+
+async function inkPrint() {
+  const r = state.result;
+  if (!r) { say('แปลเอกสารหรือเปิดไฟล์อักษรเบรลล์ก่อน'); return; }
+  say('กำลังเตรียมหน้าสำหรับเครื่องพิมพ์ปกติ…');
+  try {
+    if (!r.print) {
+      const flat = await invoke('back_lines', { lines: r.pages.flat() });
+      let k = 0;
+      r.print = r.pages.map((p) => p.map(() => flat[k++]));
+    }
+    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    $('ink-sheet').innerHTML = r.pages.map((p, i) => `<div class="ink-page"><h2>${esc(r.name)} · หน้าอักษรเบรลล์ ${esc(r.labels[i] || String(i + 1))}</h2>${
+      p.map((l, k) => { const lead = [...l].findIndex((c) => c !== '\u2800'); return `<div class="ink-line">${cellSvg(l.replace(/\u2800+$/u, ''))}<div class="print" style="padding-left:${Math.max(0, lead) * 6.2}mm">${esc(r.print[i][k] || '')}</div></div>`; }).join('')}</div>`).join('');
+    window.print();
+    say('เปิดหน้าต่างพิมพ์แล้ว เลือกเครื่องพิมพ์ปกติ');
+  } catch (e) { say(`เตรียมพิมพ์ไม่สำเร็จ: ${e}`); }
+}
+
+// ───────── a whole folder (Ctrl+Shift+O) ─────────
+
+const batch = { items: [], output: '' };
+
+function batchLine(i) {
+  const name = i.file.split(/[\\/]/).pop();
+  return [name, i.status, i.pages ? `${i.pages} หน้า` : '', i.volumes > 1 ? `${i.volumes} เล่ม` : '', i.checks.length ? `ควรตรวจ ${i.checks.length}` : '', i.printed ? `พิมพ์แล้ว ${i.printed}` : ''].filter(Boolean).join(' · ');
+}
+
+function batchShow() {
+  const sel = new Set([...$('batch-list').selectedOptions].map((o) => o.value));
+  $('batch-list').replaceChildren(...batch.items.map((i) => { const o = new Option(batchLine(i), i.file); o.selected = sel.has(i.file); return o; }));
+}
+
+async function batchScan() {
+  const folder = $('batch-folder').value.trim();
+  if (!folder) { $('batch-status').textContent = 'เลือกโฟลเดอร์เอกสารก่อน'; return; }
+  try {
+    const r = await invoke('batch_scan', { folder, subfolders: $('batch-sub').checked, output: $('batch-output').value.trim() || null });
+    batch.items = r.items; batch.output = r.output;
+    $('batch-output').value = r.output;
+    batchShow();
+    const left = r.items.filter((i) => i.status !== 'แปลแล้ว').length;
+    $('batch-status').textContent = `พบ ${r.items.length} ไฟล์ · ยังไม่ได้แปล ${left} ไฟล์`;
+  } catch (e) { $('batch-status').textContent = String(e); }
+}
+
+async function batchRun() {
+  if (!batch.items.length) await batchScan();
+  if (!batch.items.length) return;
+  const chosen = [...$('batch-list').selectedOptions].map((o) => o.value);
+  const files = chosen.length ? chosen : batch.items.map((i) => i.file);
+  $('batch-status').textContent = `กำลังแปล ${files.length} ไฟล์…`;
+  try {
+    await invoke('batch_run', { folder: $('batch-folder').value.trim(), output: batch.output, files });
+    const bad = batch.items.filter((i) => files.includes(i.file) && i.status !== 'แปลแล้ว').length;
+    $('batch-status').textContent = `แปลเสร็จ ${files.length} ไฟล์${bad ? ` · ไม่สำเร็จ ${bad} ไฟล์` : ''} · เก็บไว้ที่ ${batch.output}`;
+  } catch (e) { $('batch-status').textContent = `หยุด: ${e}`; }
+}
+
+async function batchPrint() {
+  const chosen = [...$('batch-list').selectedOptions].map((o) => o.value);
+  const ready = batch.items.filter((i) => i.status === 'แปลแล้ว');
+  const files = chosen.length ? chosen : ready.filter((i) => !i.printed).map((i) => i.file);
+  if (!files.length) { $('batch-status').textContent = 'ไม่มีไฟล์ที่แปลแล้วรอพิมพ์'; return; }
+  const pages = $('batch-pages').value.trim();
+  const total = batch.items.filter((i) => files.includes(i.file)).reduce((n, i) => n + i.pages, 0);
+  if (!confirm(`พิมพ์ ${files.length} ไฟล์${pages ? ` หน้า ${pages}` : ` (${total} หน้า)`} ไปที่เครื่องพิมพ์อักษรเบรลล์?`)) return;
+  $('batch-status').textContent = 'กำลังส่งพิมพ์…';
+  try { $('batch-status').textContent = await invoke('batch_print', { output: batch.output, files, selection: pages }); await batchScan(); }
+  catch (e) { $('batch-status').textContent = `พิมพ์ไม่สำเร็จ: ${e}`; }
+}
+
+function batchEvents() {
+  window.__TAURI__.event.listen('batch-progress', (e) => {
+    const { index, total, item } = e.payload;
+    const k = batch.items.findIndex((i) => i.file === item.file);
+    if (k >= 0) batch.items[k] = item; else batch.items.push(item);
+    batchShow();
+    $('batch-status').textContent = `[${index + 1}/${total}] ${batchLine(item)}`;
+  });
+  $('batch').addEventListener('click', () => $('batch-dialog').showModal());
+  $('batch-pick').addEventListener('click', async () => { const d = await dialog.open({ directory: true }); if (d) { $('batch-folder').value = d; $('batch-output').value = ''; batchScan(); } });
+  $('batch-pick-out').addEventListener('click', async () => { const d = await dialog.open({ directory: true }); if (d) { $('batch-output').value = d; batchScan(); } });
+  $('batch-sub').addEventListener('change', batchScan);
+  $('batch-scan').addEventListener('click', batchScan);
+  $('batch-run').addEventListener('click', batchRun);
+  $('batch-stop').addEventListener('click', async () => { await invoke('batch_stop'); $('batch-status').textContent = 'จะหยุดหลังไฟล์ที่กำลังแปล'; });
+  $('batch-print').addEventListener('click', batchPrint);
+  $('batch-open').addEventListener('click', async () => { try { await invoke('open_folder', { path: batch.output || $('batch-output').value }); } catch (e) { $('batch-status').textContent = String(e); } });
+  $('batch-list').addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.code === 'KeyA') { e.preventDefault(); [...$('batch-list').options].forEach((o) => { o.selected = true; }); }
+  });
+  $('ink').addEventListener('click', inkPrint);
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]') || !e.ctrlKey || !e.shiftKey || e.altKey) return;
+    if (e.code === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); inkPrint(); }
+    else if (e.code === 'KeyO') { e.preventDefault(); e.stopImmediatePropagation(); $('batch-dialog').showModal(); }
   }, true);
 }
 
@@ -729,6 +852,7 @@ function reportEvents() {
 reportEvents();
 proofEvents();
 editorEvents();
+batchEvents();
 for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-clear', () => '']]) {
   $(id).addEventListener('click', async () => {
     try { $('ocr-status').textContent = await invoke('ocr_key_save', { key: key() }); $('ocr-key').value = ''; }

@@ -72,6 +72,10 @@ struct Converted {
     /// The text area (cells per line, lines per page) of the settings.
     cells: usize,
     lines: usize,
+    /// The volume of each page.
+    page_volumes: Vec<usize>,
+    /// The text laid out (kept for the .brf.tbs beside a saved BRF).
+    source: String,
 }
 
 /// A braille file (BRF, PEF, Unicode braille text): shown as it is, not translated.
@@ -117,12 +121,12 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
             let pages = tbs::back::read_pages(&bytes)?;
             let dots = pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
             return Ok(Converted { kind: "braille", name, dots, labels: (1..=pages.len()).map(|n| n.to_string()).collect(), volumes: 1, checks: vec![], report: String::new(),
-                area: a.summary(), review: vec![], paras: pages.iter().map(|p| vec![-1; p.len()]).collect(), paragraphs: vec![], pages, cells: a.cells, lines: a.lines });
+                area: a.summary(), review: vec![], paras: pages.iter().map(|p| vec![-1; p.len()]).collect(), paragraphs: vec![], page_volumes: vec![1; pages.len()], source: String::new(), pages, cells: a.cells, lines: a.lines });
         }
         let laid = with_set(&sets, &s.rules, |rs| document::layout(rs, &name, &bytes, &opts))??;
         let dots = laid.pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
         Ok(Converted { kind, name, dots, labels: laid.labels, volumes: laid.volumes, checks: laid.checks, report: laid.report, area: s.area().summary(), pages: laid.pages,
-            review: laid.review, paras: laid.paras, paragraphs: laid.paragraphs, cells: a.cells, lines: a.lines })
+            review: laid.review, paras: laid.paras, paragraphs: laid.paragraphs, cells: a.cells, lines: a.lines, page_volumes: laid.page_volumes, source: laid.source })
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -145,8 +149,14 @@ struct BackText { text: String, choices: Vec<tbs::back::Choice>, unread: usize }
 /// Braille pages as print text: paragraphs joined, page numbers dropped; `english` holds the reader's choice
 /// for words read both as Thai and as English.
 #[tauri::command]
-async fn back_pages(pages: Vec<Vec<String>>, english: HashMap<String, bool>) -> Result<BackText, String> {
+async fn back_pages(pages: Vec<Vec<String>>, english: HashMap<String, bool>, path: Option<String>) -> Result<BackText, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        // a BRF saved with its text: read back exactly
+        if let Some(p) = path.filter(|p| p.to_lowercase().ends_with(".brf")) {
+            if let Some(t) = document::sidecar_text(std::path::Path::new(&p), &document::to_brf(&pages)) {
+                return Ok(BackText { text: t, choices: vec![], unread: 0 });
+            }
+        }
         let b = tbs::back::Back::of(&Settings::load().rules)?;
         let r = b.pages_with(&pages, english);
         let mut choices = r.choices;
@@ -216,7 +226,7 @@ fn format_set(path: String, key: String, format: String) -> Result<(), String> {
 
 /// Saves pages: "brf" (braille ASCII for embossers), "pef" (Portable Embosser Format) or "txt" (Unicode braille).
 #[tauri::command]
-fn save(path: String, pages: Vec<Vec<String>>, format: String, title: String) -> Result<(), String> {
+fn save(path: String, pages: Vec<Vec<String>>, format: String, title: String, volumes: Option<Vec<usize>>, source: Option<String>) -> Result<String, String> {
     let text = match format.as_str() {
         "txt" => document::to_unicode(&pages),
         "pef" => {
@@ -227,7 +237,25 @@ fn save(path: String, pages: Vec<Vec<String>>, format: String, title: String) ->
         }
         _ => document::to_brf(&pages),
     };
-    std::fs::write(&path, text).map_err(|e| format!("บันทึกไม่ได้: {e}"))
+    std::fs::write(&path, &text).map_err(|e| format!("บันทึกไม่ได้: {e}"))?;
+    let mut done = vec![];
+    if format == "brf" {
+        // the text, so that the braille reads back exactly (not when the braille was edited)
+        if let Some(src) = source.filter(|s| !s.is_empty()) {
+            let _ = std::fs::write(format!("{path}.tbs"), document::sidecar(&text, &src, &Settings::load().rules));
+        }
+        // a BRF per volume
+        if let Some(v) = volumes {
+            let p = std::path::Path::new(&path);
+            let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            for (n, b) in document::volume_brfs(&pages, &v) {
+                let f = p.with_file_name(format!("{stem} เล่ม {n}.brf"));
+                std::fs::write(&f, b).map_err(|e| format!("บันทึกเล่ม {n} ไม่ได้: {e}"))?;
+                done.push(f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+            }
+        }
+    }
+    Ok(if done.is_empty() { String::new() } else { format!("และไฟล์แยกเล่ม {}", done.join(", ")) })
 }
 
 #[tauri::command]
@@ -258,6 +286,13 @@ async fn print(pages: Vec<Vec<String>>, labels: Vec<String>, selection: String, 
     tauri::async_runtime::spawn_blocking(move || {
         let s = Settings::load();
         let chosen: Vec<Vec<String>> = select_pages(&selection, &labels)?.into_iter().map(|i| pages[i].clone()).collect();
+        emboss(&s, &chosen, &title)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Pages sent to the embosser of the settings: a RAW job, or dots drawn through its driver.
+fn emboss(s: &Settings, chosen: &[Vec<String>], title: &str) -> Result<String, String> {
+    {
         let e = s.embosser();
         if e.id == "generic" { return Err("เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่าก่อน".into()); }
         if e.through_driver() {
@@ -265,14 +300,106 @@ async fn print(pages: Vec<Vec<String>>, labels: Vec<String>, selection: String, 
             let p = &a.paper;
             let left = (p.width_mm - p.cells as f64 * paper::CELL_MM) / 2.0 + a.left as f64 * paper::CELL_MM;
             let top = (p.height_mm - p.lines as f64 * paper::LINE_MM) / 2.0 + a.top as f64 * paper::LINE_MM;
-            let dots = tbs_print::braille_dot_pages(&chosen, p.width_mm, p.height_mm, left, top);
-            for _ in 0..s.copies.max(1) { tbs_print::draw(&s.printer, &title, &dots)?; }
+            let dots = tbs_print::braille_dot_pages(chosen, p.width_mm, p.height_mm, left, top);
+            for _ in 0..s.copies.max(1) { tbs_print::draw(&s.printer, title, &dots)?; }
         } else {
-            let (bytes, times, _) = s.job(&chosen)?;
-            tbs_print::send_raw(&s.printer, &title, &bytes, times)?;
+            let (bytes, times, _) = s.job(chosen)?;
+            tbs_print::send_raw(&s.printer, title, &bytes, times)?;
         }
         Ok(format!("ส่ง {} หน้าไปที่ {} แล้ว", chosen.len(), s.printer))
+    }
+}
+
+// ───────────────────────────── a whole folder ─────────────────────────────
+
+static BATCH_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Serialize)]
+struct BatchList { output: String, items: Vec<tbs::batch::Item> }
+
+/// The documents of a folder, with what the list in the output folder says of them (from an earlier day).
+#[tauri::command]
+fn batch_scan(folder: String, subfolders: bool, output: Option<String>) -> Result<BatchList, String> {
+    let input = std::path::PathBuf::from(&folder);
+    if !input.is_dir() { return Err("ไม่พบโฟลเดอร์นี้".into()) }
+    let out = output.filter(|o| !o.trim().is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| tbs::batch::default_output(&input));
+    let old = tbs::batch::load_list(&out);
+    let items = tbs::batch::files(&input, subfolders, &out).into_iter().map(|f| {
+        let name = f.display().to_string();
+        old.iter().find(|i| i.file == name).cloned().unwrap_or(tbs::batch::Item { file: name, status: "รอ".into(), ..Default::default() })
+    }).collect();
+    Ok(BatchList { output: out.display().to_string(), items })
+}
+
+#[derive(Clone, Serialize)]
+struct BatchProgress { index: usize, total: usize, item: tbs::batch::Item }
+
+/// The files translated one by one (progress as "batch-progress" events); the list saved after each.
+#[tauri::command]
+async fn batch_run(app: tauri::AppHandle, sets: tauri::State<'_, Sets>, folder: String, output: String, files: Vec<String>) -> Result<Vec<tbs::batch::Item>, String> {
+    use tauri::Emitter;
+    let sets = sets.inner().clone();
+    BATCH_STOP.store(false, std::sync::atomic::Ordering::SeqCst);
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = Settings::load();
+        let (input, out) = (std::path::PathBuf::from(&folder), std::path::PathBuf::from(&output));
+        let ocr = tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)).ok().flatten().map(tbs_ocr::reader);
+        let mut list = tbs::batch::load_list(&out);
+        let mut done = vec![];
+        for (k, f) in files.iter().enumerate() {
+            if BATCH_STOP.load(std::sync::atomic::Ordering::SeqCst) { break }
+            let it = with_set(&sets, &s.rules, |rs| tbs::batch::translate(rs, &s, &input, &out, std::path::Path::new(f), ocr.clone()))?;
+            match list.iter_mut().find(|x| x.file == it.file) { Some(old) => { let printed = old.printed.clone(); *old = it.clone(); old.printed = printed; } None => list.push(it.clone()) }
+            tbs::batch::save_list(&out, &list)?;
+            let _ = app.emit("batch-progress", BatchProgress { index: k, total: files.len(), item: it.clone() });
+            done.push(it);
+        }
+        Ok(done)
     }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn batch_stop() { BATCH_STOP.store(true, std::sync::atomic::Ordering::SeqCst); }
+
+/// The BRFs sent to the embosser one after another (the same pages of each: "" for all); what was printed is
+/// noted in the list.
+#[tauri::command]
+async fn batch_print(output: String, files: Vec<String>, selection: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = Settings::load();
+        let out = std::path::PathBuf::from(&output);
+        let mut list = tbs::batch::load_list(&out);
+        let mut sent = 0;
+        let when = { let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) + 7 * 3600; let (h, m) = ((t / 3600) % 24, (t / 60) % 60); format!("{} {h:02}:{m:02}", today()) };
+        for f in &files {
+            let Some(item) = list.iter_mut().find(|i| i.file == *f) else { continue };
+            if item.brf.is_empty() { continue }
+            let bytes = std::fs::read(&item.brf).map_err(|e| format!("{}: {e}", item.brf))?;
+            let pages = tbs::back::read_pages(&bytes)?;
+            let labels: Vec<String> = (1..=pages.len()).map(|n| n.to_string()).collect();
+            let chosen: Vec<Vec<String>> = select_pages(&selection, &labels)?.into_iter().map(|i| pages[i].clone()).collect();
+            let title = std::path::Path::new(&item.brf).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            emboss(&s, &chosen, &title)?;
+            tbs::batch::mark_printed(item, &selection, &when);
+            sent += chosen.len();
+        }
+        tbs::batch::save_list(&out, &list)?;
+        Ok(format!("ส่งพิมพ์ {} ไฟล์ {sent} หน้าไปที่ {} แล้ว", files.len(), s.printer))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// A folder opened in the file manager.
+#[tauri::command]
+fn open_folder(path: String) -> Result<(), String> {
+    let p = std::path::Path::new(&path);
+    if !p.is_dir() { return Err("ไม่พบโฟลเดอร์".into()) }
+    #[cfg(windows)]
+    let r = std::process::Command::new("explorer").arg(p).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(p).spawn();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(p).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -451,7 +578,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

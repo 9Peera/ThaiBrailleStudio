@@ -61,6 +61,10 @@ pub struct Laid {
     /// For each page line, its paragraph (an index of `paragraphs`, -1 for none).
     pub paras: Vec<Vec<isize>>,
     pub paragraphs: Vec<crate::format::ParaInfo>,
+    /// The volume (1-based) of each page.
+    pub page_volumes: Vec<usize>,
+    /// The text that was laid out (for the .brf.tbs file that lets the braille be read back exactly).
+    pub source: String,
 }
 
 /// The kind of a file, by its name, else by its content.
@@ -88,7 +92,7 @@ pub fn pages(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Res
 pub fn layout(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Result<Laid, String> {
     let (width, lines) = (opts.width.max(10), opts.lines.max(3));
     set.set_music_width(width);
-    let simple = |pages: Vec<Vec<String>>| Laid { labels: (1..=pages.len()).map(|n| n.to_string()).collect(), volumes: 1, pages, ..Default::default() };
+    let simple = |pages: Vec<Vec<String>>| Laid { labels: (1..=pages.len()).map(|n| n.to_string()).collect(), volumes: 1, page_volumes: vec![1; pages.len()], pages, ..Default::default() };
     match kind_of(name, bytes, opts.thai_music) {
         Kind::Music => {
             let score = music::read(bytes, name)?;
@@ -154,6 +158,8 @@ pub fn text_layout(set: &mut RuleSet, text: &str, opts: &Options) -> Laid {
         review: f.review,
         paras: f.pages.iter().map(|pg| pg.paras.clone()).collect(),
         paragraphs: f.paragraphs,
+        page_volumes: f.pages.iter().map(|pg| pg.volume.max(1)).collect(),
+        source: text.clone(),
     }
 }
 
@@ -268,4 +274,29 @@ mod tests {
     fn decodes_thai_windows_874() {
         assert_eq!(decode(&[0xA1, 0xD2, 0x20, 0x41]), "กา A");
     }
+}
+
+/// The BRF of each volume: (volume number, BRF text), for a book of more than one volume.
+pub fn volume_brfs(pages: &[Vec<String>], page_volumes: &[usize]) -> Vec<(usize, String)> {
+    let n = page_volumes.iter().copied().max().unwrap_or(1);
+    if n < 2 { return vec![] }
+    (1..=n).map(|v| {
+        let pv: Vec<Vec<String>> = pages.iter().zip(page_volumes).filter(|(_, &x)| x == v).map(|(p, _)| p.clone()).collect();
+        (v, to_brf(&pv))
+    }).collect()
+}
+
+/// The text kept beside a BRF ("name.brf.tbs") so that it reads back exactly: the source without the format
+/// markers, and a checksum of the BRF it belongs to (an edited BRF is read back by back-translation instead).
+pub fn sidecar(brf: &str, source: &str, rules: &str) -> String {
+    let text: String = source.lines().map(|l| crate::format::override_key_full(l)).collect::<Vec<_>>().join("\n");
+    serde_json::json!({ "version": 1, "rules": rules, "crc32": format!("{:08X}", crate::report::crc32(brf.as_bytes())), "text": text }).to_string()
+}
+
+/// The print text of a BRF from its .brf.tbs, when that belongs to this very BRF.
+pub fn sidecar_text(brf_path: &std::path::Path, brf: &str) -> Option<String> {
+    let mut n = brf_path.as_os_str().to_os_string();
+    n.push(".tbs");
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(std::path::PathBuf::from(n)).ok()?).ok()?;
+    (v["crc32"].as_str()? == format!("{:08X}", crate::report::crc32(brf.as_bytes()))).then(|| v["text"].as_str().map(|s| s.to_string())).flatten()
 }

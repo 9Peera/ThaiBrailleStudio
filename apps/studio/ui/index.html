@@ -18,6 +18,8 @@
       <button id="settings" type="button" aria-keyshortcuts="Control+Comma">ตั้งค่า… <kbd>Ctrl+,</kbd></button>
       <button id="editor-open" type="button" aria-keyshortcuts="Control+E">แก้ไขอักษรเบรลล์ <kbd>Ctrl+E</kbd></button>
       <button id="back" type="button" aria-keyshortcuts="Control+T">แปลกลับเป็นตัวพิมพ์… <kbd>Ctrl+T</kbd></button>
+      <button id="ink" type="button" aria-keyshortcuts="Control+Shift+P">พิมพ์กระดาษธรรมดา… <kbd>Ctrl+Shift+P</kbd></button>
+      <button id="batch" type="button" aria-keyshortcuts="Control+Shift+O">แปลทั้งโฟลเดอร์… <kbd>Ctrl+Shift+O</kbd></button>
       <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
     </div>
   </header>
@@ -51,6 +53,42 @@
     <p id="ed-pos" class="muted"></p>
     <p id="ed-said" class="visually-hidden" aria-live="assertive"></p>
   </section>
+
+  <!-- plain paper: braille dots with the print under each line (only this is printed) -->
+  <section id="ink-sheet" aria-hidden="true"></section>
+
+  <!-- a whole folder -->
+  <dialog id="batch-dialog" aria-labelledby="batch-title">
+    <form method="dialog" id="batch-form">
+      <h2 id="batch-title">แปลและพิมพ์ทั้งโฟลเดอร์</h2>
+      <div class="row">
+        <label>โฟลเดอร์เอกสาร <input id="batch-folder" type="text" accesskey="f"></label>
+        <button type="button" id="batch-pick">เลือกโฟลเดอร์… (Alt+F)</button>
+      </div>
+      <label class="check"><input id="batch-sub" type="checkbox" accesskey="s"> รวมโฟลเดอร์ย่อย (Alt+S)</label>
+      <div class="row">
+        <label>โฟลเดอร์ที่เก็บไฟล์อักษรเบรลล์ (เว้นว่าง = "อักษรเบรลล์" ข้างเอกสาร) <input id="batch-output" type="text" accesskey="u"></label>
+        <button type="button" id="batch-pick-out">เลือก… (Alt+O)</button>
+      </div>
+      <div class="buttons">
+        <button type="button" id="batch-scan" accesskey="l">แสดงรายการ / เปิดรายการเดิม (Alt+L)</button>
+        <button type="button" id="batch-run" accesskey="t">แปลทั้งหมด (Alt+T)</button>
+        <button type="button" id="batch-stop" accesskey="x">หยุด (Alt+X)</button>
+      </div>
+      <label>ไฟล์ (เลือกได้หลายไฟล์ด้วย Ctrl หรือ Shift, Ctrl+A ทั้งหมด)
+        <select id="batch-list" multiple size="7"></select>
+      </label>
+      <div class="row">
+        <label>หน้าที่จะพิมพ์ (เว้นว่าง = ทั้งหมด เช่น 12- หรือ 3, 7) <input id="batch-pages" type="text" accesskey="r"></label>
+      </div>
+      <div class="buttons">
+        <button type="button" id="batch-print" accesskey="p">พิมพ์ที่เลือก (Alt+P)</button>
+        <button type="button" id="batch-open" accesskey="e">เปิดโฟลเดอร์ผลลัพธ์ (Alt+E)</button>
+        <button value="close">ปิด</button>
+      </div>
+      <p id="batch-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
 
   <!-- back-translation -->
   <dialog id="back-dialog" aria-labelledby="back-title">

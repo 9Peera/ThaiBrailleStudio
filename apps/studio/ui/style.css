@@ -79,3 +79,18 @@ textarea.editor { width: 100%; min-height: 60vh; resize: vertical; border: 1px s
 #back-choices label { display: block; }
 .page textarea.dual { line-height: 1.5; }
 [hidden] { display: none !important; }
+
+#ink-sheet { display: none; }
+#batch-list { width: 100%; font-size: 0.95rem; }
+#batch-dialog .row { display: flex; gap: 0.5rem; align-items: end; }
+#batch-dialog .row label { flex: 1; }
+@media print {
+  body > *:not(#ink-sheet) { display: none !important; }
+  #ink-sheet { display: block !important; }
+  .ink-page { page-break-after: always; break-after: page; }
+  .ink-page h2 { font-size: 10pt; margin: 0 0 4mm; color: #555; }
+  .ink-line { margin: 0 0 1.5mm; }
+  .ink-line svg { display: block; }
+  .ink-line .print { font-size: 10pt; line-height: 1.2; min-height: 1em; margin-top: 0.5mm; color: #000; }
+}
+#batch-dialog { max-height: 94vh; overflow: auto; }

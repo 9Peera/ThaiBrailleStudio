@@ -188,6 +188,9 @@ pub fn next_print_page(before: &str) -> String {
     "1".into()
 }
 
+/// A line without its leading format marker (whole, not cut to 100 characters).
+pub fn override_key_full(line: &str) -> String { strip_format(line).1.to_string() }
+
 /// The key of a line for an override: the line trimmed, without a format marker, at most 100 characters.
 pub fn override_key(line: &str) -> String {
     strip_format(line).1.trim().chars().take(100).collect()

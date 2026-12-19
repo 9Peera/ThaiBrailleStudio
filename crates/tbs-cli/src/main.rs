@@ -156,6 +156,7 @@ fn main() {
         Some("back") if args.len() >= 2 => back(&args[1..]),
         Some("import") if args.len() >= 2 => import(&args[1..]),
         Some("backtest") => backtest(&args[1..]),
+        Some("batch") if args.len() >= 2 && std::path::Path::new(&args[1]).is_dir() => folder(&args[1..]),
         Some("batch") if args.len() >= 2 => {
             // one text per input line → JSON line {"text","dots","sources"}
             let set = load(&args[1]);
@@ -366,4 +367,28 @@ fn import(args: &[String]) {
         None => print!("{}", d.text),
     }
     for w in &d.warnings { eprintln!("{w}"); }
+}
+
+/// tbs batch <folder> [-o output] [--sub] [--set rules]: every document of a folder as BRF (and a BRF per volume,
+/// and the .brf.tbs to read back exactly), with the settings of the main program; the list in batch.tsv.
+fn folder(args: &[String]) {
+    let input = std::path::PathBuf::from(&args[0]);
+    let output = option(args, "-o").map(std::path::PathBuf::from).unwrap_or_else(|| tbs::batch::default_output(&input));
+    let mut s = tbs::settings::Settings::load();
+    if let Some(r) = option(args, "--set") { s.rules = r; }
+    let files = tbs::batch::files(&input, args.iter().any(|a| a == "--sub"), &output);
+    if files.is_empty() { eprintln!("ไม่พบเอกสารใน {}", input.display()); std::process::exit(1) }
+    let mut set = tbs::builtin::load(&s.rules).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+    let ocr = tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)).ok().flatten().map(tbs_ocr::reader);
+    let mut items = tbs::batch::load_list(&output);
+    let mut failed = 0;
+    for (k, f) in files.iter().enumerate() {
+        let it = tbs::batch::translate(&mut set, &s, &input, &output, f, ocr.clone());
+        println!("[{}/{}] {} · {} · {} หน้า{}", k + 1, files.len(), f.strip_prefix(&input).unwrap_or(f).display(), it.status, it.pages, if it.checks.is_empty() { String::new() } else { format!(" · ควรตรวจ {}", it.checks.len()) });
+        if it.status != "แปลแล้ว" { failed += 1; }
+        match items.iter_mut().find(|x| x.file == it.file) { Some(old) => { let printed = old.printed.clone(); *old = it; old.printed = printed; } None => items.push(it) }
+    }
+    tbs::batch::save_list(&output, &items).unwrap_or_else(|e| eprintln!("{e}"));
+    println!("ผลลัพธ์อยู่ที่ {}", output.display());
+    if failed > 0 { std::process::exit(1) }
 }
