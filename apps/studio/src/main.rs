@@ -110,6 +110,7 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
         // OCR for scanned PDF pages and pictures, when one is set up
         opts.ocr = tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)).ok().flatten().map(tbs_ocr::reader);
         opts.overrides = document::load_overrides(p);
+        opts.corrections = tbs::corrections::active(Some(p), &s.rules, &s.team_folder);
         let kind = match document::kind_of(&name, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",
@@ -158,7 +159,9 @@ async fn back_pages(pages: Vec<Vec<String>>, english: HashMap<String, bool>, pat
             }
         }
         let b = tbs::back::Back::of(&Settings::load().rules)?;
-        let r = b.pages_with(&pages, english);
+        let s = Settings::load();
+        let words = tbs::corrections::back_words(&tbs::corrections::active(None, &s.rules, &s.team_folder));
+        let r = b.pages_corrected(&pages, english, words);
         let mut choices = r.choices;
         choices.dedup_by(|a, b| a.cells == b.cells);
         Ok(BackText { text: r.text, choices, unread: r.unread })
@@ -206,6 +209,94 @@ async fn ocr_test() -> Result<String, String> {
         let models = t.models()?;
         Ok(if models.is_empty() { "เชื่อมต่อได้".into() } else { format!("เชื่อมต่อได้ โมเดลที่ใช้ได้: {}", models.join(", ")) })
     }).await.map_err(|e| e.to_string())?
+}
+
+// ───────────────────────────── corrections ─────────────────────────────
+
+/// A correction kept: "document" (beside the file), "user" (all my documents), "team" (mine, and sent to the
+/// team for approval).
+#[tauri::command]
+fn correction_save(path: Option<String>, kind: String, source: String, result: String, scope: String) -> Result<String, String> {
+    use tbs::corrections::{Kind, Rule};
+    let s = Settings::load();
+    let kind = match kind.as_str() { "text" => Kind::Text, "back" => Kind::Back, _ => Kind::Braille };
+    let result = if kind == Kind::Braille { tbs::report::dots_to_cells(&result)? } else { result.trim().to_string() };
+    let source = source.trim().to_string();
+    if source.is_empty() || result.is_empty() { return Err("ใส่คำและสิ่งที่ถูกต้องก่อน".into()) }
+    let r = Rule { kind, source: source.clone(), result, rules: if kind == Kind::Text { "*".into() } else { s.rules.clone() }, by: s.user_name.clone(), date: today(), ..Default::default() };
+    match scope.as_str() {
+        "document" => { let p = path.ok_or("เอกสารนี้ยังไม่ได้บันทึกเป็นไฟล์")?; tbs::corrections::save_document(std::path::Path::new(&p), r)?; Ok(format!("จำคำแก้ \"{source}\" ไว้กับเอกสารนี้แล้ว")) }
+        "team" => {
+            tbs::corrections::save_user(r.clone())?;
+            let t = tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม (หน้าคำแก้)")?;
+            t.propose(&[r], &s.user_name)?;
+            Ok(format!("จำคำแก้ \"{source}\" และส่งให้ทีมพิจารณาแล้ว"))
+        }
+        _ => { tbs::corrections::save_user(r)?; Ok(format!("จำคำแก้ \"{source}\" สำหรับทุกเอกสารของคุณแล้ว")) }
+    }
+}
+
+#[derive(Serialize)]
+struct CorrectionsView { user: Vec<tbs::corrections::Rule>, team: Vec<tbs::corrections::Rule>, pending: Vec<tbs::corrections::Proposal>, team_folder: String, user_name: String, approver: bool, team_reachable: bool }
+
+#[tauri::command]
+fn corrections_view() -> CorrectionsView {
+    let s = Settings::load();
+    let t = tbs::corrections::Team::new(&s.team_folder);
+    CorrectionsView {
+        user: tbs::corrections::user(),
+        team: t.as_ref().map(|t| t.approved()).unwrap_or_default(),
+        pending: if s.approver { t.as_ref().map(|t| t.pending()).unwrap_or_default() } else { vec![] },
+        team_reachable: t.as_ref().map_or(false, |t| t.folder.is_dir()),
+        team_folder: s.team_folder, user_name: s.user_name, approver: s.approver,
+    }
+}
+
+#[tauri::command]
+fn corrections_team(folder: String, name: String, approver: bool) -> Result<(), String> {
+    let mut s = Settings::load();
+    s.team_folder = folder.trim().to_string();
+    s.user_name = name.trim().to_string();
+    s.approver = approver;
+    s.save()
+}
+
+#[tauri::command]
+fn correction_remove(kind: tbs::corrections::Kind, source: String, team: bool) -> Result<(), String> {
+    if team {
+        let s = Settings::load();
+        tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์ของทีม")?.remove(kind, &source)
+    } else { tbs::corrections::remove_user(kind, &source) }
+}
+
+#[tauri::command]
+fn corrections_propose_all() -> Result<String, String> {
+    let s = Settings::load();
+    let t = tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม")?;
+    let n = t.propose(&tbs::corrections::user(), &s.user_name)?;
+    Ok(format!("ส่งคำแก้ใหม่ {n} คำให้ทีมพิจารณาแล้ว"))
+}
+
+#[tauri::command]
+fn corrections_decide(items: Vec<(String, tbs::corrections::Rule)>, approve: bool) -> Result<String, String> {
+    let s = Settings::load();
+    let t = tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์ของทีม")?;
+    let n = t.decide(&items, approve, &s.user_name)?;
+    Ok(format!("{} {n} คำแล้ว", if approve { "อนุมัติ" } else { "ไม่อนุมัติ" }))
+}
+
+#[tauri::command]
+fn corrections_export(path: String) -> Result<String, String> { tbs::corrections::export(std::path::Path::new(&path)).map(|n| format!("ส่งออกคำแก้ {n} คำแล้ว")) }
+
+#[tauri::command]
+fn corrections_import(path: String) -> Result<String, String> { tbs::corrections::import(std::path::Path::new(&path)).map(|n| format!("เพิ่มคำแก้ใหม่ {n} คำแล้ว")) }
+
+/// The braille of a word with the rules of the settings (for the correction dialog).
+#[tauri::command]
+fn word_braille(sets: tauri::State<Sets>, text: String) -> Result<Live, String> {
+    let rules = Settings::load().rules;
+    let c = with_set(&sets, &rules, |s| s.translate(&text).cells)?;
+    Ok(Live { dots: cells::dots_of(&c), cells: c })
 }
 
 #[derive(Serialize)]
@@ -563,6 +654,13 @@ fn open_url(url: String) -> Result<(), String> {
 #[tauri::command]
 fn report_contact() -> String { Settings::load().report_contact }
 
+/// --correct "<word>": the correction dialog with the word (from Word).
+#[tauri::command]
+fn initial_correct() -> Option<String> {
+    let a: Vec<String> = std::env::args().collect();
+    a.iter().position(|x| x == "--correct").map(|i| a.get(i + 1).cloned().unwrap_or_default())
+}
+
 #[tauri::command]
 fn initial_report() -> Option<String> {
     let a: Vec<String> = std::env::args().collect();
@@ -578,7 +676,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, formats, format_set, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

@@ -153,6 +153,7 @@ fn main() {
             println!("{}", rows.join("\n"));
         }
         Some("report") if args.len() >= 2 => report(&args[1..]),
+        Some("words") => words(&args[1..]),
         Some("back") if args.len() >= 2 => back(&args[1..]),
         Some("import") if args.len() >= 2 => import(&args[1..]),
         Some("backtest") => backtest(&args[1..]),
@@ -275,6 +276,45 @@ fn report(args: &[String]) {
     if broken > 0 { std::process::exit(1) }
 }
 
+/// tbs words                                   the corrections of this user (and the team's, if set)
+/// tbs words add <word> <dots|braille> [--text] [--doc file] [--set rules] [--by name]
+/// tbs words remove <word> [--text]
+/// tbs words export <file.json> | import <file.json>
+/// tbs words pending | approve <n…> | reject <n…>   (the team's proposals, for the approver)
+fn words(args: &[String]) {
+    use tbs::corrections::*;
+    let fail = |e: String| -> ! { eprintln!("{e}"); std::process::exit(2) };
+    let st = tbs::settings::Settings::load();
+    let kind = if args.iter().any(|a| a == "--text") { Kind::Text } else { Kind::Braille };
+    let show = |r: &Rule| format!("{}\t{}\t{}\t{}", r.source, if r.kind == Kind::Braille { format!("{} ({})", r.result, cells::dots_of(&r.result)) } else { r.result.clone() }, match r.kind { Kind::Braille => "อักษรเบรลล์", Kind::Text => "คำ", Kind::Back => "แปลกลับ" }, r.rules);
+    let team = || Team::new(&st.team_folder).unwrap_or_else(|| fail("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม (team_folder ในการตั้งค่า)".into()));
+    match args.first().map(String::as_str) {
+        None => {
+            for r in user() { println!("{}", show(&r)); }
+            if let Some(t) = Team::new(&st.team_folder) { for r in t.approved() { println!("{}\tทีม", show(&r)); } }
+        }
+        Some("add") if args.len() >= 3 => {
+            let set = option(args, "--set").unwrap_or_else(|| st.rules.clone());
+            let result = if kind == Kind::Braille { tbs::report::dots_to_cells(&args[2]).unwrap_or_else(|e| fail(e)) } else { args[2].clone() };
+            let r = Rule { kind, source: args[1].clone(), result, rules: if kind == Kind::Text { "*".into() } else { set }, by: option(args, "--by").unwrap_or_else(|| st.user_name.clone()), ..Default::default() };
+            println!("{}", show(&r));
+            match option(args, "--doc") { Some(d) => save_document(std::path::Path::new(&d), r), None => save_user(r) }.unwrap_or_else(|e| fail(e));
+        }
+        Some("remove") if args.len() >= 2 => remove_user(kind, &args[1]).unwrap_or_else(|e| fail(e)),
+        Some("export") if args.len() >= 2 => println!("{}", export(std::path::Path::new(&args[1])).unwrap_or_else(|e| fail(e))),
+        Some("import") if args.len() >= 2 => println!("{}", import(std::path::Path::new(&args[1])).unwrap_or_else(|e| fail(e))),
+        Some("propose") => println!("{}", team().propose(&user(), &st.user_name).unwrap_or_else(|e| fail(e))),
+        Some("pending") => for (i, p) in team().pending().iter().enumerate() { println!("{}\t{}\t{}\t{}", i + 1, p.who, show(&p.rule), p.team.clone().unwrap_or_default()); },
+        Some(d @ ("approve" | "reject")) => {
+            let t = team();
+            let all = t.pending();
+            let items: Vec<(String, Rule)> = args[1..].iter().filter_map(|n| n.parse::<usize>().ok()).filter_map(|n| all.get(n.wrapping_sub(1))).map(|p| (p.file.clone(), p.rule.clone())).collect();
+            println!("{}", t.decide(&items, d == "approve", &st.user_name).unwrap_or_else(|e| fail(e)));
+        }
+        _ => fail("tbs words [add <คำ> <จุด> [--text] [--doc ไฟล์] | remove <คำ> | export <ไฟล์> | import <ไฟล์> | propose | pending | approve <n…> | reject <n…>]".into()),
+    }
+}
+
 fn option(args: &[String], name: &str) -> Option<String> { args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned()) }
 
 /// tbs back <file.brf|file.pef|file.txt> [--set rules] [-o out.txt]   or   tbs back -t "⠛⠥"
@@ -286,7 +326,8 @@ fn back(args: &[String]) {
         let f = &args[0];
         let bytes = std::fs::read(f).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) });
         let pages = tbs::back::read_pages(&bytes).unwrap_or_else(|e| { eprintln!("{f}: {e}"); std::process::exit(2) });
-        b.pages(&pages)
+        let st = tbs::settings::Settings::load();
+        b.pages_corrected(&pages, Default::default(), tbs::corrections::back_words(&tbs::corrections::active(None, &set, &st.team_folder)))
     };
     match option(args, "-o") {
         Some(o) => std::fs::write(&o, &r.text).unwrap_or_else(|e| { eprintln!("{o}: {e}"); std::process::exit(2) }),

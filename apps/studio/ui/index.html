@@ -20,6 +20,7 @@
       <button id="back" type="button" aria-keyshortcuts="Control+T">แปลกลับเป็นตัวพิมพ์… <kbd>Ctrl+T</kbd></button>
       <button id="ink" type="button" aria-keyshortcuts="Control+Shift+P">พิมพ์กระดาษธรรมดา… <kbd>Ctrl+Shift+P</kbd></button>
       <button id="batch" type="button" aria-keyshortcuts="Control+Shift+O">แปลทั้งโฟลเดอร์… <kbd>Ctrl+Shift+O</kbd></button>
+      <button id="words" type="button" aria-keyshortcuts="Control+Shift+K">คำแก้… <kbd>Ctrl+Shift+K</kbd></button>
       <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
     </div>
   </header>
@@ -36,7 +37,7 @@
     <h2 id="checks-title">ควรตรวจก่อนพิมพ์</h2>
     <ul id="checks"></ul>
   </section>
-  <p id="review-help" class="muted" hidden>F8 / Shift+F8 ไปจุดที่ควรตรวจถัดไป/ก่อนหน้า · F4 แก้รูปแบบย่อหน้าตรงเคอร์เซอร์ · Ctrl+D บอกจุดของช่องตรงเคอร์เซอร์</p>
+  <p id="review-help" class="muted" hidden>F8 / Shift+F8 ไปจุดที่ควรตรวจถัดไป/ก่อนหน้า · F2 แก้คำแปล · F4 แก้รูปแบบย่อหน้าตรงเคอร์เซอร์ · Ctrl+D บอกจุดของช่องตรงเคอร์เซอร์</p>
   <p id="review-said" class="visually-hidden" aria-live="assertive"></p>
 
   <main id="pages" aria-label="หน้าอักษรเบรลล์" tabindex="-1"></main>
@@ -56,6 +57,73 @@
 
   <!-- plain paper: braille dots with the print under each line (only this is printed) -->
   <section id="ink-sheet" aria-hidden="true"></section>
+
+  <!-- correcting a word (F2) -->
+  <dialog id="fix-dialog" aria-labelledby="fix-title">
+    <form method="dialog" id="fix-form">
+      <h2 id="fix-title">แก้คำแปล</h2>
+      <label>คำ (ตัวพิมพ์) <input id="fix-word" type="text" autocomplete="off"></label>
+      <p id="fix-now" class="braille-line" aria-live="polite"></p>
+      <fieldset>
+        <legend>อะไรผิด</legend>
+        <label class="check"><input type="radio" name="fix-kind" value="braille" checked> คำถูก แต่อักษรเบรลล์ผิด</label>
+        <label class="check"><input type="radio" name="fix-kind" value="text"> คำผิดหรือตัดคำผิด (OCR, สะกด)</label>
+      </fieldset>
+      <div id="fix-braille">
+        <label>อักษรเบรลล์ที่ถูก: กด F D S J K L พร้อมกัน, เว้นวรรคคือช่องว่าง, Backspace ลบ
+          <input id="fix-perkins" type="text" class="braille" autocomplete="off" spellcheck="false" aria-describedby="fix-said"></label>
+        <p id="fix-said" class="muted" aria-live="assertive"></p>
+        <label>หรือพิมพ์เลขจุด เช่น 1245-136 <input id="fix-dots" type="text" autocomplete="off"></label>
+      </div>
+      <div id="fix-text" hidden>
+        <label>คำที่ถูกต้อง (ใช้ | ตรงที่ตัดคำ เช่น ถูก|วาง) <input id="fix-right" type="text" autocomplete="off"></label>
+      </div>
+      <label>ใช้คำแก้นี้กับ
+        <select id="fix-scope">
+          <option value="document">เอกสารนี้</option>
+          <option value="user" selected>ทุกเอกสารของฉัน</option>
+          <option value="team">ทุกเอกสาร และส่งให้ทีมพิจารณา</option>
+        </select>
+      </label>
+      <div class="buttons"><button value="ok" id="fix-ok">ตกลง แปลใหม่</button><button value="cancel" formnovalidate>ยกเลิก</button></div>
+      <p id="fix-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- corrections: mine, the team's -->
+  <dialog id="words-dialog" aria-labelledby="words-title">
+    <form method="dialog" id="words-form">
+      <h2 id="words-title">คำแก้</h2>
+      <label>คำแก้ของฉัน (ใช้กับทุกเอกสารของฉัน) <select id="words-mine" multiple size="6"></select></label>
+      <div class="buttons inline">
+        <button type="button" id="words-del" accesskey="d">เอาออก (Alt+D)</button>
+        <button type="button" id="words-export" accesskey="e">ส่งออก… (Alt+E)</button>
+        <button type="button" id="words-import" accesskey="i">นำเข้า… (Alt+I)</button>
+      </div>
+      <fieldset>
+        <legend>คำแก้ร่วมของทีม</legend>
+        <label>โฟลเดอร์แชร์ของทีม (เช่น \\server\braille\คำแก้) <input id="team-folder" type="text"></label>
+        <button type="button" id="team-pick">เลือกโฟลเดอร์…</button>
+        <label>ชื่อของฉัน (ผู้เสนอ/ผู้อนุมัติ) <input id="team-name" type="text"></label>
+        <label class="check"><input id="team-approver" type="checkbox" accesskey="p"> ฉันเป็นผู้อนุมัติคำแก้ของทีม (Alt+P)</label>
+        <div class="buttons inline">
+          <button type="button" id="team-save">บันทึกการตั้งค่าทีม</button>
+          <button type="button" id="team-propose" accesskey="s">ส่งคำแก้ของฉันให้ทีมพิจารณา (Alt+S)</button>
+        </div>
+        <div id="team-approve" hidden>
+          <label>รออนุมัติ (ผู้เสนอ · คำ · อักษรเบรลล์ · ของทีมตอนนี้) <select id="team-pending" multiple size="6" accesskey="w"></select></label>
+          <div class="buttons inline">
+            <button type="button" id="team-yes" accesskey="a">อนุมัติ (Alt+A)</button>
+            <button type="button" id="team-no" accesskey="r">ไม่อนุมัติ (Alt+R)</button>
+          </div>
+        </div>
+        <label>คำแก้ที่ทีมอนุมัติแล้ว <select id="team-list" multiple size="5" accesskey="t"></select></label>
+        <button type="button" id="team-del">เอาออกจากทีม</button>
+      </fieldset>
+      <div class="buttons"><button value="close">ปิด</button></div>
+      <p id="words-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
 
   <!-- a whole folder -->
   <dialog id="batch-dialog" aria-labelledby="batch-title">
@@ -103,6 +171,7 @@
       <div class="buttons">
         <button type="button" id="back-save">บันทึกเป็นไฟล์ข้อความ…</button>
         <button type="button" id="back-copy">คัดลอก</button>
+        <button type="button" id="back-remember">จำการเลือกคำเหล่านี้</button>
         <button value="close">ปิด</button>
       </div>
     </form>

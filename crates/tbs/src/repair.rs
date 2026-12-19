@@ -53,6 +53,33 @@ fn segment(s: &[char]) -> (HashSet<usize>, usize) {
     (cuts, best[n].map_or(n, |b| b.0))
 }
 
+/// The words of a Thai run by maximal matching with the dictionary and `extra` words (corrections), which win
+/// over dictionary words of the same span: (start, end) in characters.
+pub fn words_with(s: &[char], extra: &HashSet<String>) -> Vec<(usize, usize)> {
+    let w = words();
+    let max = w.max.max(extra.iter().map(|x| x.chars().count()).max().unwrap_or(0));
+    let n = s.len();
+    // (unknown characters, words, extra words used negated, from)
+    let mut best: Vec<Option<(usize, usize, isize, usize)>> = vec![None; n + 1];
+    best[0] = Some((0, 0, 0, 0));
+    for i in 0..n {
+        let Some((u, k, x, _)) = best[i] else { continue };
+        let mut relax = |j: usize, du: usize, dx: isize| { let c = (u + du, k + 1, x - dx, i); if best[j].map_or(true, |b| (c.0, c.1, c.2) < (b.0, b.1, b.2)) { best[j] = Some(c); } };
+        relax(i + 1, 1, 0);
+        let mut t = String::new();
+        for j in i..n.min(i + max) {
+            t.push(s[j]);
+            let ex = extra.contains(&t);
+            if ex { relax(j + 1, 0, 1); } else if j > i && w.set.contains(&t) { relax(j + 1, 0, 0); }
+        }
+    }
+    let mut out = vec![];
+    let mut j = n;
+    while j > 0 { let (_, _, _, i) = best[j].unwrap(); out.push((i, j)); j = i; }
+    out.reverse();
+    out
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub struct Repaired { pub text: String, pub spaces_removed: usize, pub marks_moved: usize, pub marks_dropped: usize }
 

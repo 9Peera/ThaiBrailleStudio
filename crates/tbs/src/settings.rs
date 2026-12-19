@@ -80,6 +80,11 @@ pub struct Settings {
     pub tesseract_path: String,
     /// The language of picture descriptions Typhoon OCR writes: "Thai" or "English".
     pub ocr_figure_language: String,
+    /// The team's shared folder of corrections ("" for none), the name proposals are sent under, and whether
+    /// this person approves them.
+    pub team_folder: String,
+    pub user_name: String,
+    pub approver: bool,
 }
 
 impl Default for Settings {
@@ -89,7 +94,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(),
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), user_name: String::new(), approver: false,
         }
     }
 }
@@ -177,7 +182,7 @@ impl Settings {
     /// The document options for document::layout.
     pub fn options(&self, base: Option<std::path::PathBuf>, thai_music: bool) -> crate::document::Options {
         let a = self.area();
-        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![], ocr: None, force_ocr: false }
+        crate::document::Options { width: a.cells, lines: a.lines, thai_music, profile: self.profile(), base, overrides: vec![], ocr: None, force_ocr: false, corrections: crate::corrections::active(None, &self.rules, &self.team_folder) }
     }
 
     /// The print job for pages: margins added, BRF, the embosser's commands. Returns the bytes, how many

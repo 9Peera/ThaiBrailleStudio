@@ -499,6 +499,136 @@ function batchEvents() {
   }, true);
 }
 
+// ───────── correcting words (F2) and the corrections (Ctrl+Shift+K) ─────────
+
+/// Six-key braille typing in an input: chords of F D S J K L (A ; for dots 7 8), Space a blank, Backspace.
+function perkins(input, said, get, set) {
+  const keys = new Set();
+  let chord = 0;
+  const tell = (t) => { said.textContent = t; };
+  const dotsSay = (c) => { const n = c.codePointAt(0) - 0x2800; return n === 0 ? 'ช่องว่าง' : 'จุด ' + [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' '); };
+  input.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (DOT[e.code]) { e.preventDefault(); keys.add(e.code); chord |= 1 << (DOT[e.code] - 1); return; }
+    if (e.code === 'Space') { e.preventDefault(); set(get() + '\u2800'); tell('ช่องว่าง'); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); const c = [...get()]; const gone = c.pop(); set(c.join('')); tell(gone ? `ลบ ${dotsSay(gone)}` : 'ว่าง'); return; }
+    if (e.key.length === 1) e.preventDefault();
+  });
+  input.addEventListener('keyup', (e) => {
+    if (!DOT[e.code]) return;
+    e.preventDefault();
+    keys.delete(e.code);
+    if (keys.size === 0 && chord) { const c = String.fromCodePoint(0x2800 + chord); chord = 0; set(get() + c); tell(`${c} ${dotsSay(c)}`); }
+  });
+  input.addEventListener('blur', () => { keys.clear(); chord = 0; });
+}
+
+const fix = { cells: '' };
+
+async function fixShowNow() {
+  const w = $('fix-word').value.trim();
+  if (!w) { $('fix-now').textContent = ''; return; }
+  try { const r = await invoke('word_braille', { text: w }); $('fix-now').textContent = `ตอนนี้แปลเป็น ${r.cells} (${r.dots})`; } catch (e) { $('fix-now').textContent = String(e); }
+}
+
+function fixSetCells(c, fromDots) {
+  fix.cells = c;
+  $('fix-perkins').value = c;
+  if (!fromDots) $('fix-dots').value = dotsOfCells(c);
+}
+
+async function openFix(word) {
+  let w = word;
+  if (w === undefined) {
+    const c = caret();
+    if (c) {
+      const line = c.box.value.split('\n')[c.raw] || '';
+      const cells = [...line];
+      let a = c.col, b = c.col;
+      while (a > 0 && cells[a - 1] && cells[a - 1] !== '\u2800') a--;
+      while (b < cells.length && cells[b] !== '\u2800') b++;
+      const chunk = cells.slice(a, b).join('');
+      if (chunk.trim()) { try { w = (await invoke('back_lines', { lines: [chunk] }))[0]; } catch (_) { w = ''; } }
+    }
+  }
+  $('fix-word').value = w || '';
+  fixSetCells('');
+  $('fix-right').value = '';
+  $('fix-status').textContent = '';
+  $('fix-scope').options[0].disabled = !state.path;
+  $('fix-dialog').showModal();
+  fixShowNow();
+  $('fix-word').focus();
+  $('fix-word').select();
+}
+
+async function fixSave() {
+  const kind = document.querySelector('input[name="fix-kind"]:checked').value;
+  const result = kind === 'braille' ? fix.cells : $('fix-right').value;
+  try {
+    const msg = await invoke('correction_save', { path: state.path || null, kind, source: $('fix-word').value, result, scope: $('fix-scope').value });
+    const c = caret();
+    if (state.path) await convert();
+    if (c) goTo(c.page, c.row);
+    say(msg);
+  } catch (e) { say(`จำคำแก้ไม่ได้: ${e}`); }
+}
+
+const words = { view: null };
+const ruleLine = (r) => `${r.source} → ${r.kind === 'braille' ? `${r.result} (${dotsOfCells(r.result)})` : r.result}${r.kind === 'text' ? ' (คำ)' : r.kind === 'back' ? ' (แปลกลับ)' : ''}${r.by ? ` · ${r.by}` : ''}`;
+
+async function wordsLoad() {
+  const v = await invoke('corrections_view');
+  words.view = v;
+  $('words-mine').replaceChildren(...v.user.map((r, i) => new Option(ruleLine(r), i)));
+  $('team-list').replaceChildren(...v.team.map((r, i) => new Option(ruleLine(r), i)));
+  $('team-pending').replaceChildren(...v.pending.map((p, i) => new Option(`${p.who} · ${ruleLine(p.rule)}${p.team ? ` · ของทีมตอนนี้ ${p.team}` : ' · คำใหม่'}`, i)));
+  $('team-folder').value = v.team_folder; $('team-name').value = v.user_name; $('team-approver').checked = v.approver;
+  $('team-approve').hidden = !v.approver;
+  $('words-status').textContent = `คำแก้ของฉัน ${v.user.length} คำ` + (v.team_folder ? (v.team_reachable ? ` · ของทีม ${v.team.length} คำ${v.approver ? ` · รออนุมัติ ${v.pending.length}` : ''}` : ' · เข้าโฟลเดอร์ของทีมไม่ได้ตอนนี้ (การแปลยังทำงานตามปกติ)') : '');
+}
+
+function wordsEvents() {
+  const run = async (f) => { try { const m = await f(); if (m) $('words-status').textContent = m; await wordsLoad(); } catch (e) { $('words-status').textContent = String(e); } };
+  const chosen = (id) => [...$(id).selectedOptions].map((o) => Number(o.value));
+  $('words').addEventListener('click', async () => { $('words-dialog').showModal(); await wordsLoad(); $('words-mine').focus(); });
+  $('words-del').addEventListener('click', () => run(async () => { for (const i of chosen('words-mine')) { const r = words.view.user[i]; await invoke('correction_remove', { kind: r.kind, source: r.source, team: false }); } return 'เอาออกแล้ว'; }));
+  $('words-mine').addEventListener('keydown', (e) => { if (e.key === 'Delete') { e.preventDefault(); $('words-del').click(); } });
+  $('words-export').addEventListener('click', () => run(async () => { const p = await dialog.save({ defaultPath: 'คำแก้.json', filters: [{ name: 'คำแก้', extensions: ['json'] }] }); return p ? invoke('corrections_export', { path: p }) : ''; }));
+  $('words-import').addEventListener('click', () => run(async () => { const p = await dialog.open({ filters: [{ name: 'คำแก้', extensions: ['json'] }] }); return p ? invoke('corrections_import', { path: p }) : ''; }));
+  $('team-pick').addEventListener('click', async () => { const d = await dialog.open({ directory: true }); if (d) $('team-folder').value = d; });
+  $('team-save').addEventListener('click', () => run(async () => { await invoke('corrections_team', { folder: $('team-folder').value, name: $('team-name').value, approver: $('team-approver').checked }); return 'บันทึกการตั้งค่าทีมแล้ว'; }));
+  $('team-approver').addEventListener('change', () => $('team-save').click());
+  $('team-propose').addEventListener('click', () => run(() => invoke('corrections_propose_all')));
+  const decide = (approve) => run(() => invoke('corrections_decide', { items: chosen('team-pending').map((i) => [words.view.pending[i].file, words.view.pending[i].rule]), approve }));
+  $('team-yes').addEventListener('click', () => decide(true));
+  $('team-no').addEventListener('click', () => decide(false));
+  $('team-del').addEventListener('click', () => run(async () => { for (const i of chosen('team-list')) { const r = words.view.team[i]; await invoke('correction_remove', { kind: r.kind, source: r.source, team: true }); } return 'เอาออกจากทีมแล้ว'; }));
+  // F2
+  perkins($('fix-perkins'), $('fix-said'), () => fix.cells, (c) => fixSetCells(c));
+  $('fix-dots').addEventListener('input', async () => { try { fixSetCells((await invoke('report_dots', { dots: $('fix-dots').value })).cells, true); $('fix-said').textContent = ''; } catch (e) { $('fix-said').textContent = String(e); } });
+  $('fix-word').addEventListener('input', fixShowNow);
+  for (const r of document.querySelectorAll('input[name="fix-kind"]')) r.addEventListener('change', () => { const b = r.value === 'braille' && r.checked; if (r.checked) { $('fix-braille').hidden = !b; $('fix-text').hidden = b; } });
+  $('fix-form').addEventListener('submit', (e) => { if (e.submitter && e.submitter.value === 'ok') fixSave(); });
+  // remembering choices made while reading back
+  $('back-remember').addEventListener('click', async () => {
+    const boxes = [...$('back-choices').querySelectorAll('input[type=checkbox]')];
+    if (!boxes.length) { $('back-status').textContent = 'ไม่มีคำให้จำ'; return; }
+    try {
+      for (const b of boxes) {
+        const text = b.parentElement.textContent.match(b.checked ? /อังกฤษ "([^"]*)"/ : /ไม่เลือก = "([^"]*)"/);
+        if (text) await invoke('correction_save', { path: null, kind: 'back', source: b.dataset.cells, result: text[1], scope: 'user' });
+      }
+      $('back-status').textContent = `จำการเลือก ${boxes.length} คำแล้ว ใช้กับการแปลกลับครั้งต่อไป`;
+    } catch (e) { $('back-status').textContent = String(e); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]') || !$('editor').hidden) return;
+    if (e.key === 'F2' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); openFix(); }
+    else if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyK') { e.preventDefault(); $('words').click(); }
+  });
+}
+
 // ───────── settings ─────────
 
 function fieldsOf(form) { return [...form.elements].filter((e) => e.name); }
@@ -719,6 +849,8 @@ async function start() {
   const action = await invoke('initial_action');
   const asked = await invoke('initial_report');
   if (asked !== null) openReport(asked);
+  const correct = await invoke('initial_correct');
+  if (correct !== null) openFix(correct);
   if (action === 'settings') openSettings();
   else if (action === 'tactile') $('tactile-dialog').showModal();
   else if (action === 'editor') openEditor();
@@ -853,6 +985,7 @@ reportEvents();
 proofEvents();
 editorEvents();
 batchEvents();
+wordsEvents();
 for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-clear', () => '']]) {
   $(id).addEventListener('click', async () => {
     try { $('ocr-status').textContent = await invoke('ocr_key_save', { key: key() }); $('ocr-key').value = ''; }

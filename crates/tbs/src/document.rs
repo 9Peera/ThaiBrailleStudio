@@ -35,6 +35,8 @@ pub struct Options {
     pub ocr: Option<OcrFn>,
     /// Read every page of a PDF with OCR (its text layer is wrong).
     pub force_ocr: bool,
+    /// Corrections of words (tbs::corrections::active), the narrowest first.
+    pub corrections: Vec<crate::corrections::Rule>,
 }
 
 /// What reads a picture: (picture, mime type) → paragraphs, one a line, # headings.
@@ -44,7 +46,7 @@ pub struct OcrFn(pub std::sync::Arc<dyn Fn(&[u8], &str) -> Result<String, String
 impl std::fmt::Debug for OcrFn { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("OcrFn") } }
 
 impl Default for Options {
-    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![], ocr: None, force_ocr: false } }
+    fn default() -> Self { Options { width: 40, lines: 25, thai_music: false, profile: Default::default(), base: None, overrides: vec![], ocr: None, force_ocr: false, corrections: vec![] } }
 }
 
 /// A document laid out: its pages, what to check before printing, what the formatting did.
@@ -148,7 +150,8 @@ pub fn text_layout(set: &mut RuleSet, text: &str, opts: &Options) -> Laid {
     };
     let graphics = |args: &str, w: usize| crate::tactile::marker_graphic(args, w, lines, base.as_deref(), &caption);
     let text = crate::format::apply_overrides(&text.replace("\r\n", "\n"), &opts.overrides);
-    let f = crate::format::layout(set, words, &text, &p, &graphics);
+    let corrected = crate::corrections::apply(&text, &opts.corrections, set);
+    let f = crate::format::layout(set, words, &corrected, &p, &graphics);
     Laid {
         pages: f.pages.iter().map(|pg| pg.lines.clone()).collect(),
         labels: f.pages.iter().map(|pg| pg.label.clone()).collect(),

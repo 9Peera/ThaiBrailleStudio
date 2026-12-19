@@ -10,6 +10,7 @@ pub mod back;
 pub mod batch;
 pub mod builtin;
 pub mod capitals;
+pub mod corrections;
 pub mod document;
 pub mod format;
 pub mod import;

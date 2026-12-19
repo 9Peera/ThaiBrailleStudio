@@ -52,7 +52,9 @@ pub struct Read { pub text: String, pub choices: Vec<Choice>, /// Cells no piece
     pub unread: usize, /// Inside a capitals passage (⠠⠠⠠ … ⠠⠄).
     passage: bool,
     /// Words read both ways that the reader has decided: braille word → English.
-    pub force: HashMap<String, bool> }
+    pub force: HashMap<String, bool>,
+    /// Back-translation corrections: braille word → its print (tbs::corrections).
+    pub words: HashMap<String, String> }
 
 pub fn lexicon_words() -> Vec<&'static str> {
     crate::builtin::FILES.iter().find(|(k, _)| *k == "th/lexicon").map(|(_, t)| {
@@ -297,19 +299,23 @@ impl Back {
     }
 
     /// The cheapest reading of a run of cells with no blank: (text, cost, every piece a lexicon word, pieces, unread cells).
-    fn thai(&self, c: &[char]) -> (String, u32, bool, usize, usize) {
+    fn thai(&self, c: &[char]) -> (String, u32, bool, usize, usize) { self.thai_with(c, &HashMap::new()) }
+
+    /// As `thai`, with corrected words (cells → print) taken before the lexicon, and kept although they do not
+    /// translate back to the same cells.
+    fn thai_with(&self, c: &[char], extra: &HashMap<String, String>) -> (String, u32, bool, usize, usize) {
         #[derive(Clone)]
-        struct St { cost: u32, from: (usize, usize), text: String, words: bool, pieces: usize, unread: usize }
+        struct St { cost: u32, from: (usize, usize), text: String, words: bool, pieces: usize, unread: usize, fixed: bool }
         let n = c.len();
         let mut beam: Vec<Vec<St>> = vec![vec![]; n + 1];
-        beam[0].push(St { cost: 0, from: (0, 0), text: String::new(), words: true, pieces: 0, unread: 0 });
+        beam[0].push(St { cost: 0, from: (0, 0), text: String::new(), words: true, pieces: 0, unread: 0, fixed: false });
         for i in 0..n {
             if beam[i].is_empty() { continue }
             let here = std::mem::take(&mut beam[i]);
-            let add = |beam: &mut Vec<Vec<St>>, j: usize, extra: u32, text: String, word: bool, bad: usize| {
+            let add = |beam: &mut Vec<Vec<St>>, j: usize, extra: u32, text: String, word: bool, bad: usize, fixed: bool| {
                 let real = !text.chars().all(|x| !x.is_alphanumeric() && !crate::thai2::is_thai(x));
                 for (k, s) in here.iter().enumerate() {
-                    let st = St { cost: s.cost + extra, from: (i, k), text: text.clone(), words: s.words && word, pieces: s.pieces + usize::from(real), unread: s.unread + bad };
+                    let st = St { cost: s.cost + extra, from: (i, k), text: text.clone(), words: s.words && word, pieces: s.pieces + usize::from(real), unread: s.unread + bad, fixed: s.fixed || fixed };
                     let b = &mut beam[j];
                     if b.len() >= BEAM && b.last().map_or(false, |x| x.cost <= st.cost) { break }
                     let at = b.iter().position(|x| x.cost > st.cost).unwrap_or(b.len());
@@ -317,7 +323,11 @@ impl Back {
                     b.truncate(BEAM);
                 }
             };
-            if let Some((t, k)) = self.number(c, i) { add(&mut beam, i + k, 5, t, true, 0); }
+            if let Some((t, k)) = self.number(c, i) { add(&mut beam, i + k, 5, t, true, 0, false); }
+            for (cells, text) in extra {
+                let k = cells.chars().count();
+                if i + k <= n && c[i..i + k].iter().copied().eq(cells.chars()) { add(&mut beam, i + k, LEXICON - 2, text.clone(), true, 0, true); }
+            }
             let mut node = 0usize;
             let mut matched = false;
             for j in i..n {
@@ -328,11 +338,11 @@ impl Back {
                     let punct = text.chars().all(|x| !x.is_alphanumeric() && !crate::thai2::is_thai(x));
                     let edge = (j + 1 == n && text.chars().all(|x| ".:!?)\"'".contains(x))) || (i == 0 && text.chars().all(|x| "(\"'".contains(x)));
                     let cost = if punct && edge { 6 } else { cost };
-                    add(&mut beam, j + 1, cost, text, cost == LEXICON || punct, 0);
+                    add(&mut beam, j + 1, cost, text, cost == LEXICON || punct, 0, false);
                     matched = true;
                 }
             }
-            if !matched || here[0].unread > 0 { add(&mut beam, i + 1, UNREAD, c[i].to_string(), false, 1); }
+            if !matched || here[0].unread > 0 { add(&mut beam, i + 1, UNREAD, c[i].to_string(), false, 1, false); }
             beam[i] = here;
         }
         let path = |k: usize| -> (String, bool) {
@@ -346,7 +356,7 @@ impl Back {
         if beam[n].is_empty() { return (c.iter().collect(), UNREAD * n as u32, false, n, n) }
         // the cheapest reading that translates back to the same braille; else the cheapest
         let want: String = c.iter().collect();
-        let pick = self.set.as_ref().and_then(|set| (0..beam[n].len()).find(|&k| set.translate(&path(k).0).cells == want)).unwrap_or(0);
+        let pick = self.set.as_ref().and_then(|set| (0..beam[n].len()).find(|&k| beam[n][k].fixed || set.translate(&path(k).0).cells == want)).unwrap_or(0);
         let (text, words) = path(pick);
         let s = &beam[n][pick];
         (text, s.cost, words, s.pieces, s.unread)
@@ -437,6 +447,10 @@ impl Back {
         struct W { chunk: String, thai: String, unread: usize, en: Option<String>, lead: usize, trail: usize, sure: Option<bool> }
         let mut ws: Vec<W> = vec![];
         for chunk in cells.split(BLANK).filter(|c| !c.is_empty()) {
+            if let Some(t) = out.words.get(chunk) {
+                ws.push(W { chunk: chunk.to_string(), thai: t.clone(), unread: 0, en: None, lead: 0, trail: 0, sure: Some(false) });
+                continue;
+            }
             let cap = '\u{2820}';
             let all: Vec<char> = chunk.chars().collect();
             // a capitals passage: ⠠⠠⠠ starts it, ⠠⠄ ends it; every word in it is in capitals
@@ -468,7 +482,7 @@ impl Back {
             let lead = c.iter().take_while(|x| !self.wordish(**x)).count().min(c.len());
             let trail = c[lead..].iter().rev().take_while(|x| !self.wordish(**x)).count();
             let core = &c[lead..c.len() - trail];
-            let (thai, _, all_words, pieces, unread) = self.thai(c);
+            let (thai, _, all_words, pieces, unread) = self.thai_with(c, &out.words);
             let en = if core.is_empty() || c[..=lead.min(c.len() - 1)].contains(&'\u{283C}') { None } else { self.english(core) };
             let weak = en.as_ref().map_or(false, |e| e.contains('\u{1}'));
             let en = en.map(|e| e.replace('\u{1}', ""));
@@ -546,8 +560,11 @@ impl Back {
     pub fn pages(&self, pages: &[Vec<String>]) -> Read { self.pages_with(pages, HashMap::new()) }
 
     /// As `pages`, with the reader's choices for words read both ways.
-    pub fn pages_with(&self, pages: &[Vec<String>], force: HashMap<String, bool>) -> Read {
-        let mut r = Read { force, ..Default::default() };
+    pub fn pages_with(&self, pages: &[Vec<String>], force: HashMap<String, bool>) -> Read { self.pages_corrected(pages, force, HashMap::new()) }
+
+    /// As `pages_with`, with back-translation corrections (braille word → print).
+    pub fn pages_corrected(&self, pages: &[Vec<String>], force: HashMap<String, bool>, words: HashMap<String, String>) -> Read {
+        let mut r = Read { force, words, ..Default::default() };
         let mut en = false;
         let mut paras: Vec<String> = vec![];
         let mut open = false;

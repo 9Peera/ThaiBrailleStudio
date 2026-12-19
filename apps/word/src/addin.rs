@@ -56,6 +56,7 @@ const CALLBACKS: &[(&str, i32)] = &[
     ("OnReviewPrevious", 120),
     ("OnEditor", 121),
     ("OnBackFile", 122),
+    ("OnCorrect", 123),
     ("OnFormat0", 130), ("OnFormat1", 131), ("OnFormat2", 132), ("OnFormat3", 133), ("OnFormat4", 134), ("OnFormat5", 135),
     ("OnFormat6", 136), ("OnFormat7", 137), ("OnFormat8", 138), ("OnFormat9", 139), ("OnFormat10", 140),
 ];
@@ -191,6 +192,7 @@ impl IDispatch_Impl for AddIn_Impl {
                 120 => self.review(-1),
                 121 => self.studio("--editor"),
                 122 => self.studio("--back"),
+                123 => self.correct(),
                 130..=140 => self.set_format((id - 130) as usize),
                 _ => Err(DISP_E_MEMBERNOTFOUND.into()),
             }
@@ -401,16 +403,20 @@ impl AddIn_Impl {
 
     /// The problem report form of the main program, with the text selected in Word (a word or a sentence
     /// that translates wrongly) already filled in.
-    fn report(&self) -> Result<()> {
+    fn report(&self) -> Result<()> { let p = self.picked(300); self.studio_with(&["--report", &p]) }
+
+    /// The correction dialog of the main program with the word selected in Word.
+    fn correct(&self) -> Result<()> { let p = self.picked(60); self.studio_with(&["--correct", &p]) }
+
+    fn picked(&self, most: usize) -> String {
         let picked = self.app().and_then(|app| {
             let sel = word::object(&app, "Selection", vec![])?;
             let t = word::get(&sel, "Text", vec![])?;
             word::as_string(&t.0)
         }).unwrap_or_default();
         // a bare caret selects one character; Word ends paragraphs with \r and cells with \x07
-        let picked: String = picked.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().chars().take(300).collect();
-        let picked = if picked.chars().count() <= 1 { String::new() } else { picked };
-        self.studio_with(&["--report", &picked])
+        let picked: String = picked.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().chars().take(most).collect();
+        if picked.chars().count() <= 1 { String::new() } else { picked }
     }
 
     fn studio_with(&self, args: &[&str]) -> Result<()> {

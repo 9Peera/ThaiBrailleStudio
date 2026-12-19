@@ -61,6 +61,9 @@
                   screentip="เครื่องพิมพ์ กระดาษ เลขหน้า หัวกระดาษ หนังสือ" onAction="OnSettings" />
         </group>
         <group id="tbs1Help" label="ช่วยเหลือ">
+          <button id="tbs1Correct" label="แก้คำแปล…" imageMso="SpellingAndGrammar" keytip="C"
+                  screentip="จำคำแปลที่ถูกต้องของคำที่เลือก" supertip="เลือกคำที่แปลผิด แล้วพิมพ์อักษรเบรลล์ที่ถูกด้วยแป้น F D S J K L ใช้กับเอกสารนี้ ทุกเอกสาร หรือส่งให้ทีมอนุมัติ"
+                  onAction="OnCorrect" />
           <button id="tbs1Report" label="แจ้งปัญหา…" imageMso="ReviewNewComment" keytip="R"
                   screentip="แจ้งคำที่แปลผิดหรือข้อเสนอแนะ" supertip="เลือกคำที่แปลผิดก่อน แล้วพิมพ์อักษรเบรลล์ที่ถูกต้องด้วยแป้น F D S J K L ส่งทางอีเมลหรือ GitHub"
                   onAction="OnReport" />

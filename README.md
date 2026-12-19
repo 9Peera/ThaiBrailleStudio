@@ -54,6 +54,7 @@ Thai Braille Studio รุ่นใหม่ เขียนใหม่ทั�
 นำเข้า Word, PDF, ภาพสแกน (OCR), EPUB, DAISY, HTML: [docs/import.md](docs/import.md)
 
 แปลและพิมพ์ทั้งโฟลเดอร์ (Ctrl+Shift+O), พิมพ์กระดาษธรรมดา (Ctrl+Shift+P), BRF แยกเล่ม: [docs/folder.md](docs/folder.md)
+คำแก้ของผู้ใช้และคำแก้ร่วมของทีม (F2, Ctrl+Shift+K): [docs/corrections.md](docs/corrections.md)
 
 ตัวแก้ไขอักษรเบรลล์ 6 จุด (Ctrl+E), ตัวพิมพ์ใต้บรรทัด (F9) และแปลกลับ (Ctrl+T): [docs/editor.md](docs/editor.md)
 

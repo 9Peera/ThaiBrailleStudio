@@ -94,3 +94,11 @@ textarea.editor { width: 100%; min-height: 60vh; resize: vertical; border: 1px s
   .ink-line .print { font-size: 10pt; line-height: 1.2; min-height: 1em; margin-top: 0.5mm; color: #000; }
 }
 #batch-dialog { max-height: 94vh; overflow: auto; }
+
+#words-dialog, #fix-dialog { max-height: 94vh; overflow: auto; }
+#words-dialog select { width: 100%; }
+#words-dialog fieldset > label, #words-dialog fieldset > div, #words-dialog form > label { display: block; margin: .4rem 0; }
+#words-dialog .buttons { align-items: flex-start; flex-wrap: wrap; }
+#words-dialog input[type=text] { width: 100%; box-sizing: border-box; }
+#words-dialog label.check { display: flex; }
+#words-dialog fieldset { display: block; } #words-dialog fieldset label:not(.check) { display: block; width: 100%; }
