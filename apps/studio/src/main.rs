@@ -871,6 +871,118 @@ fn restored(r: tbs::backup::Restored) -> String {
 #[tauri::command]
 fn backup_restore(path: String) -> Result<String, String> { tbs::backup::restore(std::path::Path::new(&path)).map(restored) }
 
+// ───────────────────────────── updates ─────────────────────────────
+
+#[derive(Serialize, Clone)]
+struct UpdateView { version: String, current: String, name: String, notes: String, page: String, size: u64, installable: bool }
+
+fn http_get(url: &str) -> Result<Vec<u8>, String> {
+    let agent = ureq::AgentBuilder::new().try_proxy_from_env(true).build();
+    let r = agent.get(url).set("User-Agent", concat!("ThaiBrailleStudio/", env!("CARGO_PKG_VERSION"))).set("Accept", "application/vnd.github+json")
+        .timeout(std::time::Duration::from_secs(60)).call();
+    match r {
+        Ok(resp) => { let mut b = vec![]; std::io::Read::read_to_end(&mut resp.into_reader(), &mut b).map_err(|e| e.to_string())?; Ok(b) }
+        Err(ureq::Error::Status(404, _)) => Err("404".into()),
+        Err(ureq::Error::Status(c, _)) => Err(format!("เซิร์ฟเวอร์ตอบ {c}")),
+        Err(e) => Err(format!("เชื่อมต่ออินเทอร์เน็ตไม่ได้: {e}")),
+    }
+}
+
+fn latest() -> Result<tbs::update::Release, String> {
+    // TBS_UPDATE_URL: another release address, for testing the update without a release
+    let url = std::env::var("TBS_UPDATE_URL").unwrap_or_else(|_| tbs::update::LATEST.to_string());
+    match http_get(&url) {
+        Err(e) if e == "404" => Err("ยังไม่มีรุ่นที่เผยแพร่".into()),
+        Err(e) => Err(e),
+        Ok(b) => tbs::update::parse_release(&String::from_utf8_lossy(&b)),
+    }
+}
+
+fn this_system() -> (&'static str, &'static str) {
+    (if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" }, std::env::consts::ARCH)
+}
+
+/// A new version, if there is one: when asked (`manual`), or once a day when the setting is on (a skipped
+/// version not offered again then).
+#[tauri::command]
+async fn update_check(manual: bool) -> Result<Option<UpdateView>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut s = Settings::load();
+        let today = today();
+        if !manual && (!s.check_updates || !tbs::update::due(&s.update_checked, &today)) { return Ok(None) }
+        let r = latest();
+        s.update_checked = today;
+        let _ = s.save();
+        let r = match r { Ok(r) => r, Err(e) if !manual => { let _ = e; return Ok(None) } Err(e) => return Err(e) };
+        let current = env!("CARGO_PKG_VERSION");
+        if !tbs::update::newer(&r.version, current) || (!manual && s.skip_version == r.version) { return Ok(None) }
+        let (os, arch) = this_system();
+        let inst = tbs::update::installer_for(&r, os, arch);
+        Ok(Some(UpdateView { version: r.version.clone(), current: current.into(), name: r.name.clone(), notes: r.notes.clone(),
+            page: if r.page.is_empty() { tbs::update::PAGE.into() } else { r.page.clone() }, size: inst.map_or(0, |a| a.size),
+            installable: inst.is_some_and(|a| tbs::update::checksum_for(&r, a).is_some()) }))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn update_skip(version: String) -> Result<(), String> { let mut s = Settings::load(); s.skip_version = version; s.save() }
+
+/// The new version downloaded, checked against its SHA-256 and its installer started (Windows); the program
+/// then closes so the installer can replace it.
+#[derive(Serialize)]
+struct Installed { message: String, quit: bool }
+
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<Installed, String> {
+    use tauri::Emitter;
+    let file = tauri::async_runtime::spawn_blocking(move || -> Result<std::path::PathBuf, String> {
+        let r = latest()?;
+        let (os, arch) = this_system();
+        let inst = tbs::update::installer_for(&r, os, arch).ok_or("รุ่นนี้ไม่มีตัวติดตั้งสำหรับเครื่องนี้")?;
+        let sums = tbs::update::checksum_for(&r, inst).ok_or("รุ่นนี้ไม่มีค่าตรวจสอบ (SHA-256) จึงไม่ติดตั้งอัตโนมัติ")?;
+        let _ = app.emit("update-progress", format!("กำลังดาวน์โหลด {} ({:.1} MB)…", inst.name, inst.size as f64 / 1_048_576.0));
+        let bytes = http_get(&inst.url)?;
+        let sum = String::from_utf8_lossy(&http_get(&sums.url)?).into_owned();
+        let _ = app.emit("update-progress", "กำลังตรวจสอบไฟล์…".to_string());
+        tbs::update::verify(&bytes, &sum, &inst.name)?;
+        let dir = std::env::temp_dir().join("ThaiBrailleStudio").join("update");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let f = dir.join(&inst.name);
+        std::fs::write(&f, &bytes).map_err(|e| format!("บันทึกตัวติดตั้งไม่ได้: {e}"))?;
+        Ok(f)
+    }).await.map_err(|e| e.to_string())??;
+    start_installer(&file)
+}
+
+#[cfg(windows)]
+fn start_installer(f: &std::path::Path) -> Result<Installed, String> {
+    let r = if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("msi")) { std::process::Command::new("msiexec").arg("/i").arg(f).spawn() } else { std::process::Command::new(f).spawn() };
+    r.map_err(|e| format!("เริ่มตัวติดตั้งไม่ได้: {e}"))?;
+    Ok(Installed { message: format!("ตรวจไฟล์ถูกต้องและเริ่มติดตั้งจาก {} แล้ว โปรแกรมจะปิดเพื่อให้ติดตั้งได้", f.display()), quit: true })
+}
+
+/// macOS and Linux: the checked installer left for the person to open (a .dmg, .AppImage or .deb).
+#[cfg(not(windows))]
+fn start_installer(f: &std::path::Path) -> Result<Installed, String> {
+    Ok(Installed { message: format!("ดาวน์โหลดและตรวจไฟล์ถูกต้องแล้ว อยู่ที่ {} เปิดไฟล์นี้เพื่อติดตั้ง", f.display()), quit: false })
+}
+
+#[tauri::command]
+fn quit(app: tauri::AppHandle) { app.exit(0) }
+
+/// The release page in the browser (only the project's own pages).
+#[tauri::command]
+fn open_release_page(url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/9Peera/ThaiBrailleStudio/") { return Err("ไม่ใช่หน้าของโปรแกรม".into()) }
+    #[cfg(windows)]
+    let r = std::process::Command::new("explorer").arg(&url).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn main() {
     // thai-braille-studio --restore <file.tbsbackup>: for a log-on script setting up the computers of a
     // classroom; no window, the result in the exit code
@@ -884,7 +996,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, update_check, update_skip, update_install, quit, open_release_page, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

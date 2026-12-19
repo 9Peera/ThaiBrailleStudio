@@ -21,6 +21,7 @@
       <button id="ink" type="button" aria-keyshortcuts="Control+Shift+P">พิมพ์กระดาษธรรมดา… <kbd>Ctrl+Shift+P</kbd></button>
       <button id="batch" type="button" aria-keyshortcuts="Control+Shift+O">แปลทั้งโฟลเดอร์… <kbd>Ctrl+Shift+O</kbd></button>
       <button id="words" type="button" aria-keyshortcuts="Control+Shift+K">คำแก้… <kbd>Ctrl+Shift+K</kbd></button>
+      <button id="update" type="button" hidden>มีรุ่นใหม่…</button>
       <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
     </div>
   </header>
@@ -57,6 +58,22 @@
 
   <!-- plain paper: braille dots with the print under each line (only this is printed) -->
   <section id="ink-sheet" aria-hidden="true"></section>
+
+  <!-- a new version -->
+  <dialog id="update-dialog" aria-labelledby="update-title">
+    <form method="dialog" id="update-form">
+      <h2 id="update-title">มีรุ่นใหม่</h2>
+      <p id="update-what"></p>
+      <label>มีอะไรใหม่ <textarea id="update-notes" readonly rows="10"></textarea></label>
+      <div class="buttons">
+        <button type="button" id="update-install">ดาวน์โหลดและติดตั้ง</button>
+        <button type="button" id="update-page">เปิดหน้าดาวน์โหลด</button>
+        <button type="button" id="update-skip">ข้ามรุ่นนี้</button>
+        <button value="later">ภายหลัง</button>
+      </div>
+      <p id="update-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
 
   <!-- correcting a word (F2) -->
   <dialog id="fix-dialog" aria-labelledby="fix-title">
@@ -301,6 +318,12 @@
         <label>ภาษาคำอธิบายภาพ <select name="ocr_figure_language"><option value="Thai">ไทย</option><option value="English">อังกฤษ</option></select></label>
         <label>ตำแหน่ง tesseract.exe (เว้นว่าง = หาเอง) <input name="tesseract_path" type="text"></label>
         <p id="ocr-status" role="status" aria-live="polite"></p>
+      </fieldset>
+      <fieldset>
+        <legend>รุ่นใหม่</legend>
+        <label class="check"><input name="check_updates" type="checkbox"> ตรวจหารุ่นใหม่วันละครั้ง (ถาม GitHub ว่ามีรุ่นใหม่ไหม ไม่ส่งข้อมูลเอกสาร)</label>
+        <button type="button" id="update-now">ตรวจหารุ่นใหม่ตอนนี้</button>
+        <p id="update-now-status" role="status" aria-live="polite"></p>
       </fieldset>
       <fieldset>
         <legend>สำรองและนำกลับ</legend>

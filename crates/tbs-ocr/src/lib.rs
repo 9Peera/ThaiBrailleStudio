@@ -67,7 +67,8 @@ impl Typhoon {
         Ok(Typhoon { url, model, key: key.trim().to_string(), figure: c.figure_language.clone() })
     }
 
-    fn agent() -> ureq::Agent { ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).build() }
+    /// The proxy of the environment (HTTPS_PROXY) and the computer's own certificates (schools behind a proxy).
+    fn agent() -> ureq::Agent { ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).try_proxy_from_env(true).build() }
 
     /// The models the server offers (to test the connection and the key).
     pub fn models(&self) -> Result<Vec<String>, String> {

@@ -91,6 +91,11 @@ pub struct Settings {
     /// The height of graphic dots drawn through a driver: "high", "medium" or "low" (embossers that emboss
     /// shades as heights, such as ViewPlus).
     pub dot_height: String,
+    /// Look for a new version once a day (GitHub releases), the day it was last done, and a version the
+    /// person chose to skip.
+    pub check_updates: bool,
+    pub update_checked: String,
+    pub skip_version: String,
     pub user_name: String,
     pub approver: bool,
 }
@@ -102,7 +107,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), dot_height: "high".into(), user_name: String::new(), approver: false,
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), dot_height: "high".into(), check_updates: true, update_checked: String::new(), skip_version: String::new(), user_name: String::new(), approver: false,
         }
     }
 }

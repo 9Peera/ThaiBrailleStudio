@@ -503,6 +503,48 @@ function batchEvents() {
   }, true);
 }
 
+// ───────── a new version ─────────
+
+async function checkUpdate(manual) {
+  let u = null;
+  try { u = await invoke('update_check', { manual }); } catch (e) { if (manual) $('update-now-status').textContent = String(e); return; }
+  if (!u) { if (manual) $('update-now-status').textContent = `ใช้รุ่นล่าสุดอยู่แล้ว`; return; }
+  state.update = u;
+  $('update').hidden = false;
+  $('update').textContent = `มีรุ่นใหม่ ${u.version}…`;
+  if (manual) { $('update-now-status').textContent = `มีรุ่นใหม่ ${u.version}`; openUpdate(); }
+  else say(`มี Thai Braille Studio รุ่นใหม่ ${u.version} ดูได้ที่ปุ่ม "มีรุ่นใหม่"`);
+}
+
+function openUpdate() {
+  const u = state.update;
+  if (!u) return;
+  $('update-what').textContent = `${u.name || 'Thai Braille Studio ' + u.version} (ตอนนี้ใช้รุ่น ${u.current})${u.size ? ` · ${u.size >= 1048576 ? (u.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(u.size / 1024)) + ' KB'}` : ''}`;
+  $('update-notes').value = u.notes || '';
+  $('update-install').hidden = !u.installable;
+  $('update-status').textContent = u.installable ? 'ตัวติดตั้งตรวจสอบด้วย SHA-256 ก่อนติดตั้ง บันทึกงานก่อนกดติดตั้ง' : 'เปิดหน้าดาวน์โหลดเพื่อติดตั้งรุ่นใหม่';
+  if (!$('update-dialog').open) $('update-dialog').showModal();
+  ($('update-install').hidden ? $('update-page') : $('update-install')).focus();
+}
+
+function updateEvents() {
+  $('update').addEventListener('click', openUpdate);
+  $('update-now').addEventListener('click', () => { $('update-now-status').textContent = 'กำลังตรวจ…'; checkUpdate(true); });
+  $('update-page').addEventListener('click', async () => {
+    try { await invoke('open_release_page', { url: state.update.page }); } catch (_) { $('update-status').textContent = `เปิดเบราว์เซอร์ไม่ได้ ไปที่ ${state.update.page}`; }
+  });
+  $('update-skip').addEventListener('click', async () => { await invoke('update_skip', { version: state.update.version }); $('update').hidden = true; $('update-dialog').close(); say(`ข้ามรุ่น ${state.update.version} แล้ว`); });
+  $('update-install').addEventListener('click', async () => {
+    $('update-install').disabled = true;
+    try {
+      const r = await invoke('update_install');
+      $('update-status').textContent = r.message;
+      if (r.quit) setTimeout(() => invoke('quit'), 2500); else $('update-install').disabled = false;
+    } catch (e) { $('update-status').textContent = `ติดตั้งไม่สำเร็จ: ${e}`; $('update-install').disabled = false; }
+  });
+  window.__TAURI__.event.listen('update-progress', (e) => { $('update-status').textContent = e.payload; });
+}
+
 // ───────── correcting words (F2) and the corrections (Ctrl+Shift+K) ─────────
 
 /// Six-key braille typing in an input: chords of F D S J K L (A ; for dots 7 8), Space a blank, Backspace.
@@ -1011,6 +1053,7 @@ async function start() {
   else if (action === 'words') $('words').click();
   else if (action === 'open') openFile();
   else if (action === 'back') { if (state.result) showBack(); else { say('เลือกไฟล์อักษรเบรลล์ (BRF, PEF) ที่จะแปลกลับเป็นตัวพิมพ์'); await openFile(); if (state.result) showBack(); } }
+  setTimeout(() => checkUpdate(false), 4000);
 }
 
 // ───────── problem reports ─────────
@@ -1142,6 +1185,7 @@ proofEvents();
 editorEvents();
 batchEvents();
 tactileEvents();
+updateEvents();
 wordsEvents();
 for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-clear', () => '']]) {
   $(id).addEventListener('click', async () => {

@@ -14,7 +14,7 @@ const RULES: &str = "corrections.json";
 const ABOUT: &str = "about.txt";
 
 /// Settings of one computer, not of the person: kept as they are when a backup is restored.
-pub const MACHINE_ONLY: &[&str] = &["printer", "graphics_printer", "tesseract_path"];
+pub const MACHINE_ONLY: &[&str] = &["printer", "graphics_printer", "tesseract_path", "update_checked", "skip_version"];
 
 /// Whether a settings name could hold a secret (never written, never restored).
 fn secret(name: &str) -> bool {

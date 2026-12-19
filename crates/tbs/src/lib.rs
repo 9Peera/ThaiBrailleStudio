@@ -14,6 +14,7 @@ pub mod corrections;
 pub mod backup;
 pub mod goto;
 pub mod pictures;
+pub mod update;
 pub mod document;
 pub mod format;
 pub mod import;
