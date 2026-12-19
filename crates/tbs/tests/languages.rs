@@ -33,3 +33,9 @@ fn japanese() { check("ja/kana"); }
 
 #[test]
 fn chinese() { check("zh/std"); }
+
+#[test]
+fn vietnamese_grade_1() { check("vi/g1"); }
+
+#[test]
+fn korean_roman_letters() { check("ko/roman"); }

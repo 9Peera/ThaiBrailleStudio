@@ -15,19 +15,26 @@ sjc = "\u1109\u110a\u110c\u110d\u110e"
 digit = "0-9"
 numsep = ",."
 hangul = "\u1100-\u11ff\uac00-\ud7a3"
+numbody = "0-9,."
+hide2 = "○△☆◇◆□"
+times = "×"
+bullet1 = "○□△◎▣"
+sp = " "
+money = "%‰°℃℉′″Å₩￦$¢￠€£￡₣¥￥"
+arrow = "→←↔↓↑"
+ops = "+\u2212×÷=<>"
 numconfuse = "\u1102\u1103\u1106\u110f\u1110\u1111\u1112"
 upper = "A-Z"
 lower = "a-z"
 latin = "A-Za-z"
+# Roman and Greek letters (제28–31항), what a Roman passage may hold between its letters, and what ends one
+# without the end sign
+rl = "A-Za-z\u0391-\u03a9\u03b1-\u03c9"
+rb = "A-Za-z\u0391-\u03a9\u03b1-\u03c90-9 '.,?!&-"
+rend = ".?!…"
+noclose = ",:;―)]}”’」』〉》.?!…\u0029"
 word = "!-~¡-\uffff"
 
-[capitals]
-letter = "6"
-word = "6-6"
-upper = "upper"
-lower = "lower"
-caseless = "hangul"
-before_caps = "356"
 
 [chars]
 " " = "0"
@@ -167,6 +174,145 @@ before_caps = "356"
 ":" = "5-2"
 "/" = "456-34"
 "…" = "6-6-6"
+"²" = "45-3456-12"
+"³" = "45-3456-14"
+"①" = "3456-2"
+"②" = "3456-23"
+"③" = "3456-25"
+"④" = "3456-256"
+"⑤" = "3456-26"
+"⑥" = "3456-235"
+"⑦" = "3456-2356"
+"⑧" = "3456-236"
+"⑨" = "3456-35"
+"⑩" = "3456-2-356"
+"⑪" = "3456-2-2"
+"⑫" = "3456-2-23"
+"⑬" = "3456-2-25"
+"⑭" = "3456-2-256"
+"⑮" = "3456-2-26"
+"⑯" = "3456-2-235"
+"⑰" = "3456-2-2356"
+"⑱" = "3456-2-236"
+"⑲" = "3456-2-35"
+"⑳" = "3456-23-356"
+"㉠" = "2356-123456-1-2356"
+"㉡" = "2356-123456-25-2356"
+"㉢" = "2356-123456-35-2356"
+"㉣" = "2356-123456-2-2356"
+"㉤" = "2356-123456-26-2356"
+"㉥" = "2356-123456-12-2356"
+"㉦" = "2356-123456-3-2356"
+"㉧" = "2356-123456-2356-2356"
+"㉨" = "2356-123456-13-2356"
+"㉩" = "2356-123456-23-2356"
+"㉪" = "2356-123456-235-2356"
+"㉫" = "2356-123456-236-2356"
+"㉬" = "2356-123456-256-2356"
+"㉭" = "2356-123456-356-2356"
+"㉮" = "2356-1246-2356"
+"㉯" = "2356-14-2356"
+"㉰" = "2356-24-2356"
+"㉱" = "2356-5-126-2356"
+"㉲" = "2356-15-2356"
+"㉳" = "2356-45-2356"
+"㉴" = "2356-123-2356"
+"㉵" = "2356-126-2356"
+"㉶" = "2356-46-2356"
+"㉷" = "2356-56-126-2356"
+"㉸" = "2356-124-2356"
+"㉹" = "2356-125-2356"
+"㉺" = "2356-145-2356"
+"㉻" = "2356-245-2356"
+"ⓐ" = "2356-356-1-2356"
+"ⓑ" = "2356-356-12-2356"
+"ⓒ" = "2356-356-14-2356"
+"ⓓ" = "2356-356-145-2356"
+"ⓔ" = "2356-356-15-2356"
+"ⓕ" = "2356-356-124-2356"
+"ⓖ" = "2356-356-1245-2356"
+"ⓗ" = "2356-356-125-2356"
+"ⓘ" = "2356-356-24-2356"
+"ⓙ" = "2356-356-245-2356"
+"ⓚ" = "2356-356-13-2356"
+"ⓛ" = "2356-356-123-2356"
+"ⓜ" = "2356-356-134-2356"
+"ⓝ" = "2356-356-1345-2356"
+"ⓞ" = "2356-356-135-2356"
+"ⓟ" = "2356-356-1234-2356"
+"ⓠ" = "2356-356-12345-2356"
+"ⓡ" = "2356-356-1235-2356"
+"ⓢ" = "2356-356-234-2356"
+"ⓣ" = "2356-356-2345-2356"
+"ⓤ" = "2356-356-136-2356"
+"ⓥ" = "2356-356-1236-2356"
+"ⓦ" = "2356-356-2456-2356"
+"ⓧ" = "2356-356-1346-2356"
+"ⓨ" = "2356-356-13456-2356"
+"ⓩ" = "2356-356-1356-2356"
+";" = "56-23"
+"*" = "5-35"
+"※" = "5-35"
+"〃" = "356-356"
+"ː" = "6-3"
+"₩" = "356-4-2456"
+"￦" = "356-4-2456"
+"$" = "356-4-234"
+"¢" = "356-4-14"
+"￠" = "356-4-14"
+"€" = "356-4-15"
+"£" = "356-4-123"
+"￡" = "356-4-123"
+"₣" = "356-4-124"
+"¥" = "356-4-13456"
+"￥" = "356-4-13456"
+"%" = "356-1234"
+"‰" = "356-1234-134"
+"°" = "356-145"
+"℃" = "356-145-6-14"
+"℉" = "356-145-6-124"
+"′" = "356-36"
+"″" = "356-36-36"
+"Å" = "356-16"
+"→" = "25-135"
+"←" = "246-25"
+"↔" = "246-25-135"
+"↓" = "45-25-135"
+"↑" = "56-25-135"
+"@" = "4-1"
+"^" = "4-26"
+"#" = "456-1456"
+"_" = "456-36"
+"\\" = "456-16"
+"|" = "456-1256"
+"•" = "456-256"
+"+" = "26"
+"\u2212" = "35"
+"×" = "16"
+"÷" = "34-34"
+"=" = "25-25"
+">" = "26-26"
+"<" = "35-35"
+"\u2015" = "36-36"
+"\u223c" = "4-35"
+"½" = "3456-12-34-3456-1"
+"⅓" = "3456-14-34-3456-1"
+"⅔" = "3456-14-34-3456-12"
+"¼" = "3456-145-34-3456-1"
+"¾" = "3456-145-34-3456-14"
+"⅕" = "3456-15-34-3456-1"
+"⅖" = "3456-15-34-3456-12"
+"⅗" = "3456-15-34-3456-14"
+"⅘" = "3456-15-34-3456-145"
+"⅙" = "3456-124-34-3456-1"
+"⅚" = "3456-124-34-3456-15"
+"⅐" = "3456-1245-34-3456-1"
+"⅛" = "3456-125-34-3456-1"
+"⅜" = "3456-125-34-3456-14"
+"⅝" = "3456-125-34-3456-15"
+"⅞" = "3456-125-34-3456-1245"
+"⅑" = "3456-24-34-3456-1"
+"⅒" = "3456-1-245-34-3456-1"
 "“" = "236"
 "”" = "356"
 "‘" = "6-236"
@@ -648,42 +794,158 @@ braille = "1-156"
 before = "!{hangul}"
 
 
-# ── numbers: the number sign 3456 (제40항); ㄴ ㄷ ㅁ ㅋ ㅌ ㅍ ㅎ and 운 after a number with a space (제44항) ──
+# ── numbers: the number sign 3456 (제40항); a comma between digits 2 (제41항), the decimal point 256 (제48항),
+# without a second number sign (제43항); after other marks the number sign again (제43항 다만); ㄴ ㄷ ㅁ ㅋ ㅌ ㅍ ㅎ
+# and 운 after a number with a space (제44항 다만) ──
 [[rule]]
-match = "({digit}+)"
+match = "({digit}{numbody}*{digit})"
+braille = "3456 $1@ko/number"
+before = "!{digit}"
+examples = [["9,375명", "3456-24-2-14-1245-15-0-15-12456"], ["0.48", "3456-245-256-145-125"], ["02)799-1000", "3456-245-12-6-356-3456-1245-24-24-36-3456-1-245-245-245"]]
+[[rule]]
+match = "({digit})"
 braille = "3456 $1"
-before = "!{numsep} !{digit}"
-examples = [["2026년", "3456-12-245-12-124-0-14-16"]]
-
+before = "!{digit}"
+examples = [["2026년", "3456-12-245-12-124-0-14-16"], ["1가", "3456-1-1246"]]
 [[rule]]
-match = "({digit}+)"
-braille = "3456 $1"
-before = "!{digit}{numsep} !{digit}"
-
-[[rule]]
-match = "({digit}+)"
-braille = "$1"
-before = "{digit}{numsep}"
-
-[[rule]]
-match = "({digit}+)"
-braille = "3456 $1 0"
-before = "!{numsep} !{digit}"
+match = "({digit}{numbody}*{digit})"
+braille = "3456 $1@ko/number 0"
+before = "!{digit}"
 after = "{numconfuse}"
-
 [[rule]]
-match = "({digit}+)"
+match = "({digit})"
 braille = "3456 $1 0"
-before = "!{numsep} !{digit}"
-after = "\u110b\u116e\u11ab"
-
-# English (로마자) inside Korean: the 로마자표 356 before, the 로마자 종료표 256 after (부록, 제69항)
+before = "!{digit}"
+after = "{numconfuse}"
+examples = [["3명", "3456-14-0-15-12456"]]
 [[rule]]
-match = "({latin}+)"
-braille = "356 $1 256"
-before = "!{latin}"
-after = "!{latin}"
-examples = [["KBS 뉴스", "356-6-6-13-12-234-256-0-14-146-6-246"]]
+match = "({digit}{numbody}*{digit})"
+braille = "3456 $1@ko/number 0"
+before = "!{digit}"
+after = "\u110b\u116e\u11ab"
+[[rule]]
+match = "({digit})"
+braille = "3456 $1 0"
+before = "!{digit}"
+after = "\u110b\u116e\u11ab"
+examples = [["5운6기", "3456-15-0-1245-3456-124-4-135"]]
+
+# ── 연산 기호와 비교 기호 (제45항) with a space on each side between Hangul (제46항) ──
+[[rule]]
+match = "({ops})"
+braille = "0 $1 0"
+before = "{hangul}"
+after = "{hangul}"
+examples = [["5개−3개=2개", "3456-15-4-1235-0-35-0-3456-14-4-1235-0-25-25-0-3456-12-4-1235"]]
+[[rule]]
+match = "({ops})"
+braille = "0 $1 0"
+before = "{hangul}"
+after = "{digit}{hangul}"
+[[rule]]
+match = "({ops})"
+braille = "0 $1 0"
+before = "{hangul}"
+after = "{digit}{digit}{hangul}"
+[[rule]]
+match = " ({ops}) "
+braille = "0 $1 0"
+examples = [["나루 + 배 = 나룻배", "14-5-134-0-26-0-45-1235-0-25-25-0-14-5-134-3-45-1235"], ["5+7=12", "3456-15-26-3456-1245-25-25-3456-1-12"]]
+
+# 줄임표 (제49항, 제53항): …… and … as 6-6-6, ...... and ... as 256-256-256
+[[rule]]
+match = "……"
+braille = "6-6-6"
+examples = [["……", "6-6-6"], ["......", "256-256-256"]]
+[[rule]]
+match = "......"
+braille = "256-256-256"
+[[rule]]
+match = "..."
+braille = "256-256-256"
+
+# ── 로마자 (제28–37항): a passage of Roman or Greek letters (words with the spaces, digits and marks between
+# them) in Unified English Braille grade 2 (ko/roman), the 로마자표 356 before it and the 로마자 종료표 256 after
+# it (제29항); no end sign before , : ; ― (제33항, written in Korean braille), after . ? ! ... (written in
+# UEB, 제33항 다만), before a closing quote or bracket (제34항) or after a number (제35항). A paragraph that is
+# all Roman letters is written without the signs (제29항 다만). ──
+[[rule]]
+match = "({rl}{rb}*{rl})"
+braille = "356 $1@ko/roman 256"
+before = "!{rl}"
+after = "!{noclose}"
+examples = [["그는 Canada로 여행을 떠났다.", "4-246-14-1356-0-356-6-14-1-1345-1-145-1-256-5-136-0-156-245-1235-2356-2346-0-6-24-234-14-34-24-256"], ["KTX/새마을호", "356-6-6-13-2345-1346-256-456-34-6-1235-15-126-2346-245-136"]]
+[[rule]]
+match = "({rl})"
+braille = "356 $1@ko/roman 256"
+before = "!{rl}"
+after = "!{noclose}"
+examples = [["U-도서관", "356-6-136-256-36-24-136-6-234-4-1236-25"]]
+[[rule]]
+match = "({rl}{rb}*{rl})"
+braille = "356 $1@ko/roman"
+before = "!{rl}"
+after = "{noclose}"
+examples = [["WHO: 세계 보건 기구", "356-6-6-2456-125-135-5-2-0-6-1345-4-34-0-45-136-4-23456-0-4-135-4-134"]]
+[[rule]]
+match = "({rl})"
+braille = "356 $1@ko/roman"
+before = "!{rl}"
+after = "{noclose}"
+[[rule]]
+match = "({rl}{rb}*{digit})"
+braille = "356 $1@ko/roman"
+before = "!{rl}"
+examples = [["A4용지", "356-6-1-3456-145-346-2356-46-135"]]
+[[rule]]
+match = "({rl}{rb}*{rend})"
+braille = "356 $1@ko/roman"
+before = "!{rl}"
+examples = [["Ms.는 미혼", "356-6-134-234-256-14-1356-0-15-135-245-12356"]]
+
+[[rule]]
+match = "({rl}{rb}*{rl})"
+braille = "$1@ko/roman"
+before = "^"
+after = "$"
+examples = [["New York", "6-1345-15-2456-0-6-13456-135-1235-13"]]
+[[rule]]
+match = "({rl})"
+braille = "$1@ko/roman"
+before = "^"
+after = "$"
+[[rule]]
+match = "({rl}{rb}*{digit})"
+braille = "$1@ko/roman"
+before = "^"
+after = "$"
+[[rule]]
+match = "({rl}{rb}*{rend})"
+braille = "$1@ko/roman"
+before = "^"
+after = "$"
+
+# a letter on its own: 온표 123456 (제8–9항); joined to a word: 456 (제10항); consonants as their finals
+[[rule]]
+match = "\uf8f0"
+braille = "123456"
+examples = [["ㄱ. 유아기", "123456-1-256-0-146-126-4-135"], ["삼각형 ㄱㄴㄷ", "123-26-1246-1-245-12456-0-123456-1-123456-25-123456-35"], ["ㅐ", "123456-1235"]]
+[[rule]]
+match = "\uf8f1"
+braille = "456"
+examples = [["[봉주ㄹ흐]", "236-23-45-123456-46-134-456-2-245-246-56-356"]]
+
+# 팠: the ㅏ is written (제14항 붙임)
+[[rule]]
+match = "\u1111\u1161\u11bb"
+braille = "145-126-34"
+examples = [["땅을 팠다.", "6-24-2356-2346-0-145-126-34-24-256"]]
+
+# 셩 (ㅅ + ㅕ + ㅇ) keeps its ㅕ: after ㅅ ㅆ ㅈ ㅉ ㅊ the 영 sign stands for ㅓ+ㅇ (제17항)
+[[rule]]
+match = "({sjc})\u1167\u11bc"
+braille = "$1 156 2356"
+examples = [["얄라셩", "345-2-5-126-6-156-2356"]]
 
 [[rule]]
 match = "\""
@@ -700,3 +962,124 @@ match = "\u1112\u1161\u11ab"
 braille = "245-25"
 examples = [["한국 점자", "245-25-4-134-1-0-46-234-26-46"], ["안녕하세요.", "126-25-14-12456-245-6-1345-346-256"], ["성공", "6-12456-4-123456"], ["까치", "6-1246-56-135"], ["나이", "14-126-135"], ["없다", "234-12-3-24"], ["사랑", "123-5-126-2356"]]
 
+
+# ── 숨김표 and 빠짐표 (제49항, 제57–58항): 456, the marks, 123 ──
+[[rule]]
+match = "({hide2}+)"
+braille = "456 $1@ko/marks 123"
+examples = [["김○○ 씨", "4-135-26-456-356-356-123-0-6-6-135"], ["□□□의", "456-2356-2356-2356-123-2456"]]
+[[rule]]
+match = "({times}{times}+)"
+braille = "456 $1@ko/marks 123"
+examples = [["이 ×××야!", "135-0-456-1346-1346-1346-123-345-235"]]
+
+# ’ before a year (제61항): the number sign, then the apostrophe 3
+[[rule]]
+match = "’({digit}+)"
+braille = "3456 3 $1@ko/number"
+examples = [["’88 서울", "3456-3-125-125-0-6-234-12346"]]
+
+# signs read like Hangul (& § ¶ © ® ™) with the Roman letter signs (제71항 다만)
+[[rule]]
+match = "&"
+braille = "356-4-12346-256"
+examples = [["종이접기 & 클레이아트", "46-123456-135-46-234-12-4-135-0-356-4-12346-256-0-124-2346-5-1345-135-126-125-246"]]
+[[rule]]
+match = "§"
+braille = "356-45-234-256"
+[[rule]]
+match = "§"
+braille = "356-45-234"
+after = "{digit}"
+[[rule]]
+match = "¶"
+braille = "356-45-1234-256"
+[[rule]]
+match = "©"
+braille = "356-45-14-256"
+[[rule]]
+match = "®"
+braille = "356-45-1235-256"
+[[rule]]
+match = "™"
+braille = "356-45-2345-256"
+
+# a space after a currency or unit sign before Hangul (제65항 붙임, 제69항 붙임 2)
+[[rule]]
+match = "({money})"
+braille = "$1 0"
+after = "{hangul}"
+examples = [["$1는", "356-4-234-3456-1-0-14-1356"], ["10%에", "3456-1-245-356-1234-0-1345"]]
+
+# arrows with a space on each side (제70항)
+[[rule]]
+match = "({arrow})"
+braille = "0 $1"
+before = "!{sp} !^"
+[[rule]]
+match = "({arrow})"
+braille = "$1 0"
+after = "!{sp} !$"
+before = "{sp}"
+[[rule]]
+match = "({arrow})"
+braille = "$1 0"
+after = "!{sp} !$"
+before = "^"
+
+[[rule]]
+match = "({arrow})"
+braille = "0 $1 0"
+before = "!{sp} !^"
+after = "!{sp} !$"
+examples = [["부산→서울", "45-134-123-25-0-25-135-0-6-234-12346"], ["← 행주대교", "246-25-0-245-1235-2356-46-134-24-1235-4-346"], ["→", "25-135"]]
+
+# a bullet or a mark standing on its own (제72항): 456 and the mark, without the closing 123
+[[rule]]
+match = "({bullet1})"
+braille = "456 $1@ko/marks"
+before = "^"
+after = "{sp}"
+[[rule]]
+match = "({bullet1})"
+braille = "456 $1@ko/marks"
+before = "^"
+after = "$"
+examples = [["○", "456-356"], ["◎", "456-356-356"]]
+[[rule]]
+match = "({bullet1})"
+braille = "456 $1@ko/marks"
+before = "{sp}"
+after = "{sp}"
+examples = [["○ □ ◎ ▣", "456-356-0-456-2356-0-456-356-356-0-456-2356-2356"]]
+[[rule]]
+match = "({bullet1})"
+braille = "456 $1@ko/marks"
+before = "{sp}"
+after = "$"
+
+# × hiding a word before Hangul (제49항, 제57항)
+[[rule]]
+match = "×"
+braille = "456-1346-123"
+before = "!{digit} !{hangul}"
+after = "{hangul}"
+examples = [["×란 말", "456-1346-123-5-126-25-0-15-2"]]
+[[rule]]
+match = "×"
+braille = "456-1346-123"
+before = "^"
+after = "$"
+
+# unit signs of more than one cell (제69항 붙임 2)
+[[rule]]
+match = "%p"
+braille = "356-1234-1234"
+examples = [["1 %p다", "3456-1-0-356-1234-1234-0-24"]]
+[[rule]]
+match = "%p"
+braille = "356-1234-1234 0"
+after = "{hangul}"
+[[rule]]
+match = "%ile"
+braille = "356-1234-2345"

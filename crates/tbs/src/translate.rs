@@ -272,8 +272,9 @@ impl RuleSet {
                     }
                     // a rule that starts with the grade 1 indicator writes it before the capital indicator
                     if let Some(c) = &self.capitals {
-                        let bc: Vec<char> = c.before_caps.chars().collect();
-                        if m1 > m0 && !bc.is_empty() {
+                        for bc in &c.before_caps {
+                            let bc: Vec<char> = bc.chars().collect();
+                            if !(m1 > m0 && !bc.is_empty()) { continue }
                             let mut tail: Vec<char> = out.cells[m0..].chars().collect();
                             let nm = out.cells[m0..m1].chars().count();
                             if tail.len() >= nm + bc.len() && tail[nm..nm + bc.len()] == bc[..] {
@@ -282,6 +283,7 @@ impl RuleSet {
                                 out.sources[first..first + nm + bc.len()].rotate_right(bc.len());
                                 out.cells.truncate(m0);
                                 out.cells.extend(tail);
+                                break;
                             }
                         }
                     }

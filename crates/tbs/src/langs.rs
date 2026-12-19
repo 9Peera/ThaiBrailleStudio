@@ -32,11 +32,57 @@ pub fn prepare(step: &str, text: &[char]) -> (Vec<char>, Vec<usize>) {
 }
 
 /// Hangul syllables (U+AC00…U+D7A3) in conjoining jamo; each jamo points at its syllable.
+/// 온표 (a letter on its own, 제8항) and the sign of a letter joined to a word (제10항), for ko/std.
+pub const KO_ALONE: char = '\u{F8F0}';
+pub const KO_JOINED: char = '\u{F8F1}';
+
+/// A Hangul letter written on its own (compatibility jamo): consonants as finals (제8항), ㄸ ㅃ ㅉ (no finals) as
+/// initials, vowels as vowels.
+fn ko_letter(c: char) -> Option<char> {
+    const FINALS: [u32; 30] = [0x11A8, 0x11A9, 0x11AA, 0x11AB, 0x11AC, 0x11AD, 0x11AE, 0x1104, 0x11AF, 0x11B0, 0x11B1, 0x11B2, 0x11B3, 0x11B4, 0x11B5,
+        0x11B6, 0x11B7, 0x11B8, 0x1108, 0x11B9, 0x11BA, 0x11BB, 0x11BC, 0x11BD, 0x110D, 0x11BE, 0x11BF, 0x11C0, 0x11C1, 0x11C2];
+    let n = c as u32;
+    match n {
+        0x3131..=0x314E => char::from_u32(FINALS[(n - 0x3131) as usize]),
+        0x314F..=0x3163 => char::from_u32(0x1161 + n - 0x314F),
+        _ => None,
+    }
+}
+
 fn hangul(text: &[char]) -> (Vec<char>, Vec<usize>) {
+    let syllable = |c: Option<&char>| c.is_some_and(|c| ('\u{AC00}'..='\u{D7A3}').contains(c));
     let mut out = Vec::with_capacity(text.len() * 3);
     let mut map = Vec::with_capacity(text.len() * 3);
-    for (i, &c) in text.iter().enumerate() {
+    let mut i = 0;
+    while i < text.len() {
+        let c = text[i];
         let n = c as u32;
+        if ko_letter(c).is_some() {
+            // a run of letters: joined to a word (_ before each, 제10항) when a syllable comes before it, or after
+            // it within brackets of a pronunciation ([ㄹㄹ로마]) or after two or more letters; else each on its own
+            let s = i;
+            while i < text.len() && ko_letter(text[i]).is_some() { i += 1; }
+            let before = if s > 0 { text.get(s - 1) } else { None };
+            let joined = syllable(before) || (syllable(text.get(i)) && (matches!(before, Some('[') | Some('/')) || i - s > 1));
+            for k in s..i {
+                out.push(if joined { KO_JOINED } else { KO_ALONE });
+                map.push(k);
+                // ㄸ ㅃ ㅆ ㅉ (no finals of their own) as two finals
+                let twice = match text[k] { 'ㄸ' => Some('\u{11AE}'), 'ㅃ' => Some('\u{11B8}'), 'ㅆ' => Some('\u{11BA}'), 'ㅉ' => Some('\u{11BD}'), _ => None };
+                match twice {
+                    Some(f) => { out.extend([f, f]); map.extend([k, k]); }
+                    None => { out.push(ko_letter(text[k]).unwrap()); map.push(k); }
+                }
+            }
+            continue;
+        }
+        // the squared unit signs (㎎ ㎞ ㎒ …) as their letters (제69항)
+        if (0x3380..=0x33DF).contains(&n) {
+            use unicode_normalization::UnicodeNormalization;
+            for x in c.to_string().nfkc() { out.push(x); map.push(i); }
+            i += 1;
+            continue;
+        }
         if (0xAC00..=0xD7A3).contains(&n) {
             let s = n - 0xAC00;
             let (l, v, t) = (s / (21 * 28), (s % (21 * 28)) / 28, s % 28);
@@ -45,6 +91,7 @@ fn hangul(text: &[char]) -> (Vec<char>, Vec<usize>) {
             map.extend([i, i]);
             if t > 0 { out.push(char::from_u32(0x11A7 + t).unwrap()); map.push(i); }
         } else { out.push(c); map.push(i); }
+        i += 1;
     }
     (out, map)
 }
@@ -122,6 +169,13 @@ mod tests {
         let (o, m) = hangul(&"한글 a".chars().collect::<Vec<_>>());
         assert_eq!(o.iter().collect::<String>(), "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af} a");
         assert_eq!(m, vec![0, 0, 0, 1, 1, 1, 2, 3]);
+        let h = |t: &str| hangul(&t.chars().collect::<Vec<_>>()).0.into_iter().map(|c| match c { KO_ALONE => '=', KO_JOINED => '_', c => c }).collect::<String>();
+        assert_eq!(h("ㄱ"), "=\u{11a8}");
+        assert_eq!(h("ㅏ"), "=\u{1161}");
+        assert_eq!(h("ㄸ"), "=\u{11ae}\u{11ae}");
+        assert!(h("아이ㅅ").ends_with("_\u{11ba}"));
+        assert!(h("ㄱ자").starts_with("=\u{11a8}"));
+        assert!(h("[ㅅ떠").starts_with("[_\u{11ba}"));
     }
     #[test]
     fn tones_before_the_vowel() {

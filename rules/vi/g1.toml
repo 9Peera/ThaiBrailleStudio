@@ -1,0 +1,1867 @@
+# Vietnamese braille grade 1 (partly contracted): contractions of consonants, diphthongs and rhymes, from Sao
+# Mai Center for the Blind, "Rules and Guidelines for Contracted Vietnamese Braille (Grade 1)"
+# (saomaicenter.org). The tone letter stays after the first consonant (before the rhyme), so "thành" is th, the
+# grave tone, anh: 2456-56-125. A rhyme is contracted only after a consonant (a word that starts with the rhyme,
+# or a word of three or more letters that starts with a vowel, keeps its letters: rules 1–2); a rhyme whose
+# cells are those of a tone letter is not contracted before punctuation (rule 3).
+description = "ภาษาเวียดนาม เกรด 1 (ย่อพยัญชนะ สระประสม และสัมผัส ตาม Sao Mai)"
+include = ["vi/chars"]
+
+[classes]
+vletter = "a-zA-Zăâđêôơưy\u0103\u00e2\u0111\u00ea\u00f4\u01a1\u01b0\u0102\u00c2\u0110\u00ca\u00d4\u01a0\u01af\uf8e0-\uf8e4\uf8e8-\uf8ec"
+vcons = "bcdđghklmnpqrstvxBCDĐGHKLMNPQRSTVX"
+vtone = "\uf8e0-\uf8e4\uf8e8-\uf8ec"
+vpunct = ".,;:!?…)\"”’"
+
+# consonants at the start of a syllable
+[[rule]]
+match = "ch"
+braille = "146"
+before = "!{vletter}"
+
+[[rule]]
+match = "gi"
+braille = "245"
+before = "!{vletter}"
+
+[[rule]]
+match = "gh"
+braille = "1245"
+before = "!{vletter}"
+
+[[rule]]
+match = "kh"
+braille = "12356"
+before = "!{vletter}"
+
+[[rule]]
+match = "ng"
+braille = "346"
+before = "!{vletter}"
+
+[[rule]]
+match = "ngh"
+braille = "12456"
+before = "!{vletter}"
+
+[[rule]]
+match = "nh"
+braille = "1246"
+before = "!{vletter}"
+
+[[rule]]
+match = "ph"
+braille = "124"
+before = "!{vletter}"
+
+[[rule]]
+match = "th"
+braille = "2456"
+before = "!{vletter}"
+
+[[rule]]
+match = "tr"
+braille = "23456"
+before = "!{vletter}"
+
+[[rule]]
+match = "qu"
+braille = "12345"
+before = "!{vletter}"
+
+# consonants at the end of a syllable
+[[rule]]
+match = "ch"
+braille = "13"
+before = "{vletter}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ng"
+braille = "1245"
+before = "{vletter}"
+after = "!{vletter}"
+
+[[rule]]
+match = "nh"
+braille = "125"
+before = "{vletter}"
+after = "!{vletter}"
+
+# diphthongs (anywhere)
+[[rule]]
+match = "iê"
+braille = "34"
+
+[[rule]]
+match = "yê"
+braille = "34"
+
+[[rule]]
+match = "oa"
+braille = "4"
+
+[[rule]]
+match = "oă"
+braille = "2"
+
+[[rule]]
+match = "oe"
+braille = "5"
+
+[[rule]]
+match = "uê"
+braille = "3"
+
+[[rule]]
+match = "ươ"
+braille = "156"
+
+[[rule]]
+match = "uô"
+braille = "12346"
+
+[[rule]]
+match = "uâ"
+braille = "25"
+
+[[rule]]
+match = "uy"
+braille = "45"
+
+[[rule]]
+match = "uyê"
+braille = "235"
+
+# rhymes after a consonant (or after a consonant and its tone letter), at the end of the syllable
+[[rule]]
+match = "ac"
+braille = "14"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ac"
+braille = "14"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ac"
+braille = "14"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ac"
+braille = "14"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ac"
+braille = "14"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ac"
+braille = "14"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ach"
+braille = "146"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ach"
+braille = "146"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ach"
+braille = "146"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ach"
+braille = "146"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ach"
+braille = "146"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ach"
+braille = "146"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ai"
+braille = "35"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ai"
+braille = "35"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ai"
+braille = "35"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "(ai)"
+braille = "$1@vi/g0"
+before = "{vcons}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(ai)"
+braille = "$1@vi/g0"
+before = "qu"
+after = "{vpunct}"
+[[rule]]
+match = "(ai)"
+braille = "$1@vi/g0"
+before = "gi"
+after = "{vpunct}"
+[[rule]]
+match = "ai"
+braille = "35"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ai"
+braille = "35"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ai"
+braille = "35"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "(ai)"
+braille = "$1@vi/g0"
+before = "{vcons}{vtone}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(ai)"
+braille = "$1@vi/g0"
+before = "qu{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "(ai)"
+braille = "$1@vi/g0"
+before = "gi{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "am"
+braille = "235"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "am"
+braille = "235"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "am"
+braille = "235"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "am"
+braille = "235"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "am"
+braille = "235"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "am"
+braille = "235"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "an"
+braille = "6"
+before = "{vcons}"
+after = "!{vletter}"
+examples = [["quán", "12345-35-6"]]
+
+[[rule]]
+match = "an"
+braille = "6"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "an"
+braille = "6"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "(an)"
+braille = "$1@vi/g0"
+before = "{vcons}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(an)"
+braille = "$1@vi/g0"
+before = "qu"
+after = "{vpunct}"
+[[rule]]
+match = "(an)"
+braille = "$1@vi/g0"
+before = "gi"
+after = "{vpunct}"
+[[rule]]
+match = "an"
+braille = "6"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "an"
+braille = "6"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "an"
+braille = "6"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "(an)"
+braille = "$1@vi/g0"
+before = "{vcons}{vtone}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(an)"
+braille = "$1@vi/g0"
+before = "qu{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "(an)"
+braille = "$1@vi/g0"
+before = "gi{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "ang"
+braille = "123"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ang"
+braille = "123"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ang"
+braille = "123"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ang"
+braille = "123"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ang"
+braille = "123"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ang"
+braille = "123"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "anh"
+braille = "125"
+before = "{vcons}"
+after = "!{vletter}"
+examples = [["thành", "2456-56-125"], ["sạch", "234-6-146"]]
+
+[[rule]]
+match = "anh"
+braille = "125"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "anh"
+braille = "125"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "anh"
+braille = "125"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "anh"
+braille = "125"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "anh"
+braille = "125"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ao"
+braille = "26"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ao"
+braille = "26"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ao"
+braille = "26"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "(ao)"
+braille = "$1@vi/g0"
+before = "{vcons}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(ao)"
+braille = "$1@vi/g0"
+before = "qu"
+after = "{vpunct}"
+[[rule]]
+match = "(ao)"
+braille = "$1@vi/g0"
+before = "gi"
+after = "{vpunct}"
+[[rule]]
+match = "ao"
+braille = "26"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ao"
+braille = "26"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ao"
+braille = "26"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "(ao)"
+braille = "$1@vi/g0"
+before = "{vcons}{vtone}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(ao)"
+braille = "$1@vi/g0"
+before = "qu{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "(ao)"
+braille = "$1@vi/g0"
+before = "gi{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "at"
+braille = "12356"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "at"
+braille = "12356"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "at"
+braille = "12356"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "at"
+braille = "12356"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "at"
+braille = "12356"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "at"
+braille = "12356"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ay"
+braille = "23"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ay"
+braille = "23"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ay"
+braille = "23"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ay"
+braille = "23"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ay"
+braille = "23"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ay"
+braille = "23"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăm"
+braille = "124"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăm"
+braille = "124"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ăm"
+braille = "124"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ăm"
+braille = "124"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăm"
+braille = "124"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăm"
+braille = "124"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăn"
+braille = "345"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăn"
+braille = "345"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ăn"
+braille = "345"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ăn"
+braille = "345"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăn"
+braille = "345"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăn"
+braille = "345"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăng"
+braille = "456"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăng"
+braille = "456"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ăng"
+braille = "456"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ăng"
+braille = "456"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăng"
+braille = "456"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăng"
+braille = "456"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "âm"
+braille = "1346"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "âm"
+braille = "1346"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "âm"
+braille = "1346"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "âm"
+braille = "1346"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "âm"
+braille = "1346"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "âm"
+braille = "1346"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ân"
+braille = "16"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ân"
+braille = "16"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ân"
+braille = "16"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ân"
+braille = "16"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ân"
+braille = "16"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ân"
+braille = "16"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "âp"
+braille = "56"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "âp"
+braille = "56"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "âp"
+braille = "56"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "(âp)"
+braille = "$1@vi/g0"
+before = "{vcons}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(âp)"
+braille = "$1@vi/g0"
+before = "qu"
+after = "{vpunct}"
+[[rule]]
+match = "(âp)"
+braille = "$1@vi/g0"
+before = "gi"
+after = "{vpunct}"
+[[rule]]
+match = "âp"
+braille = "56"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "âp"
+braille = "56"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "âp"
+braille = "56"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "(âp)"
+braille = "$1@vi/g0"
+before = "{vcons}{vtone}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(âp)"
+braille = "$1@vi/g0"
+before = "qu{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "(âp)"
+braille = "$1@vi/g0"
+before = "gi{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "ât"
+braille = "2345"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ât"
+braille = "2345"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ât"
+braille = "2345"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ât"
+braille = "2345"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ât"
+braille = "2345"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ât"
+braille = "2345"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ây"
+braille = "12"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ây"
+braille = "12"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ây"
+braille = "12"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ây"
+braille = "12"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ây"
+braille = "12"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ây"
+braille = "12"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăt"
+braille = "23456"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăt"
+braille = "23456"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ăt"
+braille = "23456"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ăt"
+braille = "23456"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ăt"
+braille = "23456"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ăt"
+braille = "23456"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "âu"
+braille = "346"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "âu"
+braille = "346"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "âu"
+braille = "346"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "âu"
+braille = "346"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "âu"
+braille = "346"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "âu"
+braille = "346"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ên"
+braille = "1345"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ên"
+braille = "1345"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ên"
+braille = "1345"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ên"
+braille = "1345"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ên"
+braille = "1345"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ên"
+braille = "1345"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ia"
+braille = "34"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ia"
+braille = "34"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ia"
+braille = "34"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ia"
+braille = "34"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ia"
+braille = "34"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ia"
+braille = "34"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ya"
+braille = "34"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ya"
+braille = "34"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ya"
+braille = "34"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ya"
+braille = "34"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ya"
+braille = "34"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ya"
+braille = "34"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêc"
+braille = "36"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêc"
+braille = "36"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "iêc"
+braille = "36"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "(iêc)"
+braille = "$1@vi/g0"
+before = "{vcons}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(iêc)"
+braille = "$1@vi/g0"
+before = "qu"
+after = "{vpunct}"
+[[rule]]
+match = "(iêc)"
+braille = "$1@vi/g0"
+before = "gi"
+after = "{vpunct}"
+[[rule]]
+match = "iêc"
+braille = "36"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêc"
+braille = "36"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêc"
+braille = "36"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "(iêc)"
+braille = "$1@vi/g0"
+before = "{vcons}{vtone}"
+after = "{vpunct}"
+
+[[rule]]
+match = "(iêc)"
+braille = "$1@vi/g0"
+before = "qu{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "(iêc)"
+braille = "$1@vi/g0"
+before = "gi{vtone}"
+after = "{vpunct}"
+[[rule]]
+match = "iêm"
+braille = "134"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêm"
+braille = "134"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "iêm"
+braille = "134"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "iêm"
+braille = "134"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêm"
+braille = "134"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêm"
+braille = "134"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iên"
+braille = "1356"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iên"
+braille = "1356"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "iên"
+braille = "1356"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "iên"
+braille = "1356"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iên"
+braille = "1356"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iên"
+braille = "1356"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêp"
+braille = "1234"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêp"
+braille = "1234"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "iêp"
+braille = "1234"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "iêp"
+braille = "1234"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêp"
+braille = "1234"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêp"
+braille = "1234"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêt"
+braille = "12456"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêt"
+braille = "12456"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "iêt"
+braille = "12456"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "iêt"
+braille = "12456"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêt"
+braille = "12456"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêt"
+braille = "12456"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêu"
+braille = "2346"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêu"
+braille = "2346"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "iêu"
+braille = "2346"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "iêu"
+braille = "2346"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "iêu"
+braille = "2346"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "iêu"
+braille = "2346"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "inh"
+braille = "236"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "inh"
+braille = "236"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "inh"
+braille = "236"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "inh"
+braille = "236"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "inh"
+braille = "236"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "inh"
+braille = "236"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "oi"
+braille = "356"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "oi"
+braille = "356"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "oi"
+braille = "356"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "oi"
+braille = "356"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "oi"
+braille = "356"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "oi"
+braille = "356"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "on"
+braille = "1236"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "on"
+braille = "1236"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "on"
+braille = "1236"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "on"
+braille = "1236"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "on"
+braille = "1236"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "on"
+braille = "1236"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ong"
+braille = "2356"
+before = "{vcons}"
+after = "!{vletter}"
+examples = [["con", "14-1236"], ["không", "12356-1245"]]
+
+[[rule]]
+match = "ong"
+braille = "2356"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ong"
+braille = "2356"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ong"
+braille = "2356"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ong"
+braille = "2356"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ong"
+braille = "2356"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ôi"
+braille = "245"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ôi"
+braille = "245"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ôi"
+braille = "245"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ôi"
+braille = "245"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ôi"
+braille = "245"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ôi"
+braille = "245"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ông"
+braille = "1245"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ông"
+braille = "1245"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ông"
+braille = "1245"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ông"
+braille = "1245"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ông"
+braille = "1245"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ông"
+braille = "1245"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ôt"
+braille = "1246"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ôt"
+braille = "1246"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ôt"
+braille = "1246"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ôt"
+braille = "1246"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ôt"
+braille = "1246"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ôt"
+braille = "1246"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ơi"
+braille = "2456"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ơi"
+braille = "2456"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ơi"
+braille = "2456"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ơi"
+braille = "2456"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ơi"
+braille = "2456"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ơi"
+braille = "2456"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ơn"
+braille = "3456"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ơn"
+braille = "3456"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ơn"
+braille = "3456"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ơn"
+braille = "3456"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ơn"
+braille = "3456"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ơn"
+braille = "3456"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ua"
+braille = "12346"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ua"
+braille = "12346"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ua"
+braille = "12346"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ua"
+braille = "12346"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ua"
+braille = "12346"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ua"
+braille = "12346"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ung"
+braille = "13"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ung"
+braille = "13"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ung"
+braille = "13"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ung"
+braille = "13"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ung"
+braille = "13"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ung"
+braille = "13"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "uôc"
+braille = "1235"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "uôc"
+braille = "1235"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "uôc"
+braille = "1235"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "uôc"
+braille = "1235"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "uôc"
+braille = "1235"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "uôc"
+braille = "1235"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "uyêt"
+braille = "123456"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "uyêt"
+braille = "123456"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "uyêt"
+braille = "123456"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "uyêt"
+braille = "123456"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "uyêt"
+braille = "123456"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "uyêt"
+braille = "123456"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưa"
+braille = "156"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ưa"
+braille = "156"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ưa"
+braille = "156"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ưa"
+braille = "156"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ưa"
+braille = "156"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưa"
+braille = "156"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưc"
+braille = "234"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ưc"
+braille = "234"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ưc"
+braille = "234"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ưc"
+braille = "234"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ưc"
+braille = "234"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưc"
+braille = "234"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ươc"
+braille = "25"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ươc"
+braille = "25"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ươc"
+braille = "25"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ươc"
+braille = "25"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ươc"
+braille = "25"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ươc"
+braille = "25"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ươi"
+braille = "145"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ươi"
+braille = "145"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ươi"
+braille = "145"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ươi"
+braille = "145"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ươi"
+braille = "145"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ươi"
+braille = "145"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ương"
+braille = "256"
+before = "{vcons}"
+after = "!{vletter}"
+examples = [["thương", "2456-256"]]
+
+[[rule]]
+match = "ương"
+braille = "256"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ương"
+braille = "256"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ương"
+braille = "256"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ương"
+braille = "256"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ương"
+braille = "256"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "uyên"
+braille = "12345"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "uyên"
+braille = "12345"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "uyên"
+braille = "12345"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "uyên"
+braille = "12345"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+
+[[rule]]
+match = "uyên"
+braille = "12345"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "uyên"
+braille = "12345"
+before = "gi{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưng"
+braille = "46"
+before = "{vcons}"
+after = "!{vletter}"
+
+[[rule]]
+match = "ưng"
+braille = "46"
+before = "qu"
+after = "!{vletter}"
+[[rule]]
+match = "ưng"
+braille = "46"
+before = "gi"
+after = "!{vletter}"
+[[rule]]
+match = "ưng"
+braille = "46"
+before = "{vcons}{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưng"
+braille = "46"
+before = "qu{vtone}"
+after = "!{vletter}"
+[[rule]]
+match = "ưng"
+braille = "46"
+before = "gi{vtone}"
+after = "!{vletter}"

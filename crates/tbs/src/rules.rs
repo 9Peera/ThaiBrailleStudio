@@ -471,7 +471,7 @@ impl RuleSet {
                 passage: cells(&c.passage)?, passage_end: cells(&c.passage_end)?, passage_words: c.passage_words,
                 upper: class(&c.upper)?, lower: class(&c.lower)?,
                 caseless: match &c.caseless { Some(n) => class(n)?, None => usize::MAX },
-                before_caps: cells(&c.before_caps)?,
+                before_caps: c.before_caps.split('|').filter(|x| !x.trim().is_empty()).map(|x| cells(x.trim())).collect::<Result<_, _>>()?,
             });
         }
         for inc in &file.exceptions {

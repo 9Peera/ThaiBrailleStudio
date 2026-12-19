@@ -102,8 +102,12 @@ fn readings(w: &[char]) -> Vec<String> {
     out
 }
 
-/// Words that join the word before them (the particles of 分词连写).
-const ATTACHED: &str = "的地得了着过们吗呢吧啊呀么";
+/// Syllables that join the word before them: the suffix 们 and the aspect particles 着 过 after a verb
+/// (汉语拼音正词法). 的 地 得 了 and the modal particles 吗 呢 吧 啊 are words of their own, as in braille
+/// books (草地 上 的 花 是 风 吹开 的。).
+const ATTACHED: &str = "们着过";
+/// Complements of result joined to a one-syllable verb before them (动结式: 吹开 打完 找到 看懂).
+const RESULT: &str = "开完到掉住懂见";
 
 fn words(run: &[char]) -> Vec<(Vec<char>, Vec<String>)> {
     let mut out: Vec<(Vec<char>, Vec<String>)> = vec![];
@@ -111,7 +115,8 @@ fn words(run: &[char]) -> Vec<(Vec<char>, Vec<String>)> {
     for n in segment(run) {
         let w: Vec<char> = run[i..i + n].to_vec();
         let p = readings(&w);
-        if n == 1 && ATTACHED.contains(run[i]) && !out.is_empty() {
+        let result = n == 1 && RESULT.contains(run[i]) && out.last().is_some_and(|w| w.0.len() == 1);
+        if n == 1 && (ATTACHED.contains(run[i]) || result) && !out.is_empty() {
             let last = out.last_mut().unwrap();
             last.0.extend(w);
             last.1.extend(p);
@@ -244,8 +249,8 @@ mod tests {
     fn words_apart() {
         let (o, m) = prepare(&"我们的中国。".chars().collect::<Vec<_>>());
         let s: String = o.iter().collect();
-        // 我们的 one word (们 and 的 join), then 中国 (zhōng guó)
-        assert_eq!(crate::cells::dots_of(&s.trim_end_matches('。').replace(' ', "\u{2800}")), "135-134-356-145-0-34-256-1-1245-135-2");
+        // 我们 的 中国: 的 a word of its own (d, 简写), 中国 zhōng guó
+        assert_eq!(crate::cells::dots_of(&s.trim_end_matches('。').replace(' ', "\u{2800}")), "135-134-356-0-145-0-34-256-1-1245-135-2");
         assert!(s.ends_with('。'));
         assert_eq!(m.len(), o.len());
         assert_eq!(m.last(), Some(&5));
