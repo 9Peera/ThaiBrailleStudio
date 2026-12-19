@@ -105,26 +105,30 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
         let s = Settings::load();
         let bytes = std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
         let p = std::path::Path::new(&path);
-        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let file = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = shown_name(&path).unwrap_or_else(|| file.clone());
         let mut opts = s.options(p.parent().map(|x| x.to_path_buf()), thai_music);
         // OCR for scanned PDF pages and pictures, when one is set up
         opts.ocr = tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)).ok().flatten().map(tbs_ocr::reader);
         opts.overrides = document::load_overrides(p);
         opts.corrections = tbs::corrections::active(Some(p), &s.rules, &s.team_folder);
-        let kind = match document::kind_of(&name, &bytes, thai_music) {
+        let kind = match document::kind_of(&file, &bytes, thai_music) {
             document::Kind::Text => "text",
             document::Kind::Music => "music",
             document::Kind::ThaiMusic => "thai-music",
             document::Kind::Document => "document",
         };
         let a = s.area();
-        if braille_file(&name, &bytes) {
+        if braille_file(&file, &bytes) {
             let pages = tbs::back::read_pages(&bytes)?;
             let dots = pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
             return Ok(Converted { kind: "braille", name, dots, labels: (1..=pages.len()).map(|n| n.to_string()).collect(), volumes: 1, checks: vec![], report: String::new(),
                 area: a.summary(), review: vec![], paras: pages.iter().map(|p| vec![-1; p.len()]).collect(), paragraphs: vec![], page_volumes: vec![1; pages.len()], source: String::new(), pages, cells: a.cells, lines: a.lines });
         }
-        let laid = with_set(&sets, &s.rules, |rs| document::layout(rs, &name, &bytes, &opts))??;
+        let laid = with_set(&sets, &s.rules, |rs| document::layout(rs, &file, &bytes, &opts))??;
+        // the back-translation index ready for Enter, F2 and Ctrl+T (it takes a few seconds to build)
+        let rules = s.rules.clone();
+        std::thread::spawn(move || { let _ = tbs::back::Back::of(&rules); });
         let dots = laid.pages.iter().map(|p| p.iter().map(|l| cells::dots_of(l.trim_end_matches('\u{2800}'))).collect()).collect();
         Ok(Converted { kind, name, dots, labels: laid.labels, volumes: laid.volumes, checks: laid.checks, report: laid.report, area: s.area().summary(), pages: laid.pages,
             review: laid.review, paras: laid.paras, paragraphs: laid.paragraphs, cells: a.cells, lines: a.lines, page_volumes: laid.page_volumes, source: laid.source })
@@ -568,8 +572,91 @@ async fn tactile_hires(sets: tauri::State<'_, Sets>, path: String, options: Stri
 /// A file given when the program started (double-clicking a .musicxml, .mxl or .abc file).
 #[tauri::command]
 fn initial_file() -> Option<String> {
-    std::env::args().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    // a file named after --text, else the first file that is not the value of an option
+    if let Some(t) = origin().text.clone() { return Some(t) }
+    a.iter().enumerate().find(|(i, x)| !x.starts_with('-') && std::path::Path::new(x).is_file()
+        && !(*i > 0 && ["--name", "--goto", "--report", "--correct", "--restore"].contains(&a[i - 1].as_str()))).map(|(_, x)| x.clone())
 }
+
+// ───────── text from another program (Notepad++, NVDA) and going back to it ─────────
+
+/// --text <file> --name <title> --goto <scintilla|edit>:<window>:<utf8|ansi|utf16>:<offset of the text there>
+#[derive(Default)]
+struct Origin { text: Option<String>, name: Option<String>, target: Option<Target> }
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Target { kind: String, window: isize, unit: tbs::goto::Unit, base: usize }
+
+fn origin() -> &'static Origin {
+    static O: std::sync::OnceLock<Origin> = std::sync::OnceLock::new();
+    O.get_or_init(|| {
+        let a: Vec<String> = std::env::args().collect();
+        let opt = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
+        let target = opt("--goto").and_then(|g| {
+            let p: Vec<&str> = g.split(':').collect();
+            if p.len() != 4 { return None }
+            Some(Target { kind: p[0].into(), window: p[1].parse().ok()?, unit: tbs::goto::Unit::parse(p[2]), base: p[3].parse().ok()? })
+        });
+        Origin { text: opt("--text").filter(|t| std::path::Path::new(t).is_file()), name: opt("--name").filter(|n| !n.trim().is_empty()), target }
+    })
+}
+
+/// The name a document is shown and saved under: the program's name for text it sent.
+fn shown_name(path: &str) -> Option<String> {
+    let o = origin();
+    (o.text.as_deref() == Some(path)).then(|| o.name.clone().unwrap_or_else(|| "ข้อความ".into()))
+}
+
+#[derive(Serialize)]
+struct OriginView { name: Option<String>, temp: bool, goto: bool }
+
+#[tauri::command]
+fn initial_origin() -> OriginView {
+    let o = origin();
+    OriginView { name: o.name.clone(), temp: o.text.is_some(), goto: o.target.is_some() }
+}
+
+/// Where a word in the braille is in the print: the caret put on it in the program the text came from, or
+/// its line and column told.
+#[tauri::command]
+fn source_place(path: String, line: usize, word: String, nth: usize) -> Result<String, String> {
+    let text = document::decode(&std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ต้นฉบับไม่ได้: {e}"))?);
+    let o = origin();
+    let mine = o.text.as_deref() == Some(path.as_str());
+    let unit = o.target.as_ref().filter(|_| mine).map_or(tbs::goto::Unit::Utf16, |t| t.unit);
+    let p = tbs::goto::place(&text, line, &word, nth, unit);
+    let at = format!("บรรทัด {} ตำแหน่ง {}", p.line + 1, p.col + 1);
+    let what = if p.len > 0 { format!("\"{}\"", word.trim()) } else { "ต้นย่อหน้า".into() };
+    match o.target.as_ref().filter(|_| mine) {
+        Some(t) => {
+            // a selection sent from the program counts lines from where it starts
+            put_caret(t, t.base + p.offset, p.span)?;
+            Ok(format!("ไปที่ {what} {at} ของข้อความที่ส่งมา"))
+        }
+        None => Ok(format!("{what} อยู่ที่ {at} ในไฟล์ต้นฉบับ (ใน Notepad กด Ctrl+G แล้วพิมพ์ {} เพื่อไปบรรทัดนั้น)", p.line + 1)),
+    }
+}
+
+#[cfg(windows)]
+fn put_caret(t: &Target, offset: usize, span: usize) -> Result<(), String> {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let w = HWND(t.window as *mut core::ffi::c_void);
+    unsafe {
+        if !IsWindow(Some(w)).as_bool() { return Err("ปิดโปรแกรมหรือเอกสารต้นทางไปแล้ว".into()) }
+        let (sel, scroll) = if t.kind == "scintilla" { (2160u32, 2169u32) } else { (0x00B1, 0x00B7) }; // SCI_SETSEL, SCI_SCROLLCARET; EM_SETSEL, EM_SCROLLCARET
+        // the caret at the start of the word, the word selected so a screen reader reads it
+        SendMessageW(w, sel, Some(WPARAM(offset + span)), Some(LPARAM(offset as isize)));
+        SendMessageW(w, scroll, None, None);
+        let top = GetAncestor(w, GA_ROOT);
+        if IsIconic(top).as_bool() { let _ = ShowWindow(top, SW_RESTORE); }
+        let _ = SetForegroundWindow(top);
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn put_caret(_: &Target, _: usize, _: usize) -> Result<(), String> { Err("ย้ายเคอร์เซอร์ในโปรแกรมอื่นได้เฉพาะบน Windows".into()) }
 
 /// What the program was asked to open with (the Word add-in's buttons): "settings", "tactile" or nothing.
 // ───────── problem reports ─────────
@@ -669,7 +756,7 @@ fn initial_report() -> Option<String> {
 
 #[tauri::command]
 fn initial_action() -> Option<String> {
-    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), "--editor" => Some("editor".into()), "--back" => Some("back".into()), _ => None })
+    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), "--editor" => Some("editor".into()), "--back" => Some("back".into()), "--words" => Some("words".into()), "--open" => Some("open".into()), _ => None })
 }
 
 // ───────────────────────────── backup ─────────────────────────────
@@ -703,7 +790,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

@@ -3264,6 +3264,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tbs-npp"
+version = "1.0.0-dev"
+dependencies = [
+ "windows 0.61.3",
+]
+
+[[package]]
 name = "tbs-ocr"
 version = "1.0.0-dev"
 dependencies = [
@@ -3313,6 +3320,7 @@ dependencies = [
  "tbs",
  "tbs-ocr",
  "tbs-print",
+ "windows 0.61.3",
 ]
 
 [[package]]

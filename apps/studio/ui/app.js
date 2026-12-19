@@ -525,6 +525,47 @@ function perkins(input, said, get, set) {
 
 const fix = { cells: '' };
 
+/// The braille word at the caret, and its print read back.
+function chunkAt(line, col) {
+  const cells = [...line];
+  let a = col, b = col;
+  while (a > 0 && cells[a - 1] && cells[a - 1] !== '\u2800') a--;
+  while (b < cells.length && cells[b] !== '\u2800') b++;
+  return { chunk: cells.slice(a, b).join(''), start: a };
+}
+
+async function wordAt(c) {
+  let line = c.box.value.split('\n')[c.raw] || '';
+  let col = c.col;
+  const cellsLine = ((state.result && state.result.pages[c.page]) || [])[c.row];
+  // shown as dot numbers ("1-0-12"): one number per cell
+  if (cellsLine !== undefined && line !== cellsLine && !line.includes('\u2800')) { col = Math.min(line.slice(0, col).split('-').length - 1, [...cellsLine].length); line = cellsLine; }
+  const { chunk, start } = chunkAt(line, col);
+  let word = '';
+  if (chunk.trim()) { try { word = (await invoke('back_lines', { lines: [chunk] }))[0]; } catch (_) { word = ''; } }
+  return { chunk, start, word };
+}
+
+/// Enter on a page: the word in the print it came from (the caret put there in Notepad++, or its line told).
+async function toSource() {
+  const r = state.result;
+  const c = caret();
+  if (!r || !c || !state.path || !['text', 'document'].includes(r.kind)) return;
+  const para = r.paras[c.page] ? r.paras[c.page][c.row] : -1;
+  if (para === undefined || para < 0) { say('บรรทัดนี้ไม่ใช่ข้อความ (เลขหน้า หัวกระดาษ หรือบรรทัดว่าง)'); return; }
+  if (r.kind !== 'text') { say(`ย่อหน้า: ${r.paragraphs[para].text}`); return; }
+  const { chunk, start, word } = await wordAt(c);
+  // which time this word is in the paragraph: the same braille word in its lines before the caret
+  let nth = 0;
+  r.paras.forEach((rows, pi) => rows.forEach((p, ri) => {
+    if (p !== para || pi > c.page || (pi === c.page && ri > c.row)) return;
+    const cells = r.pages[pi][ri].split('\u2800');
+    let at = 0;
+    for (const w of cells) { if (w === chunk && (pi < c.page || ri < c.row || at < start)) nth++; at += [...w].length + 1; }
+  }));
+  try { say(await invoke('source_place', { path: state.path, line: r.paragraphs[para].line, word: chunk ? word : '', nth })); } catch (e) { say(String(e)); }
+}
+
 async function fixShowNow() {
   const w = $('fix-word').value.trim();
   if (!w) { $('fix-now').textContent = ''; return; }
@@ -539,23 +580,12 @@ function fixSetCells(c, fromDots) {
 
 async function openFix(word) {
   let w = word;
-  if (w === undefined) {
-    const c = caret();
-    if (c) {
-      const line = c.box.value.split('\n')[c.raw] || '';
-      const cells = [...line];
-      let a = c.col, b = c.col;
-      while (a > 0 && cells[a - 1] && cells[a - 1] !== '\u2800') a--;
-      while (b < cells.length && cells[b] !== '\u2800') b++;
-      const chunk = cells.slice(a, b).join('');
-      if (chunk.trim()) { try { w = (await invoke('back_lines', { lines: [chunk] }))[0]; } catch (_) { w = ''; } }
-    }
-  }
+  if (w === undefined) { const c = caret(); w = c ? (await wordAt(c)).word : ''; }
   $('fix-word').value = w || '';
   fixSetCells('');
   $('fix-right').value = '';
   $('fix-status').textContent = '';
-  $('fix-scope').options[0].disabled = !state.path;
+  $('fix-scope').options[0].disabled = !state.path || (state.origin && state.origin.temp);
   $('fix-dialog').showModal();
   fixShowNow();
   $('fix-word').focus();
@@ -625,6 +655,7 @@ function wordsEvents() {
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || !$('editor').hidden) return;
     if (e.key === 'F2' && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); openFix(); }
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.shiftKey && caret()) { e.preventDefault(); toSource(); }
     else if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyK') { e.preventDefault(); $('words').click(); }
   });
 }
@@ -845,6 +876,7 @@ async function start() {
     else if (k === ',') { e.preventDefault(); openSettings(); }
   });
   const first = await invoke('initial_file');
+  state.origin = await invoke('initial_origin');
   if (first && /\.tbsbackup$/i.test(first)) {
     if (await dialog.ask(`ใช้การตั้งค่าและคำแก้จากไฟล์ ${first.split(/[\\/]/).pop()} ไหม เครื่องพิมพ์ของเครื่องนี้ไม่ถูกเปลี่ยน`, { title: 'นำข้อมูลกลับ', kind: 'info', okLabel: 'นำข้อมูลกลับ', cancelLabel: 'ไม่ใช่' })) {
       try { say(await invoke('backup_restore', { path: first })); state.view = await invoke('settings_get'); showView(state.view); } catch (e) { say(String(e)); }
@@ -858,6 +890,8 @@ async function start() {
   if (action === 'settings') openSettings();
   else if (action === 'tactile') $('tactile-dialog').showModal();
   else if (action === 'editor') openEditor();
+  else if (action === 'words') $('words').click();
+  else if (action === 'open') openFile();
   else if (action === 'back') { if (state.result) showBack(); else { say('เลือกไฟล์อักษรเบรลล์ (BRF, PEF) ที่จะแปลกลับเป็นตัวพิมพ์'); await openFile(); if (state.result) showBack(); } }
 }
 

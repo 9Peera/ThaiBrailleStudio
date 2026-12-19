@@ -18,6 +18,14 @@ jobs:
         run: cargo test --release --workspace --features tbs/builtin-rules
       - name: Main program
         run: cargo build --release -p thai-braille-studio
+      - name: NVDA add-on, tests and package
+        run: |
+          python3 nvda-addon/tests/test_logic.py -v
+          python3 nvda-addon/build_addon.py --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThaiBrailleStudio-1.0-dev-nvda-addon
+          path: dist/*.nvda-addon
 
   windows:
     runs-on: windows-latest
@@ -48,6 +56,14 @@ jobs:
           "unregistered"
       - name: Word add-in, 32-bit Office
         run: cargo build --release -p tbs-word --target i686-pc-windows-msvc
+      - name: Notepad++ plugin, tests, 64-bit and 32-bit Notepad++
+        run: cargo test --release -p tbs-npp && cargo build --release -p tbs-npp && cargo build --release -p tbs-npp --target i686-pc-windows-msvc
+      - name: Notepad++ plugin, exports
+        shell: pwsh
+        run: |
+          $dump = & "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find **\Hostx64\x64\dumpbin.exe | Select-Object -First 1)" /exports target/release/ThaiBrailleStudio.dll
+          foreach ($f in "setInfo", "getName", "getFuncsArray", "beNotified", "messageProc", "isUnicode") { if (-not ($dump -match "\b$f\b")) { throw "missing export $f" } }
+          "exports ok"
       - name: Main program
         run: cargo build --release -p thai-braille-studio
       - name: Command line
@@ -61,6 +77,9 @@ jobs:
           Copy-Item target/release/thai_braille_studio_word.dll dist/thai_braille_studio_word-x64.dll
           Copy-Item target/i686-pc-windows-msvc/release/thai_braille_studio_word.dll dist/thai_braille_studio_word-x86.dll
           Copy-Item -Recurse rules dist/rules
+          New-Item -ItemType Directory dist/notepad++/x64/ThaiBrailleStudio, dist/notepad++/x86/ThaiBrailleStudio | Out-Null
+          Copy-Item target/release/ThaiBrailleStudio.dll dist/notepad++/x64/ThaiBrailleStudio/
+          Copy-Item target/i686-pc-windows-msvc/release/ThaiBrailleStudio.dll dist/notepad++/x86/ThaiBrailleStudio/
       - uses: actions/upload-artifact@v4
         with:
           name: ThaiBrailleStudio-1.0-dev-windows

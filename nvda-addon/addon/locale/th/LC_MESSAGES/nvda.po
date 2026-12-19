@@ -1,0 +1,65 @@
+# Thai translation of the Thai Braille Studio add-on for NVDA.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: th\n"
+
+msgid "Corrects the translation of the selected word (six-key braille, dot numbers or the right word)"
+msgstr "แก้คำแปลของคำที่เลือก (พิมพ์ 6 จุด เลขจุด หรือคำที่ถูกต้อง)"
+
+msgid "Inserted {marker}"
+msgstr "แทรก {marker} แล้ว"
+
+msgid "Inserts a print page reference ([[หน้า n]]) at the cursor"
+msgstr "แทรกหน้าอ้างอิงตาดี ([[หน้า n]]) ที่เคอร์เซอร์"
+
+msgid "Inserts a running head ([[หัวกระดาษ …]]) at the cursor, from the next braille page on"
+msgstr "แทรกหัวกระดาษ ([[หัวกระดาษ …]]) ที่เคอร์เซอร์ ใช้ตั้งแต่หน้าอักษรเบรลล์ถัดไป"
+
+msgid "No text to translate here"
+msgstr "ไม่มีข้อความให้แปลตรงนี้"
+
+msgid "Not in an editable text field"
+msgstr "ไม่ได้อยู่ในช่องพิมพ์ข้อความ"
+
+msgid "Opening the braille in Thai Braille Studio"
+msgstr "กำลังเปิดอักษรเบรลล์ใน Thai Braille Studio"
+
+msgid "Opens a document (Word, PDF, scans, EPUB, DAISY, web page) or a braille file (BRF, PEF) in Thai Braille Studio"
+msgstr "เปิดเอกสาร (Word, PDF, ภาพสแกน, EPUB, DAISY, เว็บเพจ) หรือไฟล์อักษรเบรลล์ (BRF, PEF) ใน Thai Braille Studio"
+
+msgid "Opens the settings of Thai Braille Studio"
+msgstr "เปิดการตั้งค่าของ Thai Braille Studio"
+
+msgid "Print page number that starts here:"
+msgstr "เลขหน้าตาดีที่เริ่มตรงนี้:"
+
+msgid "Print page reference"
+msgstr "หน้าอ้างอิงตาดี"
+
+msgid "Reports a problem or a wrong translation, with the selected text"
+msgstr "แจ้งปัญหาหรือคำที่แปลผิด พร้อมข้อความที่เลือก"
+
+msgid "Running head"
+msgstr "หัวกระดาษ"
+
+msgid "Running head from the next braille page (empty = none):"
+msgstr "หัวกระดาษตั้งแต่หน้าอักษรเบรลล์ถัดไป (ว่าง = ไม่มี):"
+
+msgid "Switches to the next common translation (Thai grade with English grade)"
+msgstr "เปลี่ยนเป็นการแปลถัดไป (ระดับอักษรไทยคู่กับระดับอักษรอังกฤษ)"
+
+msgid "Thai Braille Studio could not start: {error}"
+msgstr "เปิด Thai Braille Studio ไม่ได้: {error}"
+
+msgid "Thai Braille Studio is not installed. Install the program first."
+msgstr "ยังไม่ได้ติดตั้ง Thai Braille Studio ติดตั้งโปรแกรมหลักก่อน"
+
+msgid "There is no text on the clipboard"
+msgstr "ไม่มีข้อความในคลิปบอร์ด"
+
+msgid "Translates the selection, or the whole document, into braille in Thai Braille Studio"
+msgstr "แปลข้อความที่เลือก หรือทั้งเอกสาร เป็นอักษรเบรลล์ใน Thai Braille Studio"
+
+msgid "Translates the text on the clipboard into braille in Thai Braille Studio"
+msgstr "แปลข้อความในคลิปบอร์ดเป็นอักษรเบรลล์ใน Thai Braille Studio"
