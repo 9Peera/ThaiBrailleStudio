@@ -90,7 +90,6 @@ jobs:
           Copy-Item target/i686-pc-windows-msvc/release/ThaiBrailleStudio.dll msi-in/notepad++/x86/
           python nvda-addon/build_addon.py --out nvda-dist
           Copy-Item (Get-ChildItem nvda-dist/*.nvda-addon | Select-Object -First 1).FullName msi-in/ThaiBrailleStudio.nvda-addon
-          "TBS_DIST=$($m.FullName)" >> $env:GITHUB_ENV
       - name: Installer (MSI)
         shell: pwsh
         working-directory: apps/studio

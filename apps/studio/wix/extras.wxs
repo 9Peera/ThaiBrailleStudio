@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Thai Braille Studio: what the installer adds to the main program (WiX 3, a fragment of the Tauri MSI).
-  The files come from $(env.TBS_DIST) (see .github/workflows/build.yml):
+  The files come from msi-in at the top of the repository (see .github/workflows/build.yml):
     tbs.exe, word\x64\thai_braille_studio_word.dll, word\x86\thai_braille_studio_word.dll,
     notepad++\x64\ThaiBrailleStudio.dll, notepad++\x86\ThaiBrailleStudio.dll, ThaiBrailleStudio.nvda-addon
   Names stay in English: the MSI tables use code page 1252. The program makes the Thai "ส่งไปยัง" entry
@@ -42,13 +42,13 @@
 
       <!-- the command line, on the PATH -->
       <Component Id="TbsCli" Directory="INSTALLDIR" Guid="a3c71e04-6b2f-4f9d-8e15-3c0b2d7a9e43" Win64="yes">
-        <File Id="TbsCliExe" Source="$(env.TBS_DIST)\tbs.exe" KeyPath="yes" />
+        <File Id="TbsCliExe" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\tbs.exe" KeyPath="yes" />
         <Environment Id="TbsPath" Name="PATH" Part="last" System="yes" Action="set" Permanent="no" Value="[INSTALLDIR]" />
       </Component>
 
       <!-- the Word add-in for 64-bit Office: COM class and Word's add-in entry, for every user -->
       <Component Id="TbsWord64" Directory="TbsWord64Dir" Guid="c81f4a2e-7d36-4b0a-9f5c-2e8b1d6a4c74" Win64="yes">
-        <File Id="TbsWord64Dll" Source="$(env.TBS_DIST)\word\x64\thai_braille_studio_word.dll" KeyPath="yes" />
+        <File Id="TbsWord64Dll" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\word\x64\thai_braille_studio_word.dll" KeyPath="yes" />
         <RegistryKey Root="HKLM" Key="Software\Classes\CLSID\{29952406-ACBF-4137-B2B7-BCF2DF499865}">
           <RegistryValue Type="string" Value="Thai Braille Studio 1.0" />
           <RegistryValue Key="InprocServer32" Type="string" Value="[#TbsWord64Dll]" />
@@ -67,7 +67,7 @@
       </Component>
       <!-- and for 32-bit Office (the 32-bit registry view) -->
       <Component Id="TbsWord32" Directory="TbsWord32Dir" Guid="4b2e9d17-c05a-4e83-a6f1-9d3c7b2e5a85" Win64="no">
-        <File Id="TbsWord32Dll" Source="$(env.TBS_DIST)\word\x86\thai_braille_studio_word.dll" KeyPath="yes" />
+        <File Id="TbsWord32Dll" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\word\x86\thai_braille_studio_word.dll" KeyPath="yes" />
         <RegistryKey Root="HKLM" Key="Software\Classes\CLSID\{29952406-ACBF-4137-B2B7-BCF2DF499865}">
           <RegistryValue Type="string" Value="Thai Braille Studio 1.0" />
           <RegistryValue Key="InprocServer32" Type="string" Value="[#TbsWord32Dll]" />
@@ -88,16 +88,16 @@
       <!-- the Notepad++ plugin, where Notepad++ is installed -->
       <Component Id="TbsNpp64" Directory="NPP64PLUGINS" Guid="e9a5c3b8-2f71-4d06-b4e2-6a1d8c3f0b96" Win64="yes">
         <Condition>NPP64</Condition>
-        <File Id="TbsNpp64Dll" Name="ThaiBrailleStudio.dll" Source="$(env.TBS_DIST)\notepad++\x64\ThaiBrailleStudio.dll" KeyPath="yes" />
+        <File Id="TbsNpp64Dll" Name="ThaiBrailleStudio.dll" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\notepad++\x64\ThaiBrailleStudio.dll" KeyPath="yes" />
       </Component>
       <Component Id="TbsNpp32" Directory="NPP32PLUGINS" Guid="17d4b6e2-9c38-4a5f-8d01-3e6f2b9a7c07" Win64="no">
         <Condition>NPP32</Condition>
-        <File Id="TbsNpp32Dll" Name="ThaiBrailleStudio.dll" Source="$(env.TBS_DIST)\notepad++\x86\ThaiBrailleStudio.dll" KeyPath="yes" />
+        <File Id="TbsNpp32Dll" Name="ThaiBrailleStudio.dll" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\notepad++\x86\ThaiBrailleStudio.dll" KeyPath="yes" />
       </Component>
 
       <!-- the NVDA add-on: kept with the program, installed by opening it (NVDA asks the user) -->
       <Component Id="TbsNvda" Directory="INSTALLDIR" Guid="8c3e1f5a-6d29-4b7c-a0e4-5f2d9b1c8e18" Win64="yes">
-        <File Id="TbsNvdaAddon" Name="ThaiBrailleStudio.nvda-addon" Source="$(env.TBS_DIST)\ThaiBrailleStudio.nvda-addon" KeyPath="yes">
+        <File Id="TbsNvdaAddon" Name="ThaiBrailleStudio.nvda-addon" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\ThaiBrailleStudio.nvda-addon" KeyPath="yes">
           <Shortcut Id="TbsNvdaShortcut" Directory="ProgramMenuFolder" Name="Thai Braille Studio NVDA add-on" Description="Install the Thai Braille Studio add-on in NVDA" Advertise="no" />
         </File>
       </Component>
