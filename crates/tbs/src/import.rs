@@ -139,7 +139,7 @@ pub fn read(name: &str, bytes: &[u8], base: Option<&Path>) -> Result<Vec<Block>,
             let dir = k.rsplit_once('/').map(|x| format!("{}/", x.0)).unwrap_or_default();
             package(&text(&zip[&k]), &dir, files)
         }
-        "dtbook" | "html" => Ok(html(&text(bytes))),
+        "dtbook" | "html" => { let t = text(bytes); Ok(html_with_pictures(&t, page_css(&t), &|src: &str| files(&join("", src)))) }
         _ => unreachable!(),
     }
 }
@@ -205,7 +205,8 @@ fn package(opf: &str, dir: &str, files: Files) -> Result<Vec<Block>, String> {
         let mut sheet = css.clone();
         let low = page.to_ascii_lowercase();
         if let (Some(a), Some(e)) = (low.find("<style"), low.find("</style>")) { if let Some(g) = low[a..].find('>') { if a + g + 1 < e { sheet.extend(css_sizes(&page[a + g + 1..e])); } } }
-        blocks.extend(html_with_css(&page, sheet));
+        let here = dir_of(&join(dir, &href));
+        blocks.extend(html_with_pictures(&page, sheet, &|src: &str| files(&join(&here, src))));
     }
     if blocks.is_empty() { return Err("ไม่พบเนื้อหาในหนังสือ".into()) }
     Ok(blocks)
@@ -247,7 +248,12 @@ fn daisy2(ncc: &str, files: Files) -> Result<Vec<Block>, String> {
         }
     }
     let mut blocks = vec![];
-    for t in &texts { if let Some(b) = files(t) { blocks.extend(html(&text(&b))); } }
+    for t in &texts {
+        if let Some(b) = files(t) {
+            let here = dir_of(t);
+            blocks.extend(html_with_pictures(&text(&b), page_css(&text(&b)), &|src: &str| files(&join(&here, src))));
+        }
+    }
     if blocks.is_empty() { blocks = headings; }
     if blocks.is_empty() { return Err("ไม่พบข้อความหรือหัวข้อในหนังสือ DAISY".into()) }
     Ok(blocks)
@@ -287,7 +293,8 @@ fn strip_tags(s: &str) -> String {
 
 // ───────────────────────────── HTML, XHTML, DTBook ─────────────────────────────
 
-struct Para { text: String, kind: Kind, notes: Vec<String>, pictures: Vec<String>, size: Option<f32> }
+/// `srcs` the pictures' src attributes (for their files).
+struct Para { text: String, kind: Kind, notes: Vec<String>, pictures: Vec<String>, srcs: Vec<String>, size: Option<f32> }
 
 struct List { ordered: bool, n: i64 }
 
@@ -296,7 +303,10 @@ struct Table { rows: Vec<Vec<String>>, cell: Option<String>, header: bool }
 
 /// The blocks of an HTML, XHTML or DTBook document. Notes are found by id (epub:type footnote/endnote,
 /// role doc-footnote, DTBook note) and put at their reference.
-pub fn html(src: &str) -> Vec<Block> {
+pub fn html(src: &str) -> Vec<Block> { html_with_css(src, page_css(src)) }
+
+/// The font sizes of a page's own style sheets.
+fn page_css(src: &str) -> HashMap<String, f32> {
     let low = src.to_ascii_lowercase();
     let mut css = HashMap::new();
     let mut at = 0;
@@ -306,7 +316,7 @@ pub fn html(src: &str) -> Vec<Block> {
         css.extend(css_sizes(&src[g..e]));
         at = e;
     }
-    html_with_css(src, css)
+    css
 }
 
 #[derive(Default)]
@@ -366,10 +376,27 @@ pub fn css_sizes(css: &str) -> HashMap<String, f32> {
 
 /// The blocks of an HTML document with its style sheets' font sizes (for documents whose headings are only
 /// bigger text, as LibreOffice writes EPUB).
-pub fn html_with_css(src: &str, css: HashMap<String, f32>) -> Vec<Block> {
+pub fn html_with_css(src: &str, css: HashMap<String, f32>) -> Vec<Block> { html_with_pictures(src, css, &|_| None) }
+
+/// As `html_with_css`, the pictures' files found by their src (`data:` pictures read from the src itself).
+pub fn html_with_pictures(src: &str, css: HashMap<String, f32>, picture: Files) -> Vec<Block> {
     let mut b = HtmlReader { css, ..Default::default() };
     b.run(src);
-    b.finish()
+    let mut blocks = b.finish_srcs();
+    for (block, srcs) in blocks.iter_mut() {
+        if let Block::Para { images, .. } = block {
+            *images = srcs.iter().map(|s| if s.is_empty() { None } else { data_uri(s).or_else(|| picture(s)) }).collect();
+        }
+    }
+    blocks.into_iter().map(|x| x.0).collect()
+}
+
+/// The bytes of a base64 data: URI picture.
+fn data_uri(s: &str) -> Option<Vec<u8>> {
+    let rest = s.strip_prefix("data:")?;
+    let (head, data) = rest.split_once(',')?;
+    if !head.ends_with(";base64") { return None }
+    crate::report::unbase64(&data.chars().filter(|c| !c.is_whitespace()).collect::<String>()).ok()
 }
 
 const BLOCK: &[&str] = &["p", "div", "section", "article", "header", "footer", "main", "aside", "figure", "figcaption", "address", "center",
@@ -381,7 +408,7 @@ impl HtmlReader {
     fn para(&mut self) -> &mut Para {
         if self.cur.is_none() {
             let kind = self.kind.clone().unwrap_or(if self.quote > 0 { Kind::Quote } else { Kind::Body });
-            self.cur = Some(Para { text: String::new(), kind, notes: vec![], pictures: vec![], size: None });
+            self.cur = Some(Para { text: String::new(), kind, notes: vec![], pictures: vec![], srcs: vec![], size: None });
         }
         self.cur.as_mut().unwrap()
     }
@@ -494,9 +521,11 @@ impl HtmlReader {
             "img" => {
                 let alt = Self::attr(attrs, "alt").or_else(|| Self::attr(attrs, "title")).unwrap_or("").trim().to_string();
                 if let Some(t) = self.tables.last_mut().and_then(|t| t.cell.as_mut()) { t.push_str(&alt); return }
+                let src = Self::attr(attrs, "src").or_else(|| Self::attr(attrs, "xlink:href")).unwrap_or("").trim().to_string();
                 let p = self.para();
                 p.text.push('\u{1}');
                 p.pictures.push(alt);
+                p.srcs.push(src);
             }
             "table" => { self.flush(); self.tables.push(Table::default()); }
             "tr" => { if let Some(t) = self.tables.last_mut() { t.rows.push(vec![]); } }
@@ -543,7 +572,7 @@ impl HtmlReader {
         if label.is_empty() { return }
         let m = format!("[[หน้า {label}]]");
         if let Some(t) = self.tables.last_mut().and_then(|t| t.cell.as_mut()) { t.push_str(&m); return }
-        match &mut self.cur { Some(p) => p.text.push_str(&m), None => { self.blocks.push((Para { text: m, kind: Kind::Body, notes: vec![], pictures: vec![], size: None }, true)); } }
+        match &mut self.cur { Some(p) => p.text.push_str(&m), None => { self.blocks.push((Para { text: m, kind: Kind::Body, notes: vec![], pictures: vec![], srcs: vec![], size: None }, true)); } }
     }
 
     fn close_void(&mut self, _name: &str) {}
@@ -576,7 +605,7 @@ impl HtmlReader {
                         // a table in a cell: its text
                         if let (Block::Table { rows, .. }, Some(c)) = (&block, outer.cell.as_mut()) { for r in rows { c.push(' '); c.push_str(&r.join(" ")); } }
                     } else {
-                        self.blocks.push((Para { text: String::new(), kind: Kind::Body, notes: vec![], pictures: vec![], size: None }, false));
+                        self.blocks.push((Para { text: String::new(), kind: Kind::Body, notes: vec![], pictures: vec![], srcs: vec![], size: None }, false));
                         self.tables_out.push((self.blocks.len() - 1, block));
                     }
                 }
@@ -592,7 +621,9 @@ impl HtmlReader {
         }
     }
 
-    fn finish(mut self) -> Vec<Block> {
+
+    /// The blocks, each with its pictures' src attributes.
+    fn finish_srcs(mut self) -> Vec<(Block, Vec<String>)> {
         self.flush();
         let notes = std::mem::take(&mut self.notes);
         let tables: HashMap<usize, Block> = std::mem::take(&mut self.tables_out).into_iter().collect();
@@ -613,14 +644,14 @@ impl HtmlReader {
         }
         let mut out = vec![];
         for (i, (p, _)) in self.blocks.into_iter().enumerate() {
-            if let Some(t) = tables.get(&i) { out.push(t.clone()); continue }
+            if let Some(t) = tables.get(&i) { out.push((t.clone(), vec![])); continue }
             // the note text without its own number ("1. ", "[1]") and back link
             let texts = p.notes.iter().map(|id| {
                 let t = notes.get(id).cloned().unwrap_or_default();
                 let t = t.trim().trim_start_matches(|c: char| c.is_ascii_digit() || "[]().*†‡ ".contains(c)).trim().trim_end_matches(['↩', '↑']).trim().to_string();
                 t
             }).collect();
-            out.push(Block::Para { text: p.text, kind: p.kind, notes: texts, pictures: p.pictures, images: vec![] });
+            out.push((Block::Para { text: p.text, kind: p.kind, notes: texts, pictures: p.pictures, images: vec![] }, p.srcs));
         }
         out
     }

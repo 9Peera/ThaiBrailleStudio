@@ -846,9 +846,20 @@ function tactileEvents() {
     $('t-label-text').focus();
   });
   const choose = async (tactile) => {
-    try { $('t-result').textContent = await invoke('picture_choose', { key: state.pictureKey, tactile, options: tactileOptions() }); }
-    catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+    try {
+      const msg = await invoke('picture_choose', { key: state.pictureKey, tactile, options: tactileOptions() });
+      // a document open here is translated again with the choice
+      if (state.docPictures && state.docPictures.some((p) => p.key === state.pictureKey)) { await convert(); await loadDocPictures(); $('t-result').textContent = msg.replace(' แปลเอกสาร Word ใหม่เพื่อดูผล', ' แปลเอกสารใหม่แล้ว'); }
+      else $('t-result').textContent = msg;
+    } catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
   };
+  $('t-docpics').addEventListener('change', async () => {
+    const p = state.docPictures[Number($('t-docpics').value)];
+    if (!p) return;
+    if (!p.readable) { $('t-result').textContent = 'ภาพนี้เป็นแบบที่ทำภาพนูนไม่ได้ (เช่น EMF/WMF หรือ SVG) บันทึกเป็น PNG หรือ JPEG แทน'; return; }
+    $('t-caption').value = p.description;
+    await openTactileFor({ path: p.path, key: p.key, label: `ภาพจากเอกสาร: ${p.description || 'ไม่มีคำอธิบาย'}`, options: p.options });
+  });
   $('t-word-use').addEventListener('click', () => choose(true));
   $('t-word-describe').addEventListener('click', () => choose(false));
   $('t-word-reset').addEventListener('click', () => choose(null));
@@ -858,13 +869,48 @@ function tactileEvents() {
 async function openTactileFor(t) {
   state.tactilePath = t.path;
   state.pictureKey = t.key || null;
-  $('t-file').textContent = t.key ? 'ภาพจากเอกสาร Word' : t.path;
+  $('t-file').textContent = t.key ? (t.label || 'ภาพจากเอกสาร Word') : t.path;
   $('t-hires').disabled = false;
   for (const id of ['t-word-use', 't-word-describe', 't-word-reset']) $(id).hidden = !t.key;
   $('t-word').hidden = !t.key;
-  $('t-word').textContent = 'ปรับตัวเลือกจนพอใจ แล้วกด "ใช้เป็นภาพนูนในเอกสาร Word" โปรแกรมจำภาพนี้ไว้ ใช้ทุกครั้งที่แปลเอกสารที่มีภาพนี้';
-  $('tactile-dialog').showModal();
+  $('t-word').textContent = 'ปรับตัวเลือกจนพอใจ แล้วกด "ใช้เป็นภาพนูนในเอกสาร" โปรแกรมจำภาพนี้ไว้ ใช้ทุกครั้งที่แปลเอกสารที่มีภาพนี้';
+  if (t.options) applyTactileOptions(t.options);
+  if (!$('tactile-dialog').open) $('tactile-dialog').showModal();
   await previewPicture();
+}
+
+/// The dialog's fields from a kept choice's options ("ชนิด=… ป้าย=…").
+function applyTactileOptions(o) {
+  const get = (k) => { const m = o.match(new RegExp(`(?:^|\\s)${k}=(\\S+)`)); return m ? m[1] : null; };
+  $('t-kind').value = get('ชนิด') || '';
+  const p = PRESETS[$('t-kind').value];
+  $('t-mode').value = get('แบบ') || (p ? p[0] : 'อัตโนมัติ');
+  $('t-fill').value = get('ลาย') || (p ? p[1] : 'ทึบ');
+  $('t-thicken').value = get('หนา') || (p ? p[2] : 0);
+  $('t-speck').value = get('ลบจุด') || (p ? p[3] : 2);
+  $('t-threshold').value = get('เข้ม') || '';
+  $('t-invert').checked = /(^|\s)กลับสี(\s|$)/.test(o);
+  $('t-cappos').value = get('คำอธิบาย') === 'ล่าง' ? 'ล่าง' : 'บน';
+  tlabels.length = 0;
+  for (const m of o.matchAll(/ป้าย=(\d+),(\d+):"([^"]*)"/g)) tlabels.push({ col: Number(m[1]), row: Number(m[2]), text: m[3] });
+  showLabels();
+}
+
+/// The pictures of the open document, to choose one by one.
+async function loadDocPictures() {
+  state.docPictures = [];
+  $('t-docpics-box').hidden = true;
+  if (!state.path || (state.origin && state.origin.temp)) return;
+  try { state.docPictures = await invoke('document_pictures', { path: state.path }); } catch (_) { return; }
+  if (!state.docPictures.length) return;
+  const mark = (c) => (c === true ? ' — ภาพนูน' : c === false ? ' — คำอธิบาย' : '');
+  $('t-docpics').replaceChildren(new Option('—', ''), ...state.docPictures.map((p, i) => new Option(`ภาพ ${i + 1}: ${p.description || 'ไม่มีคำอธิบาย'}${p.readable ? '' : ' (ทำภาพนูนไม่ได้)'}${mark(p.chosen)}`, i)));
+  $('t-docpics-box').hidden = false;
+}
+
+async function openTactile() {
+  $('tactile-dialog').showModal();
+  await loadDocPictures();
 }
 
 async function pickPicture() {
@@ -907,7 +953,7 @@ async function start() {
   $('save').addEventListener('click', saveFile);
   $('print').addEventListener('click', openPrint);
   $('settings').addEventListener('click', openSettings);
-  $('tactile').addEventListener('click', () => $('tactile-dialog').showModal());
+  $('tactile').addEventListener('click', openTactile);
   $('thai-music').addEventListener('change', convert);
   $('show-dots').addEventListener('change', render);
 
@@ -944,7 +990,7 @@ async function start() {
     if (k === 'o') { e.preventDefault(); openFile(); }
     else if (k === 's' && state.result) { e.preventDefault(); saveFile(); }
     else if (k === 'p' && state.result) { e.preventDefault(); openPrint(); }
-    else if (k === 'g') { e.preventDefault(); $('tactile-dialog').showModal(); }
+    else if (k === 'g') { e.preventDefault(); openTactile(); }
     else if (k === ',') { e.preventDefault(); openSettings(); }
   });
   const first = await invoke('initial_file');

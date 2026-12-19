@@ -120,3 +120,31 @@ fn word_pictures_as_tactile_graphics() {
     assert!(tbs::structured::build(&[block]).text.contains("ภาพ: เครื่องหมายบวก"));
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn pictures_of_html_and_daisy_found_by_their_src() {
+    let mut g = tbs::tactile::Gray::new(20, 20);
+    g.pixels[0] = 0;
+    let png = g.png();
+    let dir = std::env::temp_dir().join(format!("tbs-htmlpic-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("img")).unwrap();
+    std::fs::write(dir.join("img/แผนที่ 1.png"), &png).unwrap();
+    let pics = |blocks: &[tbs::structured::Block]| -> Vec<(String, Option<usize>)> {
+        blocks.iter().flat_map(|b| match b {
+            tbs::structured::Block::Para { pictures, images, .. } => pictures.iter().cloned().zip(images.iter().map(|i| i.as_ref().map(|v| v.len()))).collect(),
+            _ => vec![],
+        }).collect()
+    };
+    // a page beside its pictures; a data: URI; a picture that is not there
+    let data = format!("data:image/png;base64,{}", tbs::report::base64(&png));
+    let page = format!("<html><body><p>ดู <img src=\"img/%E0%B9%81%E0%B8%9C%E0%B8%99%E0%B8%97%E0%B8%B5%E0%B9%88%201.png\" alt=\"แผนที่\"></p><p><img src=\"{data}\" alt=\"จุด\"><img src=\"nope.png\" alt=\"ไม่มี\"></p></body></html>");
+    let b = tbs::import::read("a.html", page.as_bytes(), Some(&dir)).unwrap();
+    assert_eq!(pics(&b), vec![("แผนที่".into(), Some(png.len())), ("จุด".into(), Some(png.len())), ("ไม่มี".into(), None)]);
+    // DAISY 3: the DTBook's pictures, relative to it
+    std::fs::create_dir_all(dir.join("book")).unwrap();
+    std::fs::write(dir.join("book/text.xml"), "<dtbook><book><bodymatter><level1><h1>บทที่ 1</h1><imggroup><img src=\"../img/แผนที่ 1.png\" alt=\"ภาพ\"/></imggroup></level1></bodymatter></book></dtbook>").unwrap();
+    let opf = "<package><manifest><item id=\"t\" href=\"book/text.xml\" media-type=\"application/x-dtbook+xml\"/></manifest><spine/></package>";
+    let b = tbs::import::read("book.opf", opf.as_bytes(), Some(&dir)).unwrap();
+    assert_eq!(pics(&b), vec![("ภาพ".into(), Some(png.len()))]);
+    std::fs::remove_dir_all(dir).ok();
+}

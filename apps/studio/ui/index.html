@@ -342,6 +342,9 @@
         <button type="button" id="t-pick">เลือกภาพ…</button>
         <span id="t-file" class="muted">ยังไม่ได้เลือกภาพ</span>
       </div>
+      <label id="t-docpics-box" hidden>ภาพในเอกสารนี้ (เลือกเพื่อทำภาพนูนทีละภาพ)
+        <select id="t-docpics"><option value="">—</option></select>
+      </label>
       <p id="t-word" class="muted" hidden></p>
       <label>ชนิดภาพ
         <select id="t-kind">
@@ -395,7 +398,7 @@
         <button type="button" id="t-print" disabled>พิมพ์ภาพนูน</button>
         <button type="button" id="t-hires" disabled>พิมพ์ความละเอียดสูง</button>
         <button type="button" id="t-test">พิมพ์หน้าทดสอบ</button>
-        <button type="button" id="t-word-use" hidden>ใช้เป็นภาพนูนในเอกสาร Word</button>
+        <button type="button" id="t-word-use" hidden>ใช้เป็นภาพนูนในเอกสาร</button>
         <button type="button" id="t-word-describe" hidden>ใช้คำอธิบายแทนภาพนูน</button>
         <button type="button" id="t-word-reset" hidden>ใช้ตามการตั้งค่า</button>
         <button value="close">ปิด</button>

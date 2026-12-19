@@ -618,6 +618,38 @@ fn initial_tactile() -> Option<TactileStart> {
     Some(TactileStart { path, key })
 }
 
+#[derive(Serialize)]
+struct DocPicture { key: String, description: String, path: String, readable: bool, chosen: Option<bool>, options: Option<String> }
+
+/// The pictures of a document (Word, EPUB, DAISY, HTML) with their files and the choice kept for each.
+#[tauri::command]
+async fn document_pictures(path: String) -> Result<Vec<DocPicture>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = std::path::Path::new(&path);
+        let bytes = std::fs::read(p).map_err(|e| e.to_string())?;
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if tbs::import::recognise(&name, &bytes).map_or(true, |k| k == "pdf" || k == "image") { return Ok(vec![]) }
+        let blocks = tbs::import::read(&name, &bytes, p.parent())?;
+        let chosen = tbs::pictures::merged(&tbs::pictures::document(p));
+        let folder = tbs::pictures::cache_folder();
+        let mut out = vec![];
+        let mut seen = std::collections::HashSet::new();
+        for b in &blocks {
+            let tbs::structured::Block::Para { pictures, images, .. } = b else { continue };
+            for (alt, img) in pictures.iter().zip(images.iter()) {
+                let Some(img) = img else { continue };
+                let key = tbs::pictures::key(img);
+                if !seen.insert(key.clone()) { continue }
+                let readable = tbs::pictures::readable(img);
+                let file = if readable { tbs::pictures::cached(img, &folder)?.to_string_lossy().into_owned() } else { String::new() };
+                let c = chosen.get(&key);
+                out.push(DocPicture { key, description: alt.trim().to_string(), path: file, readable, chosen: c.map(|c| c.tactile), options: c.map(|c| c.options.clone()) });
+            }
+        }
+        Ok(out)
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// The choice for a picture of a Word document (by its key): a tactile graphic with these options, or its
 /// description only; None forgets it.
 #[tauri::command]
@@ -852,7 +884,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }
