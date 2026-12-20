@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/tbs", "crates/tbs-cli", "crates/tbs-ocr", "crates/tbs-print", "apps/studio", "apps/word", "apps/npp"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Peera Pilarit"]
