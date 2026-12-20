@@ -52,7 +52,7 @@
                   screentip="แทรก [[หัวกระดาษ …]] (Ctrl+Alt+Shift+H)" supertip="เลือกข้อความก่อนเพื่อใช้เป็นหัวกระดาษ หรือพิมพ์เองในเครื่องหมาย"
                   onAction="OnInsertHead" />
         </group>
-        <group id="tbs1Settings" label="ตั้งค่า">
+        <group id="tbs1SettingsGroup" label="ตั้งค่า">
           <dropDown id="tbs1Set" label="ชุดกฎ" keytip="G" sizeString="ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 2"
                     getItemCount="GetSetCount" getItemLabel="GetSetLabel" getSelectedItemIndex="GetSetIndex" onAction="OnSetChanged" />
           <editBox id="tbs1Width" label="ช่องต่อบรรทัด (0 = ตามกระดาษ)" keytip="W" sizeString="000" getText="GetWidth" onChange="OnWidth" />
