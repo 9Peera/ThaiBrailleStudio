@@ -5,6 +5,12 @@ on:
     branches: [develop, main]
   pull_request:
   workflow_dispatch:
+  # a published release gets the installer, its checksum and the NVDA add-on (docs/update.md)
+  release:
+    types: [published]
+
+permissions:
+  contents: write
 
 jobs:
   linux:
@@ -27,6 +33,14 @@ jobs:
           name: ThaiBrailleStudio-nvda-addon
           path: dist/*.nvda-addon
           retention-days: 7
+      - name: Release, the NVDA add-on
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=$(ls dist/*.nvda-addon | head -1)
+          cp "$f" "dist/ThaiBrailleStudio-${GITHUB_REF_NAME#v}.nvda-addon"
+          gh release upload "$GITHUB_REF_NAME" "dist/ThaiBrailleStudio-${GITHUB_REF_NAME#v}.nvda-addon" --clobber -R "$GITHUB_REPOSITORY"
 
   windows:
     runs-on: windows-latest
@@ -141,3 +155,12 @@ jobs:
           name: ThaiBrailleStudio-windows
           path: dist
           retention-days: 7
+      - name: Release, the installer and its checksum
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content apps/studio/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "the release $env:GITHUB_REF_NAME is not the program's version $version" }
+          gh release upload $env:GITHUB_REF_NAME "dist/ThaiBrailleStudio-$version-x64.msi" "dist/ThaiBrailleStudio-$version-x64.msi.sha256" --clobber -R $env:GITHUB_REPOSITORY
