@@ -36,7 +36,7 @@
       <Component Id="TbsInstallDir64" Directory="INSTALLDIR" Guid="5d0a6c51-8e2b-4d1e-9a3c-1b7e0f4a2c61" Win64="yes">
         <RegistryValue Root="HKLM" Key="Software\ThaiBrailleStudio" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
       </Component>
-      <Component Id="TbsInstallDir32" Directory="INSTALLDIR" Guid="0e6b3f72-1a9d-4c58-8b20-7d4e9a1c3f82" Win64="no">
+      <Component Id="TbsInstallDir32" Directory="TARGETDIR" Guid="0e6b3f72-1a9d-4c58-8b20-7d4e9a1c3f82" Win64="no">
         <RegistryValue Root="HKLM" Key="Software\ThaiBrailleStudio" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
       </Component>
 
@@ -65,11 +65,13 @@
           <RegistryValue Name="LoadBehavior" Type="integer" Value="3" />
         </RegistryKey>
       </Component>
-      <!-- and for 32-bit Office (the 32-bit registry view) -->
-      <Component Id="TbsWord32" Directory="TbsWord32Dir" Guid="4b2e9d17-c05a-4e83-a6f1-9d3c7b2e5a85" Win64="no">
+      <!-- and for 32-bit Office: the file with the program, its entries in the 32-bit registry view -->
+      <Component Id="TbsWord32" Directory="TbsWord32Dir" Guid="4b2e9d17-c05a-4e83-a6f1-9d3c7b2e5a85" Win64="yes">
         <File Id="TbsWord32Dll" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\word\x86\thai_braille_studio_word.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="TbsWord32Reg" Directory="TARGETDIR" Guid="b6d0f3a9-24e7-4c1b-9e58-0a7c3d2f6e19" Win64="no">
         <RegistryKey Root="HKLM" Key="Software\Classes\CLSID\{29952406-ACBF-4137-B2B7-BCF2DF499865}">
-          <RegistryValue Type="string" Value="Thai Braille Studio 1.0" />
+          <RegistryValue Type="string" Value="Thai Braille Studio 1.0" KeyPath="yes" />
           <RegistryValue Key="InprocServer32" Type="string" Value="[#TbsWord32Dll]" />
           <RegistryValue Key="InprocServer32" Name="ThreadingModel" Type="string" Value="Apartment" />
           <RegistryValue Key="ProgID" Type="string" Value="ThaiBrailleStudio.Word1" />
@@ -97,9 +99,11 @@
 
       <!-- the NVDA add-on: kept with the program, installed by opening it (NVDA asks the user) -->
       <Component Id="TbsNvda" Directory="INSTALLDIR" Guid="8c3e1f5a-6d29-4b7c-a0e4-5f2d9b1c8e18" Win64="yes">
-        <File Id="TbsNvdaAddon" Name="ThaiBrailleStudio.nvda-addon" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\ThaiBrailleStudio.nvda-addon" KeyPath="yes">
-          <Shortcut Id="TbsNvdaShortcut" Directory="ProgramMenuFolder" Name="Thai Braille Studio NVDA add-on" Description="Install the Thai Braille Studio add-on in NVDA" Advertise="no" />
-        </File>
+        <File Id="TbsNvdaAddon" Name="ThaiBrailleStudio.nvda-addon" Source="$(sys.SOURCEFILEDIR)..\..\..\msi-in\ThaiBrailleStudio.nvda-addon" KeyPath="yes" />
+      </Component>
+      <Component Id="TbsNvdaShortcut" Directory="ProgramMenuFolder" Guid="2f7a9c41-e5b3-4d68-8a1f-6c0e3b5d9a27" Win64="yes">
+        <Shortcut Id="TbsNvdaShortcut" Name="Thai Braille Studio NVDA add-on" Description="Install the Thai Braille Studio add-on in NVDA" Target="[#TbsNvdaAddon]" WorkingDirectory="INSTALLDIR" />
+        <RegistryValue Root="HKCU" Key="Software\ThaiBrailleStudio" Name="NvdaShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>
