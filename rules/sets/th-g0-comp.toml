@@ -1,0 +1,3 @@
+description = "ไทยเกรด 0 กับ comp"
+include = ["th/g0-rules", "th/chars", "th/symbols", "en/comp-chars", "sets/th-g0-comp-marks", "en/comp", "math/nemeth-data", "music/spans"]
+exceptions = ["th/g0-context", "sets/th-g0-comp-text"]

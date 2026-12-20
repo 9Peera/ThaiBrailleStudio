@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/tbs", "crates/tbs-cli", "crates/tbs-ocr", "crates/tbs-print", "apps/studio", "apps/word", "apps/npp"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Peera Pilarit"]
+repository = "https://github.com/9Peera/ThaiBrailleStudio"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+flate2 = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1

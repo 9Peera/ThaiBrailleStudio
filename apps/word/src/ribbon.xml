@@ -1,0 +1,75 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab id="tbs1Tab" label="อักษรเบรลล์ 1.0" keytip="B1">
+        <group id="tbs1Translate" label="แปล">
+          <button id="tbs1Document" label="แปลเอกสารนี้" size="large" imageMso="FilePrintPreview" keytip="T"
+                  screentip="แปลเอกสารนี้เป็นอักษรเบรลล์" supertip="สร้างเอกสารใหม่เป็นอักษรเบรลล์ แบ่งหน้าตามขนาดที่ตั้งไว้ โน้ตดนตรีและคณิตศาสตร์ในเอกสารก็แปลด้วย"
+                  onAction="OnTranslate" />
+          <button id="tbs1Music" label="เปิดโน้ตดนตรี…" size="large" imageMso="FileOpen" keytip="M"
+                  screentip="แปลไฟล์โน้ตดนตรีเป็นอักษรเบรลล์" supertip="MusicXML (.musicxml, .xml, .mxl), ABC (.abc) หรือโน้ตไทยในไฟล์ข้อความ (.txt)"
+                  onAction="OnOpenMusic" />
+        </group>
+        <group id="tbs1Output" label="พิมพ์และบันทึก">
+          <button id="tbs1Emboss" label="พิมพ์อักษรเบรลล์" size="large" imageMso="FilePrint" keytip="E"
+                  screentip="ส่งเอกสารนี้ไปเครื่องพิมพ์อักษรเบรลล์" supertip="ใช้เครื่องพิมพ์ กระดาษ และขอบตามการตั้งค่า บอกจำนวนหน้าและสิ่งที่ควรตรวจก่อนส่ง"
+                  onAction="OnEmboss" />
+          <button id="tbs1Brf" label="บันทึก BRF…" size="large" imageMso="FileSaveAs" keytip="S"
+                  screentip="บันทึกอักษรเบรลล์สำหรับเครื่องพิมพ์อักษรเบรลล์" onAction="OnSaveBrf" />
+          <button id="tbs1Editor" label="แก้ไขอักษรเบรลล์…" imageMso="EditDocument" keytip="D"
+                  screentip="ตัวแก้ไขอักษรเบรลล์ 6 จุด" supertip="พิมพ์ด้วย F D S J K L เหมือนเครื่องพิมพ์เบรลล์ เปิดไฟล์ BRF/PEF ได้ F6 ฟังตัวพิมพ์ของบรรทัด"
+                  onAction="OnEditor" />
+          <button id="tbs1Back" label="แปลกลับไฟล์อักษรเบรลล์…" imageMso="FileOpen" keytip="K"
+                  screentip="เปิดไฟล์ BRF หรือ PEF แล้วแปลกลับเป็นตัวพิมพ์" onAction="OnBackFile" />
+          <button id="tbs1Tactile" label="ภาพนูน…" size="large" imageMso="PictureInsertFromFile" keytip="N"
+                  screentip="ทำภาพนูนจากไฟล์ภาพ" supertip="เปิดเครื่องมือภาพนูนในโปรแกรม Thai Braille Studio แล้ววางเครื่องหมาย [[ภาพนูน …]] ในเอกสาร"
+                  onAction="OnTactile" />
+        </group>
+        <group id="tbs1Proof" label="ตรวจพิสูจน์อักษร">
+          <button id="tbs1Next" label="จุดถัดไปที่ควรตรวจ" imageMso="NextComment" keytip="X"
+                  screentip="ไปจุดที่ควรตรวจถัดไป (Ctrl+Alt+Shift+N)" supertip="เลือกย่อหน้าที่โปรแกรมจัดรูปแบบเอง (หัวเรื่อง รายการ รวมบรรทัด) หรือมีคำถูกตัด เหตุผลอยู่ในแถบสถานะ (NVDA+End)"
+                  onAction="OnReviewNext" />
+          <button id="tbs1Prev" label="จุดก่อนหน้า" imageMso="PreviousComment" keytip="V"
+                  screentip="ไปจุดที่ควรตรวจก่อนหน้า (Ctrl+Alt+Shift+B)" onAction="OnReviewPrevious" />
+          <menu id="tbs1Format" label="รูปแบบย่อหน้า" imageMso="ParagraphDialog" keytip="F"
+                screentip="จัดรูปแบบอักษรเบรลล์ของย่อหน้าที่เคอร์เซอร์อยู่" supertip="ไม่แก้ข้อความ เก็บไว้ในเอกสาร ใช้กับการแปลครั้งต่อไป">
+            <button id="tbs1F0" label="ย่อหน้า" keytip="1" onAction="OnFormat0" />
+            <button id="tbs1F1" label="ไม่ใช่ย่อหน้า (ชิดซ้าย)" keytip="2" onAction="OnFormat1" />
+            <button id="tbs1F2" label="หัวเรื่องระดับ 1" keytip="3" onAction="OnFormat2" />
+            <button id="tbs1F3" label="หัวเรื่องระดับ 2" keytip="4" onAction="OnFormat3" />
+            <button id="tbs1F4" label="หัวเรื่องระดับ 3" keytip="5" onAction="OnFormat4" />
+            <button id="tbs1F5" label="รายการข้อ" keytip="6" onAction="OnFormat5" />
+            <button id="tbs1F6" label="รายการข้อ ระดับ 2" keytip="7" onAction="OnFormat6" />
+            <button id="tbs1F7" label="รายการข้อ ระดับ 3" keytip="8" onAction="OnFormat7" />
+            <button id="tbs1F8" label="เริ่มย่อหน้าใหม่ที่บรรทัดนี้" keytip="N" onAction="OnFormat8" />
+            <button id="tbs1F9" label="รวมกับย่อหน้าด้านบน" keytip="J" onAction="OnFormat9" />
+            <button id="tbs1F10" label="ให้โปรแกรมจัดเอง" keytip="A" onAction="OnFormat10" />
+          </menu>
+          <button id="tbs1PrintPage" label="แทรกหน้าตาดี" imageMso="HeaderFooterPageNumberInsertGallery" keytip="P"
+                  screentip="แทรก [[หน้า n]] ตรงที่หน้าของหนังสือต้นฉบับเริ่ม (Ctrl+Alt+Shift+P)" supertip="เลขถัดจากเครื่องหมายก่อนหน้า แก้เลขได้โดยพิมพ์ทับ"
+                  onAction="OnInsertPrintPage" />
+          <button id="tbs1Head" label="แทรกหัวกระดาษ" imageMso="HeaderInsertGallery" keytip="H"
+                  screentip="แทรก [[หัวกระดาษ …]] (Ctrl+Alt+Shift+H)" supertip="เลือกข้อความก่อนเพื่อใช้เป็นหัวกระดาษ หรือพิมพ์เองในเครื่องหมาย"
+                  onAction="OnInsertHead" />
+        </group>
+        <group id="tbs1Settings" label="ตั้งค่า">
+          <dropDown id="tbs1Set" label="ชุดกฎ" keytip="G" sizeString="ไทยระดับ 2 (มาตรฐาน พ.ศ. 2559) กับอังกฤษ UEB ระดับ 2"
+                    getItemCount="GetSetCount" getItemLabel="GetSetLabel" getSelectedItemIndex="GetSetIndex" onAction="OnSetChanged" />
+          <editBox id="tbs1Width" label="ช่องต่อบรรทัด (0 = ตามกระดาษ)" keytip="W" sizeString="000" getText="GetWidth" onChange="OnWidth" />
+          <editBox id="tbs1Lines" label="บรรทัดต่อหน้า (0 = ตามกระดาษ)" keytip="L" sizeString="000" getText="GetLines" onChange="OnLines" />
+          <button id="tbs1Settings" label="ตั้งค่า…" imageMso="PropertySheet" keytip="O"
+                  screentip="เครื่องพิมพ์ กระดาษ เลขหน้า หัวกระดาษ หนังสือ" onAction="OnSettings" />
+        </group>
+        <group id="tbs1Help" label="ช่วยเหลือ">
+          <button id="tbs1Correct" label="แก้คำแปล…" imageMso="SpellingAndGrammar" keytip="C"
+                  screentip="จำคำแปลที่ถูกต้องของคำที่เลือก" supertip="เลือกคำที่แปลผิด แล้วพิมพ์อักษรเบรลล์ที่ถูกด้วยแป้น F D S J K L ใช้กับเอกสารนี้ ทุกเอกสาร หรือส่งให้ทีมอนุมัติ"
+                  onAction="OnCorrect" />
+          <button id="tbs1Report" label="แจ้งปัญหา…" imageMso="ReviewNewComment" keytip="R"
+                  screentip="แจ้งคำที่แปลผิดหรือข้อเสนอแนะ" supertip="เลือกคำที่แปลผิดก่อน แล้วพิมพ์อักษรเบรลล์ที่ถูกต้องด้วยแป้น F D S J K L ส่งทางอีเมลหรือ GitHub"
+                  onAction="OnReport" />
+          <button id="tbs1About" label="เกี่ยวกับ" imageMso="Help" keytip="A" onAction="OnAbout" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

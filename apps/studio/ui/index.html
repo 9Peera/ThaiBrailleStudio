@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thai Braille Studio</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Thai Braille Studio</h1>
+    <div class="toolbar" role="toolbar" aria-label="คำสั่งหลัก">
+      <button id="open" type="button" aria-keyshortcuts="Control+O">เปิดไฟล์… <kbd>Ctrl+O</kbd></button>
+      <button id="print" type="button" aria-keyshortcuts="Control+P" disabled>พิมพ์อักษรเบรลล์… <kbd>Ctrl+P</kbd></button>
+      <button id="save" type="button" aria-keyshortcuts="Control+S" disabled>บันทึก… <kbd>Ctrl+S</kbd></button>
+      <button id="tactile" type="button" aria-keyshortcuts="Control+G">ภาพนูน… <kbd>Ctrl+G</kbd></button>
+      <button id="settings" type="button" aria-keyshortcuts="Control+Comma">ตั้งค่า… <kbd>Ctrl+,</kbd></button>
+      <button id="editor-open" type="button" aria-keyshortcuts="Control+E">แก้ไขอักษรเบรลล์ <kbd>Ctrl+E</kbd></button>
+      <button id="back" type="button" aria-keyshortcuts="Control+T">แปลกลับเป็นตัวพิมพ์… <kbd>Ctrl+T</kbd></button>
+      <button id="ink" type="button" aria-keyshortcuts="Control+Shift+P">พิมพ์ซิมเบรลล์… <kbd>Ctrl+Shift+P</kbd></button>
+      <button id="batch" type="button" aria-keyshortcuts="Control+Shift+O">แปลทั้งโฟลเดอร์… <kbd>Ctrl+Shift+O</kbd></button>
+      <button id="words" type="button" aria-keyshortcuts="Control+Shift+K">คำแก้… <kbd>Ctrl+Shift+K</kbd></button>
+      <button id="update" type="button" hidden>มีรุ่นใหม่…</button>
+      <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
+    </div>
+  </header>
+
+  <div class="bar">
+    <label class="check"><input id="thai-music" type="checkbox"> ไฟล์ข้อความนี้เป็นโน้ตไทย (ด ร ม ฟ ซ ล ท)</label>
+    <label class="check"><input id="show-dots" type="checkbox"> แสดงเป็นเลขจุด</label>
+    <label class="check"><input id="dual" type="checkbox" aria-keyshortcuts="F9"> ตัวพิมพ์ใต้บรรทัด (F9)</label>
+    <label class="check"><input id="sim-view" type="checkbox"> แสดงเป็นจุด (ซิมเบรลล์)</label>
+    <label class="inline">ขนาดบนจอ
+      <select id="view-size">
+        <option value="1">เล็ก</option>
+        <option value="1.5" selected>ปกติ</option>
+        <option value="2">ใหญ่</option>
+        <option value="3">ใหญ่มาก</option>
+        <option value="4">ใหญ่พิเศษ</option>
+      </select>
+    </label>
+    <span id="area" class="muted"></span>
+  </div>
+
+  <p id="status" role="status" aria-live="polite">เปิดไฟล์ข้อความ (.txt, .md), โน้ตดนตรี MusicXML (.musicxml, .xml, .mxl) หรือ ABC (.abc) เพื่อแปลเป็นอักษรเบรลล์</p>
+  <section id="checks-box" hidden aria-labelledby="checks-title">
+    <h2 id="checks-title">ควรตรวจก่อนพิมพ์</h2>
+    <ul id="checks"></ul>
+  </section>
+  <p id="review-help" class="muted" hidden>F8 / Shift+F8 ไปจุดที่ควรตรวจถัดไป/ก่อนหน้า · F2 แก้คำแปล · F4 แก้รูปแบบย่อหน้าตรงเคอร์เซอร์ · Ctrl+D บอกจุดของช่องตรงเคอร์เซอร์</p>
+  <p id="review-said" class="visually-hidden" aria-live="assertive"></p>
+
+  <main id="pages" aria-label="หน้าอักษรเบรลล์" tabindex="-1"></main>
+
+  <!-- six-key braille editor -->
+  <section id="editor" hidden aria-labelledby="editor-title">
+    <h2 id="editor-title">แก้ไขอักษรเบรลล์</h2>
+    <div class="bar">
+      <label class="check"><input id="ed-perkins" type="checkbox" checked> พิมพ์ 6 จุด (F D S J K L)</label>
+      <button type="button" id="ed-done">เสร็จ กลับหน้าหลัก <kbd>Ctrl+E</kbd></button>
+    </div>
+    <p class="muted">F D S J K L กดพร้อมกันคือจุด 1–6 (A ; คือจุด 7 8) · เว้นวรรค ช่องว่าง · Enter บรรทัดใหม่ · Ctrl+Enter หน้าใหม่ (␌) · F6 ฟังตัวพิมพ์ของบรรทัดนี้ · Ctrl+D จุดของช่อง · Ctrl+S บันทึก · Ctrl+P พิมพ์</p>
+    <textarea id="ed" class="braille editor" spellcheck="false" aria-label="อักษรเบรลล์" aria-describedby="ed-pos"></textarea>
+    <p id="ed-pos" class="muted"></p>
+    <p id="ed-said" class="visually-hidden" aria-live="assertive"></p>
+  </section>
+
+  <!-- plain paper: simulated braille (only this is printed) -->
+  <section id="ink-sheet" aria-hidden="true"></section>
+
+  <!-- a new version -->
+  <dialog id="update-dialog" aria-labelledby="update-title">
+    <form method="dialog" id="update-form">
+      <h2 id="update-title">มีรุ่นใหม่</h2>
+      <p id="update-what"></p>
+      <label>มีอะไรใหม่ <textarea id="update-notes" readonly rows="10"></textarea></label>
+      <div class="buttons">
+        <button type="button" id="update-install">ดาวน์โหลดและติดตั้ง</button>
+        <button type="button" id="update-page">เปิดหน้าดาวน์โหลด</button>
+        <button type="button" id="update-skip">ข้ามรุ่นนี้</button>
+        <button value="later">ภายหลัง</button>
+      </div>
+      <p id="update-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- correcting a word (F2) -->
+  <dialog id="fix-dialog" aria-labelledby="fix-title">
+    <form method="dialog" id="fix-form">
+      <h2 id="fix-title">แก้คำแปล</h2>
+      <label>คำ (ตัวพิมพ์) <input id="fix-word" type="text" autocomplete="off"></label>
+      <p id="fix-now" class="braille-line" aria-live="polite"></p>
+      <fieldset>
+        <legend>อะไรผิด</legend>
+        <label class="check"><input type="radio" name="fix-kind" value="braille" checked> คำถูก แต่อักษรเบรลล์ผิด</label>
+        <label class="check"><input type="radio" name="fix-kind" value="text"> คำผิดหรือตัดคำผิด (OCR, สะกด)</label>
+      </fieldset>
+      <div id="fix-braille">
+        <label>อักษรเบรลล์ที่ถูก: กด F D S J K L พร้อมกัน, เว้นวรรคคือช่องว่าง, Backspace ลบ
+          <input id="fix-perkins" type="text" class="braille" autocomplete="off" spellcheck="false" aria-describedby="fix-said"></label>
+        <p id="fix-said" class="muted" aria-live="assertive"></p>
+        <label>หรือพิมพ์เลขจุด เช่น 1245-136 <input id="fix-dots" type="text" autocomplete="off"></label>
+      </div>
+      <div id="fix-text" hidden>
+        <label>คำที่ถูกต้อง (ใช้ | ตรงที่ตัดคำ เช่น ถูก|วาง) <input id="fix-right" type="text" autocomplete="off"></label>
+      </div>
+      <label>ใช้คำแก้นี้กับ
+        <select id="fix-scope">
+          <option value="document">เอกสารนี้</option>
+          <option value="user" selected>ทุกเอกสารของฉัน</option>
+          <option value="team">ทุกเอกสาร และส่งให้ทีมพิจารณา</option>
+        </select>
+      </label>
+      <div class="buttons"><button value="ok" id="fix-ok">ตกลง แปลใหม่</button><button value="cancel" formnovalidate>ยกเลิก</button></div>
+      <p id="fix-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- corrections: mine, the team's -->
+  <dialog id="words-dialog" aria-labelledby="words-title">
+    <form method="dialog" id="words-form">
+      <h2 id="words-title">คำแก้</h2>
+      <label>คำแก้ของฉัน (ใช้กับทุกเอกสารของฉัน) <select id="words-mine" multiple size="6"></select></label>
+      <div class="buttons inline">
+        <button type="button" id="words-del" accesskey="d">เอาออก (Alt+D)</button>
+        <button type="button" id="words-export" accesskey="e">ส่งออก… (Alt+E)</button>
+        <button type="button" id="words-import" accesskey="i">นำเข้า… (Alt+I)</button>
+      </div>
+      <fieldset>
+        <legend>คำแก้ร่วมของทีม</legend>
+        <label>โฟลเดอร์แชร์ของทีม (เช่น \\server\braille\คำแก้) <input id="team-folder" type="text"></label>
+        <button type="button" id="team-pick">เลือกโฟลเดอร์…</button>
+        <label>ชื่อของฉัน (ผู้เสนอ/ผู้อนุมัติ) <input id="team-name" type="text"></label>
+        <label class="check"><input id="team-approver" type="checkbox" accesskey="p"> ฉันเป็นผู้อนุมัติคำแก้ของทีม (Alt+P)</label>
+        <div class="buttons inline">
+          <button type="button" id="team-save">บันทึกการตั้งค่าทีม</button>
+          <button type="button" id="team-propose" accesskey="s">ส่งคำแก้ของฉันให้ทีมพิจารณา (Alt+S)</button>
+        </div>
+        <div id="team-approve" hidden>
+          <label>รออนุมัติ (ผู้เสนอ · คำ · อักษรเบรลล์ · ของทีมตอนนี้) <select id="team-pending" multiple size="6" accesskey="w"></select></label>
+          <div class="buttons inline">
+            <button type="button" id="team-yes" accesskey="a">อนุมัติ (Alt+A)</button>
+            <button type="button" id="team-no" accesskey="r">ไม่อนุมัติ (Alt+R)</button>
+          </div>
+        </div>
+        <label>คำแก้ที่ทีมอนุมัติแล้ว <select id="team-list" multiple size="5" accesskey="t"></select></label>
+        <button type="button" id="team-del">เอาออกจากทีม</button>
+      </fieldset>
+      <div class="buttons"><button value="close">ปิด</button></div>
+      <p id="words-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- a whole folder -->
+  <dialog id="batch-dialog" aria-labelledby="batch-title">
+    <form method="dialog" id="batch-form">
+      <h2 id="batch-title">แปลและพิมพ์ทั้งโฟลเดอร์</h2>
+      <div class="row">
+        <label>โฟลเดอร์เอกสาร <input id="batch-folder" type="text" accesskey="f"></label>
+        <button type="button" id="batch-pick">เลือกโฟลเดอร์… (Alt+F)</button>
+      </div>
+      <label class="check"><input id="batch-sub" type="checkbox" accesskey="s"> รวมโฟลเดอร์ย่อย (Alt+S)</label>
+      <div class="row">
+        <label>โฟลเดอร์ที่เก็บไฟล์อักษรเบรลล์ (เว้นว่าง = "อักษรเบรลล์" ข้างเอกสาร) <input id="batch-output" type="text" accesskey="u"></label>
+        <button type="button" id="batch-pick-out">เลือก… (Alt+O)</button>
+      </div>
+      <div class="buttons">
+        <button type="button" id="batch-scan" accesskey="l">แสดงรายการ / เปิดรายการเดิม (Alt+L)</button>
+        <button type="button" id="batch-run" accesskey="t">แปลทั้งหมด (Alt+T)</button>
+        <button type="button" id="batch-stop" accesskey="x">หยุด (Alt+X)</button>
+      </div>
+      <label>ไฟล์ (เลือกได้หลายไฟล์ด้วย Ctrl หรือ Shift, Ctrl+A ทั้งหมด)
+        <select id="batch-list" multiple size="7"></select>
+      </label>
+      <div class="row">
+        <label>หน้าที่จะพิมพ์ (เว้นว่าง = ทั้งหมด เช่น 12- หรือ 3, 7) <input id="batch-pages" type="text" accesskey="r"></label>
+      </div>
+      <div class="buttons">
+        <button type="button" id="batch-print" accesskey="p">พิมพ์ที่เลือก (Alt+P)</button>
+        <button type="button" id="batch-open" accesskey="e">เปิดโฟลเดอร์ผลลัพธ์ (Alt+E)</button>
+        <button value="close">ปิด</button>
+      </div>
+      <p id="batch-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- back-translation -->
+  <dialog id="back-dialog" aria-labelledby="back-title">
+    <form method="dialog" id="back-form">
+      <h2 id="back-title">ตัวพิมพ์</h2>
+      <p id="back-status" role="status" aria-live="polite"></p>
+      <textarea id="back-text" readonly rows="14" aria-label="ตัวพิมพ์ที่แปลกลับได้"></textarea>
+      <fieldset id="back-choices-box" hidden>
+        <legend>คำที่อ่านได้ทั้งไทยและอังกฤษ (กด Space เปลี่ยน)</legend>
+        <div id="back-choices"></div>
+      </fieldset>
+      <div class="buttons">
+        <button type="button" id="back-save">บันทึกเป็นไฟล์ข้อความ…</button>
+        <button type="button" id="back-copy">คัดลอก</button>
+        <button type="button" id="back-remember">จำการเลือกคำเหล่านี้</button>
+        <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- simulated braille on an ordinary printer -->
+  <dialog id="sim-dialog" aria-labelledby="sim-title">
+    <form method="dialog" id="sim-form">
+      <h2 id="sim-title">พิมพ์ซิมเบรลล์ (กระดาษธรรมดา)</h2>
+      <p class="muted">จุดอักษรเบรลล์วาดเป็นวงกลมดำสำหรับครู ผู้ปกครอง และผู้ตรวจที่อ่านด้วยตา</p>
+      <fieldset>
+        <legend>รูปแบบ</legend>
+        <label class="check"><input type="radio" name="sim-layout" value="braille"> อักษรเบรลล์อย่างเดียว</label>
+        <label class="check"><input type="radio" name="sim-layout" value="under" checked> อักษรเบรลล์และตัวพิมพ์ใต้บรรทัด</label>
+        <label class="check"><input type="radio" name="sim-layout" value="beside"> อักษรเบรลล์และตัวพิมพ์ข้างกัน</label>
+      </fieldset>
+      <label>ขนาดจุด
+        <select id="sim-scale">
+          <option value="1">เท่าของจริง</option>
+          <option value="1.5">1.5 เท่า</option>
+          <option value="2">2 เท่า</option>
+          <option value="3">3 เท่า</option>
+          <option value="4">4 เท่า</option>
+        </select>
+      </label>
+      <label class="check"><input id="sim-shadow" type="checkbox" checked> แสดงตำแหน่งจุดที่ว่างเป็นจุดจาง (นับจุดได้ง่าย)</label>
+      <p id="sim-status" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button type="button" id="sim-print">พิมพ์…</button>
+        <button type="button" id="sim-save">บันทึกเป็นไฟล์ HTML…</button>
+        <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- settings -->
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" id="settings-form">
+      <h2 id="settings-title">ตั้งค่า</h2>
+      <fieldset>
+        <legend>การแปล</legend>
+        <label>ชุดกฎ <select name="rules"></select></label>
+        <label>การจัดรูปแบบ
+          <select name="formatting"><option value="auto">จัดรูปแบบอัตโนมัติ (แนะนำ)</option><option value="original">ตามต้นฉบับ</option><option value="custom">กำหนดเอง</option></select>
+        </label>
+        <fieldset id="auto-rules">
+          <legend>กฎการจัดรูปแบบที่ใช้ (เมื่อเลือก กำหนดเอง)</legend>
+          <label class="check"><input type="checkbox" name="auto.spaces"> ยุบช่องว่างและจัดช่องว่างรอบเครื่องหมาย</label>
+          <label class="check"><input type="checkbox" name="auto.join"> รวมบรรทัดที่ขาดกลางย่อหน้า</label>
+          <label class="check"><input type="checkbox" name="auto.headings"> หาหัวเรื่อง (บทที่, 1.2 ชื่อหัวข้อ, ชื่อเรื่อง)</label>
+          <label class="check"><input type="checkbox" name="auto.lists"> หารายการข้อ (1. ก. - •)</label>
+          <label class="check"><input type="checkbox" name="auto.short_lines"> บรรทัดสั้นชิดซ้าย ไม่ย่อหน้า</label>
+        </fieldset>
+        <label>ย่อหน้า (ช่อง) <input name="indent" type="number" min="0" max="10"></label>
+      </fieldset>
+      <fieldset>
+        <legend>เครื่องพิมพ์อักษรเบรลล์และกระดาษ</legend>
+        <label>รุ่นเครื่องพิมพ์ <select name="embosser"></select></label>
+        <label>ชนิดกระดาษ <select name="paper"></select></label>
+        <label>เครื่องพิมพ์ใน Windows (คิวพิมพ์) <select name="printer"></select></label>
+        <label class="check"><input name="duplex" type="checkbox"> พิมพ์สองหน้า</label>
+        <label>จำนวนชุด <input name="copies" type="number" min="1" max="99"></label>
+        <label>ขนาดจุดอักษรเบรลล์
+          <select name="dot_size" aria-describedby="dot-size-note">
+            <option value="standard">มาตรฐาน (จุดห่าง 2.5 มม.)</option>
+            <option value="small">เล็ก (จุดห่าง 2.2 มม.)</option>
+            <option value="jumbo">ใหญ่ Jumbo (จุดห่าง 3.2 มม. จำนวนช่องต่อหน้าน้อยลง)</option>
+          </select>
+        </label>
+        <p id="dot-size-note" class="muted">ส่งไปกับงานพิมพ์ของ Index V3–V5 (ยกเว้น 4X4 PRO) และใช้กับเครื่องที่พิมพ์ผ่านไดรเวอร์และการพิมพ์ตัวพิมพ์ เครื่องรุ่นอื่นโปรแกรมจะบอกให้ตั้งที่เครื่อง ความแรงหรือจำนวนครั้งที่กดจุดของ Index ตั้งที่เมนูของเครื่อง</p>
+      </fieldset>
+      <fieldset>
+        <legend>ขนาดและตำแหน่งข้อความ</legend>
+        <label>ตัวอักษรต่อบรรทัด (0 = ตามกระดาษ) <input name="cells" type="number" min="0" max="100"></label>
+        <label>บรรทัดต่อหน้า (0 = ตามกระดาษ) <input name="lines" type="number" min="0" max="60"></label>
+        <label>ตำแหน่งแนวนอน
+          <select name="horizontal"><option value="paper">ขอบซ้ายตามกระดาษ</option><option value="centre">กึ่งกลาง</option><option value="start">ชิดซ้าย</option><option value="end">ชิดขวา</option><option value="custom">กำหนดขอบซ้ายเอง</option></select>
+        </label>
+        <label>ขอบซ้าย (ช่อง) <input name="left" type="number" min="0" max="20"></label>
+        <label>ตำแหน่งแนวตั้ง
+          <select name="vertical"><option value="paper">ขอบบนตามกระดาษ</option><option value="centre">กึ่งกลาง</option><option value="start">ชิดบน</option><option value="end">ชิดล่าง</option><option value="custom">กำหนดขอบบนเอง</option></select>
+        </label>
+        <label>ขอบบน (บรรทัด) <input name="top" type="number" min="0" max="20"></label>
+        <p id="settings-area" class="muted" role="status" aria-live="polite"></p>
+      </fieldset>
+      <fieldset>
+        <legend>เลขหน้าและหัวกระดาษ</legend>
+        <label>เลขหน้าอักษรเบรลล์
+          <select name="page_numbers"><option value="topleft">มุมซ้ายบน</option><option value="topright">มุมขวาบน</option><option value="bottomright">มุมขวาล่าง</option><option value="none">ไม่ใส่</option></select>
+        </label>
+        <label>หน้าอ้างอิงตาดี ([[หน้า 12]])
+          <select name="print_pages"><option value="corner">มุมบนของหน้าอักษรเบรลล์</option><option value="line">บรรทัดคั่นหน้า</option><option value="both">ทั้งสองแบบ</option><option value="none">ไม่แสดง</option></select>
+        </label>
+        <label>หัวกระดาษ <input name="running_head" type="text"></label>
+        <label class="check"><input name="running_head_first_page" type="checkbox"> แสดงหัวกระดาษในหน้าแรกด้วย</label>
+      </fieldset>
+      <fieldset>
+        <legend>ตารางและเชิงอรรถ</legend>
+        <label>ตาราง
+          <select name="tables"><option value="auto">อัตโนมัติ</option><option value="columns">เป็นคอลัมน์เสมอ</option><option value="listed">เรียงเป็นรายการ</option></select>
+        </label>
+        <label>เชิงอรรถ
+          <select name="notes"><option value="paragraph">หลังย่อหน้าที่อ้างถึง</option><option value="chapter">ท้ายบท</option><option value="end">รวมไว้ท้ายเอกสาร</option><option value="inline">แทรกในข้อความ</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>หนังสือ</legend>
+        <label class="check"><input name="book.cover" type="checkbox"> มีหน้าปกทุกเล่ม</label>
+        <label class="check"><input name="book.contents" type="checkbox"> มีสารบัญทุกเล่ม</label>
+        <label>หัวเรื่องในสารบัญ
+          <select name="book.contents_levels"><option value="1">ระดับ 1</option><option value="2">ระดับ 1–2</option><option value="3">ระดับ 1–3</option></select>
+        </label>
+        <label>หน้าต่อเล่ม (0 = ไม่แบ่งเล่ม) <input name="book.volume_pages" type="number" min="0" max="200"></label>
+        <label class="check"><input name="book.restart_numbers" type="checkbox"> เลขหน้าเริ่ม 1 ใหม่ทุกเล่ม</label>
+        <label>ชื่อเรื่อง <input name="book.title" type="text"></label>
+        <label>ผู้แต่ง <input name="book.author" type="text"></label>
+        <label>ผู้ผลิต <input name="book.producer" type="text"></label>
+        <label>ผู้ถอด <input name="book.transcriber" type="text"></label>
+        <label>ผู้ตรวจทาน <input name="book.proofreader" type="text"></label>
+        <label>ปีที่ผลิต <input name="book.year" type="text"></label>
+        <label>หมายเหตุผู้ถอด <textarea name="book.note" rows="3"></textarea></label>
+      </fieldset>
+      <fieldset>
+        <legend>ภาพนูนความละเอียดสูง</legend>
+        <label>เครื่องพิมพ์สำหรับภาพความละเอียดสูง (ไดรเวอร์ของเครื่อง) <select name="graphics_printer"></select></label>
+        <label>ระยะห่างจุดภาพ (มม.) <input name="graphics_pitch" type="number" min="1" max="5" step="0.1"></label>
+        <label>ความสูงของจุดภาพ (เครื่องที่พิมพ์เฉดสีเป็นความสูง เช่น ViewPlus)
+          <select name="dot_height"><option value="high">สูง</option><option value="medium">กลาง</option><option value="low">ต่ำ</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>ภาพในเอกสาร Word</legend>
+        <label>ภาพในเอกสาร
+          <select name="pictures"><option value="describe">ใช้คำอธิบายภาพ (ข้อความแสดงแทน)</option><option value="tactile">ทำเป็นภาพนูน พร้อมคำอธิบายเป็นชื่อภาพ</option></select>
+        </label>
+        <p class="muted">เลือกทีละภาพได้: ใน Word เลือกภาพแล้วกดปุ่ม ภาพนูน จะเปิดหน้าต่างภาพนูนพร้อมปุ่ม "ใช้เป็นภาพนูนในเอกสาร Word"</p>
+      </fieldset>
+      <fieldset>
+        <legend>OCR สำหรับ PDF สแกนและภาพ</legend>
+        <label>ตัวอ่าน
+          <select name="ocr">
+            <option value="auto">อัตโนมัติ (Typhoon ถ้ามี API key หรือเซิร์ฟเวอร์ ไม่เช่นนั้น Tesseract)</option>
+            <option value="typhoon">Typhoon OCR (แม่นที่สุดสำหรับภาษาไทย)</option>
+            <option value="tesseract">Tesseract (ออฟไลน์ ไม่ส่งข้อมูลออก)</option>
+            <option value="none">ไม่ใช้ OCR</option>
+          </select>
+        </label>
+        <label>API key ของ opentyphoon.ai <input id="ocr-key" type="password" autocomplete="off" aria-describedby="ocr-key-note"></label>
+        <p id="ocr-key-note" class="muted">เก็บแยกจากการตั้งค่า เข้ารหัสด้วยบัญชี Windows ของคุณ ภาพหน้าเอกสารจะถูกส่งไปที่ opentyphoon.ai ตามข้อตกลงของ OpenTyphoon</p>
+        <div class="buttons inline">
+          <button type="button" id="ocr-key-save">บันทึก API key</button>
+          <button type="button" id="ocr-key-clear">ลบ API key</button>
+          <button type="button" id="ocr-test">ทดสอบการเชื่อมต่อ</button>
+        </div>
+        <label>เซิร์ฟเวอร์ Typhoon OCR ของโรงเรียนเอง (vLLM หรือ Ollama เว้นว่าง = opentyphoon.ai) <input name="ocr_url" type="url" placeholder="http://localhost:8000/v1"></label>
+        <label>ชื่อโมเดล (เว้นว่าง = typhoon-ocr) <input name="ocr_model" type="text"></label>
+        <label>ภาษาคำอธิบายภาพ <select name="ocr_figure_language"><option value="Thai">ไทย</option><option value="English">อังกฤษ</option></select></label>
+        <label>ตำแหน่ง tesseract.exe (เว้นว่าง = หาเอง) <input name="tesseract_path" type="text"></label>
+        <p id="ocr-status" role="status" aria-live="polite"></p>
+      </fieldset>
+      <fieldset>
+        <legend>รุ่นใหม่</legend>
+        <label class="check"><input name="check_updates" type="checkbox"> ตรวจหารุ่นใหม่วันละครั้ง (ถาม GitHub ว่ามีรุ่นใหม่ไหม ไม่ส่งข้อมูลเอกสาร)</label>
+        <button type="button" id="update-now">ตรวจหารุ่นใหม่ตอนนี้</button>
+        <p id="update-now-status" role="status" aria-live="polite"></p>
+      </fieldset>
+      <fieldset>
+        <legend>สำรองและนำกลับ</legend>
+        <p class="muted">การตั้งค่าและคำแก้ทั้งหมดเป็นไฟล์ .tbsbackup ไฟล์เดียว ใช้ย้ายเครื่องหรือตั้งเครื่องในห้องเรียนให้เหมือนกัน ไม่มี API key ในไฟล์ และเครื่องพิมพ์ของเครื่องที่นำกลับไม่ถูกเปลี่ยน</p>
+        <div class="buttons inline">
+          <button type="button" id="backup-save" accesskey="b">สำรองข้อมูล… (Alt+B)</button>
+          <button type="button" id="backup-restore" accesskey="r">นำข้อมูลกลับ… (Alt+R)</button>
+        </div>
+        <p id="backup-status" role="status" aria-live="polite"></p>
+      </fieldset>
+      <div class="buttons">
+        <button value="save" id="settings-save">บันทึก</button>
+        <button value="cancel" formnovalidate>ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- print -->
+  <dialog id="print-dialog" aria-labelledby="print-title">
+    <form method="dialog" id="print-form">
+      <h2 id="print-title">ส่งพิมพ์อักษรเบรลล์</h2>
+      <p id="print-summary"></p>
+      <p id="print-panel" class="warn"></p>
+      <label>หน้าที่จะพิมพ์ <input id="print-pages" type="text" value="ทั้งหมด" aria-describedby="print-pages-help"></label>
+      <p id="print-pages-help" class="muted">ทั้งหมด, 12- (ตั้งแต่หน้า 12), 3, 7, 15-16 หรือ ก2</p>
+      <p id="print-count" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button value="print" id="print-go">พิมพ์</button>
+        <button value="cancel" formnovalidate>ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- tactile graphics -->
+  <dialog id="tactile-dialog" aria-labelledby="tactile-title">
+    <form method="dialog" id="tactile-form">
+      <h2 id="tactile-title">ภาพนูน</h2>
+      <div class="row">
+        <button type="button" id="t-pick">เลือกภาพ…</button>
+        <span id="t-file" class="muted">ยังไม่ได้เลือกภาพ</span>
+      </div>
+      <label id="t-docpics-box" hidden>ภาพในเอกสารนี้ (เลือกเพื่อทำภาพนูนทีละภาพ)
+        <select id="t-docpics"><option value="">—</option></select>
+      </label>
+      <p id="t-word" class="muted" hidden></p>
+      <label>ชนิดภาพ
+        <select id="t-kind">
+          <option value="">กำหนดเอง</option>
+          <option value="ลายเส้น">ภาพลายเส้น (เส้นขอบ แผนภาพที่วาดด้วยเส้น)</option>
+          <option value="ไม่ซับซ้อน">ภาพที่มีรายละเอียดไม่ซับซ้อน (รูปทรง ภาพเงา ไอคอน)</option>
+          <option value="แผนที่">แผนที่และแผนผัง</option>
+          <option value="แผนภูมิ">แผนภูมิแท่งและวงกลม</option>
+          <option value="ภาพถ่าย">ภาพถ่าย</option>
+          <option value="ละเอียด">ภาพที่มีรายละเอียดมาก</option>
+        </select>
+      </label>
+      <label>รูปแบบ
+        <select id="t-mode"><option value="อัตโนมัติ">อัตโนมัติ (คงเส้น พื้นที่ใหญ่เป็นเส้นขอบ)</option><option value="เส้น">เฉพาะเส้นขอบ</option><option value="พื้นที่">พื้นที่</option></select>
+      </label>
+      <label>ลายของพื้นที่ (รูปแบบพื้นที่)
+        <select id="t-fill"><option value="ทึบ">ทึบ</option><option value="ห่าง">จุดห่าง</option><option value="ทแยง">ลายทแยง</option></select>
+      </label>
+      <label>ความเข้ม (ว่าง = เลือกจากภาพ) <input id="t-threshold" type="number" min="1" max="254"></label>
+      <label class="check"><input id="t-invert" type="checkbox"> กลับสี (เส้นสีอ่อนบนพื้นเข้ม)</label>
+      <label>เพิ่มความหนาเส้น (จุด) <input id="t-thicken" type="number" min="0" max="5" value="0"></label>
+      <label>ลบกลุ่มจุดเล็กกว่า (จุด) <input id="t-speck" type="number" min="0" max="50" value="2"></label>
+      <label>ความกว้าง (ช่อง) <input id="t-cells" type="number" min="2" max="100" value="30"></label>
+      <label>ความสูงไม่เกิน (บรรทัด) <input id="t-lines" type="number" min="1" max="60" value="20"></label>
+      <label>ชื่อภาพ (คำอธิบาย) <input id="t-caption" type="text"></label>
+      <label>ตำแหน่งคำอธิบาย <select id="t-cappos"><option value="บน">เหนือภาพ</option><option value="ล่าง">ใต้ภาพ</option></select></label>
+      <fieldset>
+        <legend>ป้ายอักษรเบรลล์บนภาพ</legend>
+        <p class="muted" id="t-label-hint">ระบุคอลัมน์ (ช่อง) และบรรทัดนับจากมุมซ้ายบนของภาพ เริ่มที่ 1 หรือคลิกบนภาพตัวอย่างเพื่อเลือกตำแหน่ง รอบป้ายเว้นว่างหนึ่งช่องให้อ่านแยกจากภาพ</p>
+        <label>ข้อความป้าย <input id="t-label-text" type="text" aria-describedby="t-label-hint"></label>
+        <label>คอลัมน์ <input id="t-label-col" type="number" min="1" max="200" value="1"></label>
+        <label>บรรทัด <input id="t-label-row" type="number" min="1" max="200" value="1"></label>
+        <div class="buttons inline">
+          <button type="button" id="t-label-add">เพิ่มป้าย</button>
+          <button type="button" id="t-label-del">เอาป้ายที่เลือกออก</button>
+        </div>
+        <label>ป้ายบนภาพ <select id="t-labels" multiple size="4"></select></label>
+      </fieldset>
+      <div class="buttons">
+        <button type="button" id="t-preview">ดูผล</button>
+      </div>
+      <p id="t-result" role="status" aria-live="polite"></p>
+      <div class="tactile-view">
+        <img id="t-image" alt="ภาพตัวอย่างจุดนูน" hidden>
+        <pre id="t-cells-view" class="braille" aria-label="ภาพนูนเป็นอักษรเบรลล์"></pre>
+      </div>
+      <label>เครื่องหมายสำหรับวางในเอกสาร <input id="t-marker" type="text" readonly></label>
+      <div class="buttons">
+        <button type="button" id="t-copy" disabled>คัดลอกเครื่องหมาย</button>
+        <button type="button" id="t-brf" disabled>บันทึก BRF…</button>
+        <button type="button" id="t-print" disabled>พิมพ์ภาพนูน</button>
+        <button type="button" id="t-hires" disabled>พิมพ์ความละเอียดสูง</button>
+        <button type="button" id="t-test">พิมพ์หน้าทดสอบ</button>
+        <button type="button" id="t-word-use" hidden>ใช้เป็นภาพนูนในเอกสาร</button>
+        <button type="button" id="t-word-describe" hidden>ใช้คำอธิบายแทนภาพนูน</button>
+        <button type="button" id="t-word-reset" hidden>ใช้ตามการตั้งค่า</button>
+        <button value="close">ปิด</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- paragraph format (F4) -->
+  <dialog id="format-dialog" aria-labelledby="format-title">
+    <form method="dialog" id="format-form">
+      <h2 id="format-title">รูปแบบย่อหน้า</h2>
+      <p id="f-text"></p>
+      <p id="f-now" class="muted"></p>
+      <fieldset><legend>จัดย่อหน้านี้เป็น</legend><div id="f-choices"></div></fieldset>
+      <p class="muted">ไม่แก้ไฟล์ต้นฉบับ จำไว้ในไฟล์ข้างต้นฉบับ (.tbs-format.json)</p>
+      <div class="buttons">
+        <button value="ok" id="f-ok">ตกลง</button>
+        <button value="cancel" formnovalidate>ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- problem and suggestion reports -->
+  <dialog id="report-dialog" aria-labelledby="report-title">
+    <form method="dialog" id="report-form">
+      <h2 id="report-title">แจ้งปัญหาหรือข้อเสนอแนะ</h2>
+      <label>เรื่อง
+        <select id="r-kind">
+          <option value="translation">แปลเป็นอักษรเบรลล์ผิด</option>
+          <option value="back">แปลกลับเป็นตัวพิมพ์ผิด</option>
+          <option value="suggestion">ข้อเสนอแนะ</option>
+          <option value="problem">ปัญหาการใช้งาน</option>
+        </select>
+      </label>
+      <label>ชุดกฎ <select id="r-rules"></select></label>
+      <div id="r-word">
+        <label>คำหรือข้อความที่แปลผิด <input id="r-text" type="text" autocomplete="off"></label>
+        <p id="r-got" class="braille-line" aria-live="polite"></p>
+        <label>ข้อความรอบคำนั้น (ถ้าในประโยคแปลต่างจากคำเดี่ยว) <input id="r-context" type="text" autocomplete="off"></label>
+        <fieldset>
+          <legend>อักษรเบรลล์ที่ถูกต้อง</legend>
+          <label>พิมพ์แบบเครื่องพิมพ์เบรลล์: กด F D S J K L พร้อมกัน (จุด 1 2 3 4 5 6), A และ ; คือจุด 7 และ 8, เว้นวรรคคือช่องว่าง, Backspace ลบ
+            <input id="r-perkins" type="text" class="braille" autocomplete="off" spellcheck="false" aria-describedby="r-perkins-said">
+          </label>
+          <p id="r-perkins-said" class="muted" aria-live="assertive"></p>
+          <label>หรือพิมพ์เลขจุด เช่น 1245-3 0 16 (0 คือช่องว่าง) <input id="r-dots" type="text" autocomplete="off" spellcheck="false"></label>
+        </fieldset>
+        <label>คำที่ถูกต้องเป็นตัวพิมพ์ (ถ้ามี) <input id="r-correct" type="text" autocomplete="off"></label>
+      </div>
+      <label>รายละเอียด <textarea id="r-comment" rows="4"></textarea></label>
+      <label>ชื่อ อีเมล หรือเบอร์โทรสำหรับติดต่อกลับ (ไม่บังคับ) <input id="r-contact" type="text"></label>
+      <p class="muted">ส่งไปที่ 9peera@gmail.com หรือ GitHub พร้อมการตั้งค่าและรุ่นโปรแกรม ไม่ส่งชื่อเครื่องพิมพ์หรือรหัสใดๆ</p>
+      <div class="buttons">
+        <button type="button" id="r-mail">ส่งทางอีเมล</button>
+        <button type="button" id="r-gmail">ส่งทาง Gmail</button>
+        <button type="button" id="r-github">ส่งทาง GitHub</button>
+        <button type="button" id="r-copy">คัดลอกรายงาน</button>
+        <button value="close">ปิด</button>
+      </div>
+      <p id="r-status" role="status" aria-live="polite"></p>
+      <details><summary>ดูข้อมูลที่จะส่ง</summary><pre id="r-preview" tabindex="0"></pre></details>
+    </form>
+  </dialog>
+</body>
+</html>

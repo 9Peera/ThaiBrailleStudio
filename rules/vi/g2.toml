@@ -1,0 +1,1258 @@
+# Vietnamese braille grade 2: the grade 1 contractions (vi/g1) and the contractions of one-syllable words of
+# Sao Mai Center for the Blind, "Rules and Guidelines for Contracted Vietnamese Braille (Grade 2)"
+# (saomaicenter.org). A word of one cell is written alone; a word of two cells is its tone letter and the cell
+# of the syllable without the tone (bài 56-12). Contractions are used for whole words only.
+# The table gives one cell 2356 for both bằng and gặp; both are kept as the table writes them.
+description = "ภาษาเวียดนาม เกรด 2 (ย่อคำพยางค์เดียว ตาม Sao Mai)"
+include = ["vi/g1"]
+
+[[rule]]
+match = "b\uf8e0iêt"
+braille = "12"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["biết", "12"]]
+
+[[rule]]
+match = "bên"
+braille = "23"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bên", "23"]]
+
+[[rule]]
+match = "b\uf8e1ăng"
+braille = "2356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bằng", "2356"]]
+
+[[rule]]
+match = "b\uf8e1ai"
+braille = "56-12"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bài", "56-12"]]
+
+[[rule]]
+match = "b\uf8e2ao"
+braille = "26-12"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bảo", "26-12"]]
+
+[[rule]]
+match = "b\uf8e3ông"
+braille = "36-12"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bỗng", "36-12"]]
+
+[[rule]]
+match = "b\uf8e2o"
+braille = "26-56"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bỏ", "26-56"]]
+
+[[rule]]
+match = "b\uf8e0ăt"
+braille = "35-12"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bắt", "35-12"]]
+
+[[rule]]
+match = "b\uf8e0ao"
+braille = "35-23"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["báo", "35-23"]]
+
+[[rule]]
+match = "b\uf8e4i"
+braille = "6-12"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bị", "6-12"]]
+
+[[rule]]
+match = "b\uf8e4on"
+braille = "6-23"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["bọn", "6-23"]]
+
+[[rule]]
+match = "c\uf8e2ua"
+braille = "14"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["của", "14"]]
+
+[[rule]]
+match = "c\uf8e0ac"
+braille = "25"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["các", "25"]]
+
+[[rule]]
+match = "con"
+braille = "36"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["con", "36"]]
+
+[[rule]]
+match = "c\uf8e1ung"
+braille = "56-14"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cùng", "56-14"]]
+
+[[rule]]
+match = "c\uf8e2a"
+braille = "26-14"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cả", "26-14"]]
+
+[[rule]]
+match = "c\uf8e2ưa"
+braille = "26-25"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cửa", "26-25"]]
+
+[[rule]]
+match = "c\uf8e4uôc"
+braille = "6-14"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cuộc", "6-14"]]
+
+[[rule]]
+match = "c\uf8e1on"
+braille = "56-25"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["còn", "56-25"]]
+
+[[rule]]
+match = "c\uf8e1ang"
+braille = "56-36"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["càng", "56-36"]]
+
+[[rule]]
+match = "c\uf8e3ung"
+braille = "36-14"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cũng", "36-14"]]
+
+[[rule]]
+match = "c\uf8e3u"
+braille = "36-25"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cũ", "36-25"]]
+
+[[rule]]
+match = "c\uf8e0o"
+braille = "35-14"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["có", "35-14"]]
+
+[[rule]]
+match = "c\uf8e0ai"
+braille = "35-25"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cái", "35-25"]]
+
+[[rule]]
+match = "c\uf8e0ư"
+braille = "35-36"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cứ", "35-36"]]
+
+[[rule]]
+match = "c\uf8e4ông"
+braille = "6-25"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cộng", "6-25"]]
+
+[[rule]]
+match = "cho"
+braille = "146"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["cho", "146"]]
+
+[[rule]]
+match = "ch\uf8e3ô"
+braille = "36-146"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["chỗ", "36-146"]]
+
+[[rule]]
+match = "ch\uf8e1ơ"
+braille = "56-146"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["chờ", "56-146"]]
+
+[[rule]]
+match = "ch\uf8e2i"
+braille = "26-146"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["chỉ", "26-146"]]
+
+[[rule]]
+match = "ch\uf8e4i"
+braille = "6-146"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["chị", "6-146"]]
+
+[[rule]]
+match = "ch\uf8e0ung"
+braille = "35-146"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["chúng", "35-146"]]
+
+[[rule]]
+match = "do"
+braille = "145"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["do", "145"]]
+
+[[rule]]
+match = "da"
+braille = "256"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["da", "256"]]
+
+[[rule]]
+match = "d\uf8e1ai"
+braille = "56-145"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dài", "56-145"]]
+
+[[rule]]
+match = "d\uf8e1âu"
+braille = "56-256"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dầu", "56-256"]]
+
+[[rule]]
+match = "d\uf8e0ep"
+braille = "35-145"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dép", "35-145"]]
+
+[[rule]]
+match = "d\uf8e0ôc"
+braille = "35-256"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dốc", "35-256"]]
+
+[[rule]]
+match = "d\uf8e2eo"
+braille = "26-145"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dẻo", "26-145"]]
+
+[[rule]]
+match = "d\uf8e2ơ"
+braille = "26-256"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dở", "26-256"]]
+
+[[rule]]
+match = "d\uf8e4on"
+braille = "6-145"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dọn", "6-145"]]
+
+[[rule]]
+match = "d\uf8e4ang"
+braille = "6-256"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dạng", "6-256"]]
+
+[[rule]]
+match = "d\uf8e3ân"
+braille = "36-145"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["dẫn", "36-145"]]
+
+[[rule]]
+match = "d\uf8e3iên"
+braille = "36-256"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["diễn", "36-256"]]
+
+[[rule]]
+match = "đi"
+braille = "2346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["đi", "2346"]]
+
+[[rule]]
+match = "đ\uf8e1âu"
+braille = "56-2346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["đầu", "56-2346"]]
+
+[[rule]]
+match = "đ\uf8e0ên"
+braille = "35-2346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["đến", "35-2346"]]
+
+[[rule]]
+match = "đ\uf8e4ươc"
+braille = "6-2346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["được", "6-2346"]]
+
+[[rule]]
+match = "đ\uf8e3a"
+braille = "36-2346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["đã", "36-2346"]]
+
+[[rule]]
+match = "g\uf8e1ân"
+braille = "1245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gần", "1245"]]
+
+[[rule]]
+match = "g\uf8e4ăp"
+braille = "2356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gặp", "2356"]]
+
+[[rule]]
+match = "g\uf8e4oi"
+braille = "6-1245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gọi", "6-1245"]]
+
+[[rule]]
+match = "g\uf8e4on"
+braille = "6-2356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gọn", "6-2356"]]
+
+[[rule]]
+match = "g\uf8e0op"
+braille = "35-1245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["góp", "35-1245"]]
+
+[[rule]]
+match = "g\uf8e0oi"
+braille = "35-2356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gói", "35-2356"]]
+
+[[rule]]
+match = "g\uf8e3a"
+braille = "36-1245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gã", "36-1245"]]
+
+[[rule]]
+match = "g\uf8e3o"
+braille = "56-2356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gõ", "56-2356"]]
+
+[[rule]]
+match = "hơn"
+braille = "125"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hơn", "125"]]
+
+[[rule]]
+match = "hay"
+braille = "236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hay", "236"]]
+
+[[rule]]
+match = "h\uf8e1ang"
+braille = "56-125"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hàng", "56-125"]]
+
+[[rule]]
+match = "h\uf8e1ôi"
+braille = "56-236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hồi", "56-236"]]
+
+[[rule]]
+match = "h\uf8e2oi"
+braille = "26-125"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hỏi", "26-125"]]
+
+[[rule]]
+match = "h\uf8e2iêu"
+braille = "26-236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hiểu", "26-236"]]
+
+[[rule]]
+match = "h\uf8e3ay"
+braille = "36-125"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hãy", "36-125"]]
+
+[[rule]]
+match = "h\uf8e3ang"
+braille = "36-236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hãng", "36-236"]]
+
+[[rule]]
+match = "h\uf8e0êt"
+braille = "35-125"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hết", "35-125"]]
+
+[[rule]]
+match = "h\uf8e0ương"
+braille = "35-236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["hướng", "35-236"]]
+
+[[rule]]
+match = "h\uf8e4o"
+braille = "6-125"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["họ", "6-125"]]
+
+[[rule]]
+match = "h\uf8e4oc"
+braille = "6-236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["học", "6-236"]]
+
+[[rule]]
+match = "g\uf8e1i"
+braille = "245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gì", "245"]]
+
+[[rule]]
+match = "gi\uf8e3ưa"
+braille = "356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["giữa", "356"]]
+
+[[rule]]
+match = "gi\uf8e0up"
+braille = "35-245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["giúp", "35-245"]]
+
+[[rule]]
+match = "gi\uf8e0o"
+braille = "35-356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["gió", "35-356"]]
+
+[[rule]]
+match = "gi\uf8e1ơ"
+braille = "56-245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["giờ", "56-245"]]
+
+[[rule]]
+match = "gi\uf8e1a"
+braille = "56-356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["già", "56-356"]]
+
+[[rule]]
+match = "gi\uf8e3ư"
+braille = "36-245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["giữ", "36-245"]]
+
+[[rule]]
+match = "gi\uf8e3a"
+braille = "36-356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["giã", "36-356"]]
+
+[[rule]]
+match = "gi\uf8e4ong"
+braille = "6-245"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["giọng", "6-245"]]
+
+[[rule]]
+match = "kia"
+braille = "13"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["kia", "13"]]
+
+[[rule]]
+match = "k\uf8e2ê"
+braille = "26-13"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["kể", "26-13"]]
+
+[[rule]]
+match = "k\uf8e2iêm"
+braille = "26-46"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["kiểm", "26-46"]]
+
+[[rule]]
+match = "k\uf8e0eo"
+braille = "35-13"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["kéo", "35-13"]]
+
+[[rule]]
+match = "k\uf8e0êt"
+braille = "35-46"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["kết", "35-46"]]
+
+[[rule]]
+match = "k\uf8e4iên"
+braille = "6-13"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["kiện", "6-13"]]
+
+[[rule]]
+match = "khi"
+braille = "12356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["khi", "12356"]]
+
+[[rule]]
+match = "không"
+braille = "135"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["không", "135"]]
+
+[[rule]]
+match = "kh\uf8e0ăp"
+braille = "35-12356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["khắp", "35-12356"]]
+
+[[rule]]
+match = "kh\uf8e2oi"
+braille = "26-12356"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["khỏi", "26-12356"]]
+
+[[rule]]
+match = "l\uf8e1a"
+braille = "123"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["là", "123"]]
+
+[[rule]]
+match = "l\uf8e1am"
+braille = "56-123"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["làm", "56-123"]]
+
+[[rule]]
+match = "l\uf8e1ân"
+braille = "56-456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lần", "56-456"]]
+
+[[rule]]
+match = "l\uf8e2ưa"
+braille = "26-123"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lửa", "26-123"]]
+
+[[rule]]
+match = "l\uf8e2e"
+braille = "26-456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lẻ", "26-456"]]
+
+[[rule]]
+match = "l\uf8e3ân"
+braille = "36-123"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lẫn", "36-123"]]
+
+[[rule]]
+match = "l\uf8e3âm"
+braille = "36-456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lẫm", "36-456"]]
+
+[[rule]]
+match = "l\uf8e0uc"
+braille = "35-123"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lúc", "35-123"]]
+
+[[rule]]
+match = "l\uf8e0ơn"
+braille = "35-456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lớn", "35-456"]]
+
+[[rule]]
+match = "l\uf8e4ai"
+braille = "6-123"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["lại", "6-123"]]
+
+[[rule]]
+match = "l\uf8e4oai"
+braille = "6-456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["loại", "6-456"]]
+
+[[rule]]
+match = "m\uf8e1a"
+braille = "134"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["mà", "134"]]
+
+[[rule]]
+match = "m\uf8e1inh"
+braille = "56-134"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["mình", "56-134"]]
+
+[[rule]]
+match = "m\uf8e2ơ"
+braille = "26-134"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["mở", "26-134"]]
+
+[[rule]]
+match = "m\uf8e3ôi"
+braille = "36-134"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["mỗi", "36-134"]]
+
+[[rule]]
+match = "m\uf8e0uôn"
+braille = "35-134"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["muốn", "35-134"]]
+
+[[rule]]
+match = "m\uf8e4ăt"
+braille = "6-134"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["mặt", "6-134"]]
+
+[[rule]]
+match = "m\uf8e4ôt"
+braille = "24"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["một", "24"]]
+
+[[rule]]
+match = "nên"
+braille = "1345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nên", "1345"]]
+
+[[rule]]
+match = "n\uf8e1ay"
+braille = "56-1345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["này", "56-1345"]]
+
+[[rule]]
+match = "n\uf8e2ôi"
+braille = "26-1345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nổi", "26-1345"]]
+
+[[rule]]
+match = "n\uf8e3ưa"
+braille = "36-1345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nữa", "36-1345"]]
+
+[[rule]]
+match = "n\uf8e0êu"
+braille = "35-1345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nếu", "35-1345"]]
+
+[[rule]]
+match = "n\uf8e4ôi"
+braille = "6-1345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nội", "6-1345"]]
+
+[[rule]]
+match = "ng\uf8e1ươi"
+braille = "346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["người", "346"]]
+
+[[rule]]
+match = "ng\uf8e1ay"
+braille = "56-346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["ngày", "56-346"]]
+
+[[rule]]
+match = "ng\uf8e2u"
+braille = "26-346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["ngủ", "26-346"]]
+
+[[rule]]
+match = "ngh\uf8e3i"
+braille = "36-346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nghĩ", "36-346"]]
+
+[[rule]]
+match = "ng\uf8e4on"
+braille = "6-346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["ngọn", "6-346"]]
+
+[[rule]]
+match = "nhưng"
+braille = "1246"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nhưng", "1246"]]
+
+[[rule]]
+match = "như"
+braille = "12346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["như", "12346"]]
+
+[[rule]]
+match = "nh\uf8e1iêu"
+braille = "56-1246"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nhiều", "56-1246"]]
+
+[[rule]]
+match = "nh\uf8e2o"
+braille = "26-1246"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nhỏ", "26-1246"]]
+
+[[rule]]
+match = "nh\uf8e3ưng"
+braille = "36-1246"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["những", "36-1246"]]
+
+[[rule]]
+match = "nh\uf8e0ơ"
+braille = "35-1246"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nhớ", "35-1246"]]
+
+[[rule]]
+match = "nh\uf8e4ân"
+braille = "6-1246"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["nhận", "6-1246"]]
+
+[[rule]]
+match = "ph\uf8e2ai"
+braille = "124"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phải", "124"]]
+
+[[rule]]
+match = "ph\uf8e0ia"
+braille = "235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phía", "235"]]
+
+[[rule]]
+match = "ph\uf8e1ân"
+braille = "56-124"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phần", "56-124"]]
+
+[[rule]]
+match = "ph\uf8e1ong"
+braille = "56-235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phòng", "56-235"]]
+
+[[rule]]
+match = "ph\uf8e0ân"
+braille = "35-124"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phấn", "35-124"]]
+
+[[rule]]
+match = "ph\uf8e0an"
+braille = "35-235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phán", "35-235"]]
+
+[[rule]]
+match = "ph\uf8e4am"
+braille = "6-124"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phạm", "6-124"]]
+
+[[rule]]
+match = "ph\uf8e4ân"
+braille = "6-235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["phận", "6-235"]]
+
+[[rule]]
+match = "qu\uf8e0yêt"
+braille = "12345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["quyết", "12345"]]
+
+[[rule]]
+match = "qu\uf8e1yên"
+braille = "56-12345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["quyền", "56-12345"]]
+
+[[rule]]
+match = "qu\uf8e2a"
+braille = "26-12345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["quả", "26-12345"]]
+
+[[rule]]
+match = "qu\uf8e3i"
+braille = "36-12345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["quĩ", "36-12345"]]
+
+[[rule]]
+match = "qu\uf8e0a"
+braille = "35-12345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["quá", "35-12345"]]
+
+[[rule]]
+match = "r\uf8e0ât"
+braille = "1235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["rất", "1235"]]
+
+[[rule]]
+match = "r\uf8e1ôi"
+braille = "56-1235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["rồi", "56-1235"]]
+
+[[rule]]
+match = "r\uf8e3o"
+braille = "36-1235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["rõ", "36-1235"]]
+
+[[rule]]
+match = "r\uf8e0ut"
+braille = "35-1235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["rút", "35-1235"]]
+
+[[rule]]
+match = "r\uf8e4ông"
+braille = "6-1235"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["rộng", "6-1235"]]
+
+[[rule]]
+match = "sau"
+braille = "234"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["sau", "234"]]
+
+[[rule]]
+match = "s\uf8e2ơ"
+braille = "26-234"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["sở", "26-234"]]
+
+[[rule]]
+match = "s\uf8e3e"
+braille = "36-234"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["sẽ", "36-234"]]
+
+[[rule]]
+match = "s\uf8e0ang"
+braille = "35-234"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["sáng", "35-234"]]
+
+[[rule]]
+match = "s\uf8e4ư"
+braille = "6-234"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["sự", "6-234"]]
+
+[[rule]]
+match = "tôi"
+braille = "2345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["tôi", "2345"]]
+
+[[rule]]
+match = "t\uf8e1ư"
+braille = "56-2345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["từ", "56-2345"]]
+
+[[rule]]
+match = "t\uf8e2inh"
+braille = "26-2345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["tỉnh", "26-2345"]]
+
+[[rule]]
+match = "t\uf8e0iêng"
+braille = "35-2345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["tiếng", "35-2345"]]
+
+[[rule]]
+match = "t\uf8e4ai"
+braille = "6-2345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["tại", "6-2345"]]
+
+[[rule]]
+match = "th\uf8e1i"
+braille = "2456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["thì", "2456"]]
+
+[[rule]]
+match = "th\uf8e2ăng"
+braille = "26-2456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["thẳng", "26-2456"]]
+
+[[rule]]
+match = "th\uf8e1anh"
+braille = "56-2456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["thành", "56-2456"], ["thành phố", "56-2456-0-124-35-1456"], ["Tôi đi học", "46-2345-0-2346-0-6-236"], ["bàn", "12-56-6"]]
+
+[[rule]]
+match = "th\uf8e0ây"
+braille = "35-2456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["thấy", "35-2456"]]
+
+[[rule]]
+match = "th\uf8e4ât"
+braille = "6-2456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["thật", "6-2456"]]
+
+[[rule]]
+match = "v\uf8e1a"
+braille = "1236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["và", "1236"]]
+
+[[rule]]
+match = "v\uf8e1ê"
+braille = "56-1236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["về", "56-1236"]]
+
+[[rule]]
+match = "v\uf8e1ao"
+braille = "3456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["vào", "3456"]]
+
+[[rule]]
+match = "v\uf8e2e"
+braille = "26-1236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["vẻ", "26-1236"]]
+
+[[rule]]
+match = "v\uf8e3ân"
+braille = "36-1236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["vẫn", "36-1236"]]
+
+[[rule]]
+match = "v\uf8e0ơi"
+braille = "35-1236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["với", "35-1236"]]
+
+[[rule]]
+match = "v\uf8e4iêc"
+braille = "6-1236"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["việc", "6-1236"]]
+
+[[rule]]
+match = "xin"
+braille = "1456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["xin", "1456"]]
+
+[[rule]]
+match = "x\uf8e0uông"
+braille = "35-1346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["xuống", "35-1346"]]
+
+[[rule]]
+match = "x\uf8e3a"
+braille = "36-1346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["xã", "36-1346"]]
+
+[[rule]]
+match = "x\uf8e1a"
+braille = "56-1346"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["xà", "56-1346"]]
+
+[[rule]]
+match = "trong"
+braille = "23456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["trong", "23456"]]
+
+[[rule]]
+match = "trên"
+braille = "12456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["trên", "12456"]]
+
+[[rule]]
+match = "tr\uf8e1ơi"
+braille = "56-23456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["trời", "56-23456"]]
+
+[[rule]]
+match = "tr\uf8e2e"
+braille = "26-23456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["trẻ", "26-23456"]]
+
+[[rule]]
+match = "tr\uf8e0ăng"
+braille = "35-23456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["trắng", "35-23456"]]
+
+[[rule]]
+match = "tr\uf8e4ân"
+braille = "6-23456"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["trận", "6-23456"]]
+
+[[rule]]
+match = "anh"
+braille = "156"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["anh", "156"]]
+
+[[rule]]
+match = "\uf8e0ây"
+braille = "16"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["ấy", "16"]]
+
+[[rule]]
+match = "\uf8e8ây"
+braille = "16"
+before = "!{vletter}"
+after = "!{vletter}"
+
+[[rule]]
+match = "\uf8e2ơ"
+braille = "345"
+before = "!{vletter}"
+after = "!{vletter}"
+examples = [["ở", "345"]]
+
+[[rule]]
+match = "\uf8eaơ"
+braille = "345"
+before = "!{vletter}"
+after = "!{vletter}"

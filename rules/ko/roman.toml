@@ -1,0 +1,340 @@
+# Roman letters and Greek letters inside Korean text (한국 점자 규정 2024, 제28–37항): Unified English
+# Braille grade 2 (en/ueb-g2), Greek letters with 46. The word right after the Roman letter sign is written
+# without its wordsign (제37항), and be, enough, his, in, was, were also before the end sign (제37항 붙임) and
+# next to punctuation. ko/std writes the Roman letter sign 356 and the end sign 256 around these.
+description = "ภาษาเกาหลี: อักษรโรมันและกรีกในข้อความเกาหลี (UEB เกรด 2)"
+include = ["en/ueb-g2"]
+
+[classes]
+upper = "A-Z\u0391-\u03a9"
+lower = "a-z\u03b1-\u03c9"
+alpha = "A-Za-z\u0391-\u03a9\u03b1-\u03c9"
+
+[chars]
+"α" = "46-1"
+"Α" = "46-1"
+"β" = "46-12"
+"Β" = "46-12"
+"γ" = "46-1245"
+"Γ" = "46-1245"
+"δ" = "46-145"
+"Δ" = "46-145"
+"ε" = "46-15"
+"Ε" = "46-15"
+"ζ" = "46-1356"
+"Ζ" = "46-1356"
+"η" = "46-156"
+"Η" = "46-156"
+"θ" = "46-1456"
+"Θ" = "46-1456"
+"ι" = "46-24"
+"Ι" = "46-24"
+"κ" = "46-13"
+"Κ" = "46-13"
+"λ" = "46-123"
+"Λ" = "46-123"
+"μ" = "46-134"
+"Μ" = "46-134"
+"ν" = "46-1345"
+"Ν" = "46-1345"
+"ξ" = "46-1346"
+"Ξ" = "46-1346"
+"ο" = "46-135"
+"Ο" = "46-135"
+"π" = "46-1234"
+"Π" = "46-1234"
+"ρ" = "46-1235"
+"Ρ" = "46-1235"
+"σ" = "46-234"
+"Σ" = "46-234"
+"τ" = "46-2345"
+"Τ" = "46-2345"
+"υ" = "46-136"
+"Υ" = "46-136"
+"φ" = "46-124"
+"Φ" = "46-124"
+"χ" = "46-12346"
+"Χ" = "46-12346"
+"ψ" = "46-13456"
+"Ψ" = "46-13456"
+"ω" = "46-2456"
+"Ω" = "46-2456"
+"ς" = "46-234"
+
+[[rule]]
+match = "..."
+braille = "256-256-256"
+examples = [["Umm ...", "6-136-134-134-0-256-256-256"]]
+
+[[rule]]
+match = "but"
+braille = "12-136-2345"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "can"
+braille = "14-1-1345"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "do"
+braille = "145-135"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "every"
+braille = "5-15-13456"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "from"
+braille = "124-1235-135-134"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "go"
+braille = "1245-135"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "have"
+braille = "125-1-1236-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "just"
+braille = "245-136-34"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "knowledge"
+braille = "5-13-123-1246-1245-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "like"
+braille = "123-24-13-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "more"
+braille = "134-135-1235-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "not"
+braille = "1345-135-2345"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "people"
+braille = "1234-15-135-1234-123-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "quite"
+braille = "12345-136-24-2345-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "rather"
+braille = "1235-1-2346-1235"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "so"
+braille = "234-135"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "that"
+braille = "1456-1-2345"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "us"
+braille = "136-234"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "very"
+braille = "1236-12456-13456"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "will"
+braille = "2456-24-123-123"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "it"
+braille = "24-2345"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "you"
+braille = "13456-1256"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "as"
+braille = "1-234"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "be"
+braille = "12-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "enough"
+braille = "26-1256-126"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "his"
+braille = "125-24-234"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "in"
+braille = "24-1345"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "was"
+braille = "2456-1-234"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "were"
+braille = "2456-12456-15"
+before = "^"
+after = "!{alpha}"
+
+[[rule]]
+match = "be"
+braille = "12-15"
+before = "!{alpha}"
+after = "$"
+
+[[rule]]
+match = "be"
+braille = "12-15"
+before = "!{alpha}"
+after = "{endpunct}"
+
+[[rule]]
+match = "enough"
+braille = "26-1256-126"
+before = "!{alpha}"
+after = "$"
+
+[[rule]]
+match = "enough"
+braille = "26-1256-126"
+before = "!{alpha}"
+after = "{endpunct}"
+
+[[rule]]
+match = "his"
+braille = "125-24-234"
+before = "!{alpha}"
+after = "$"
+
+[[rule]]
+match = "his"
+braille = "125-24-234"
+before = "!{alpha}"
+after = "{endpunct}"
+
+[[rule]]
+match = "in"
+braille = "24-1345"
+before = "!{alpha}"
+after = "$"
+
+[[rule]]
+match = "in"
+braille = "24-1345"
+before = "!{alpha}"
+after = "{endpunct}"
+
+[[rule]]
+match = "was"
+braille = "2456-1-234"
+before = "!{alpha}"
+after = "$"
+
+[[rule]]
+match = "was"
+braille = "2456-1-234"
+before = "!{alpha}"
+after = "{endpunct}"
+
+[[rule]]
+match = "were"
+braille = "2456-12456-15"
+before = "!{alpha}"
+after = "$"
+
+[[rule]]
+match = "were"
+braille = "2456-12456-15"
+before = "!{alpha}"
+after = "{endpunct}"
+
+[[rule]]
+match = "can"
+braille = "14-1-1345"
+before = "^"
+after = "!{alpha}"
+examples = [["Can you help me?", "6-14-1-1345-0-13456-0-125-15-123-1234-0-134-15-236"], ["be, his, was, were", "12-15-2-0-125-24-234-2-0-2456-1-234-2-0-2456-12456-15"]]
+
+# a single letter joined by a hyphen (U-도서관, D-100) takes no grade 1 indicator (제33항, 제35항)
+[[rule]]
+match = "({alpha})"
+braille = "$1"
+before = "^"
+after = "$"
+[[rule]]
+match = "({alpha})"
+braille = "$1"
+before = "^"
+after = "-"
+
+# an abbreviation in capitals (KTX, WHO, SNS) is spelled letter by letter, without groupsigns
+[[rule]]
+match = "({upper}{upper}{upper}?{upper}?)"
+braille = "$1@ko/letters"
+before = "!{alpha}"
+after = "!{alpha}"
+examples = [["WHO", "6-6-2456-125-135"], ["KTX", "6-6-13-2345-1346"]]

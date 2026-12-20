@@ -1,0 +1,5 @@
+description = "คณิตศาสตร์ Nemeth (ทั้งข้อความเป็นนิพจน์คณิตศาสตร์; คำไทยเขียนด้วยอักษรเบรลล์ไทยระดับ 1)"
+include = ["th/g1", "math/nemeth-data"]
+
+[math]
+whole = true

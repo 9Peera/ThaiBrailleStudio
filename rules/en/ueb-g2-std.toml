@@ -1,0 +1,50 @@
+# UEB grade 2 as the 2559 manual writes it (บทที่ 4), where it differs from version 0.3.0.
+description = "อังกฤษ UEB ระดับ 2 ตามคู่มือมาตรฐาน พ.ศ. 2559"
+
+[classes]
+# lower punctuation cells (. , ; : ! ? ” and quotes): a lower wordsign may not touch them (UEB 10.5)
+lowerpunct = ".,;:!?”\""
+digit = "0-9"
+
+# be were his was enough: spelled out when they touch lower punctuation
+# (คู่มือ: Let it be. → ,let x be4 · The way we were. → ,! way we w]e4 · Is he big enough? → ,is he big 5\<8)
+[[rule]]
+match = "be"
+braille = "12-15"
+before = "|"
+after = "{lowerpunct}"
+
+[[rule]]
+match = "were"
+braille = "2456-12456-15"
+before = "|"
+after = "{lowerpunct}"
+
+[[rule]]
+match = "his"
+braille = "125-35-234"
+before = "|"
+after = "{lowerpunct}"
+
+[[rule]]
+match = "was"
+braille = "2456-1-234"
+before = "|"
+after = "{lowerpunct}"
+
+[[rule]]
+match = "enough"
+braille = "26-1256-126"
+before = "|"
+after = "{lowerpunct}"
+
+# letters right after a number are not contracted (คู่มือ: The 1st of March → ,! #ast ( ,m>*)
+[[rule]]
+match = "st"
+braille = "234-2345"
+before = "{digit}"
+
+[[rule]]
+match = "th"
+braille = "2345-125"
+before = "{digit}"

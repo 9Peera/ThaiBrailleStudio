@@ -1,0 +1,87 @@
+description = "อักษรเบรลล์คอมพิวเตอร์ (computer braille) อักขระละ 1 เซลล์"
+include = ["th/chars", "th/symbols", "en/comp-chars"]
+exceptions = ["en/comp-words"]
+
+[capitals]
+letter = "456"
+word = "456-345"
+word_end = "456-126"
+upper = "upper"
+lower = "lower"
+
+[classes]
+ws = " \t"
+sp = " \t"
+
+[chars]
+"\\" = "1256"
+# เลขไทยไม่มีเครื่องหมายตัวเลข
+"๐" = "245"
+"๑" = "1"
+"๒" = "12"
+"๓" = "14"
+"๔" = "145"
+"๕" = "15"
+"๖" = "124"
+"๗" = "1245"
+"๘" = "125"
+"๙" = "24"
+
+# ตัวเลขในอักษรเบรลล์คอมพิวเตอร์ไม่มีเครื่องหมายตัวเลข ยกเว้นเลขหลักเดียวที่อยู่ลำพัง
+[[rule]]
+match = "({digit}+)"
+braille = "$1"
+examples = [["123", "2-23-25"]]
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "^"
+after = "$"
+examples = [["1", "456-2"]]
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "^"
+after = "{sp}"
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "{sp}"
+after = "$"
+
+[[rule]]
+match = "({digit})"
+braille = "456 $1"
+before = "{sp}"
+after = "{sp}"
+
+
+# ขีดที่มีช่องว่าง (หรือขอบข้อความ) ทั้งสองข้าง
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "^"
+after = "$"
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "^"
+after = "{sp}"
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "{sp}"
+after = "$"
+
+[[rule]]
+match = "-"
+braille = "456-36"
+before = "{sp}"
+after = "{sp}"
+

@@ -1,0 +1,5 @@
+/target
+*.swp
+__pycache__/
+/dist
+/msi-in

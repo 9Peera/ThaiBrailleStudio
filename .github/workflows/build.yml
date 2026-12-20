@@ -1,0 +1,166 @@
+name: build
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+  # a published release gets the installer, its checksum and the NVDA add-on (docs/update.md)
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries for the main program (Tauri)
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --release --workspace --features tbs/builtin-rules
+      - name: Main program
+        run: cargo build --release -p thai-braille-studio
+      - name: NVDA add-on, tests and package
+        run: |
+          python3 nvda-addon/tests/test_logic.py -v
+          python3 nvda-addon/build_addon.py --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThaiBrailleStudio-nvda-addon
+          path: dist/*.nvda-addon
+          retention-days: 7
+      - name: Release, the NVDA add-on
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=$(ls dist/*.nvda-addon | head -1)
+          cp "$f" "dist/ThaiBrailleStudio-${GITHUB_REF_NAME#v}.nvda-addon"
+          gh release upload "$GITHUB_REF_NAME" "dist/ThaiBrailleStudio-${GITHUB_REF_NAME#v}.nvda-addon" --clobber -R "$GITHUB_REPOSITORY"
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add i686-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Engine tests
+        run: cargo test --release -p tbs --features builtin-rules && cargo test --release -p tbs-ocr
+      - name: Word add-in, 64-bit Office
+        run: cargo build --release -p tbs-word
+      - name: Word add-in, COM tests (class factory, ribbon, callbacks)
+        run: cargo test --release -p tbs-word
+      - name: Word add-in, registration for the current user
+        shell: pwsh
+        run: |
+          $dll = (Resolve-Path target/release/thai_braille_studio_word.dll).Path
+          $p = Start-Process regsvr32 -ArgumentList "/s", "`"$dll`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "regsvr32 failed: $($p.ExitCode)" }
+          $clsid = "{29952406-ACBF-4137-B2B7-BCF2DF499865}"
+          $server = (Get-ItemProperty "HKCU:\Software\Classes\CLSID\$clsid\InprocServer32")."(default)"
+          if ($server -ne $dll) { throw "InprocServer32 is '$server'" }
+          $addin = Get-ItemProperty "HKCU:\Software\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1"
+          if ($addin.LoadBehavior -ne 3) { throw "LoadBehavior is $($addin.LoadBehavior)" }
+          "registered: $server, LoadBehavior $($addin.LoadBehavior), $($addin.FriendlyName)"
+          $p = Start-Process regsvr32 -ArgumentList "/s", "/u", "`"$dll`"" -Wait -PassThru
+          if (Test-Path "HKCU:\Software\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1") { throw "not unregistered" }
+          "unregistered"
+      - name: Word add-in, 32-bit Office
+        run: cargo build --release -p tbs-word --target i686-pc-windows-msvc
+      - name: Notepad++ plugin, tests, 64-bit and 32-bit Notepad++
+        run: cargo test --release -p tbs-npp && cargo build --release -p tbs-npp && cargo build --release -p tbs-npp --target i686-pc-windows-msvc
+      - name: Notepad++ plugin, exports
+        shell: pwsh
+        run: |
+          $dump = & "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find **\Hostx64\x64\dumpbin.exe | Select-Object -First 1)" /exports target/release/ThaiBrailleStudio.dll
+          foreach ($f in "setInfo", "getName", "getFuncsArray", "beNotified", "messageProc", "isUnicode") { if (-not ($dump -match "\b$f\b")) { throw "missing export $f" } }
+          "exports ok"
+      - name: Main program
+        run: cargo build --release -p thai-braille-studio
+      - name: Command line
+        run: cargo build --release -p tbs-cli
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target/release/thai-braille-studio.exe dist/
+          Copy-Item target/release/tbs.exe dist/
+          Copy-Item target/release/thai_braille_studio_word.dll dist/thai_braille_studio_word-x64.dll
+          Copy-Item target/i686-pc-windows-msvc/release/thai_braille_studio_word.dll dist/thai_braille_studio_word-x86.dll
+          New-Item -ItemType Directory dist/notepad++/x64/ThaiBrailleStudio, dist/notepad++/x86/ThaiBrailleStudio | Out-Null
+          Copy-Item target/release/ThaiBrailleStudio.dll dist/notepad++/x64/ThaiBrailleStudio/
+          Copy-Item target/i686-pc-windows-msvc/release/ThaiBrailleStudio.dll dist/notepad++/x86/ThaiBrailleStudio/
+          # what the installer's fragment takes (apps/studio/wix/extras.wxs)
+          $m = New-Item -ItemType Directory msi-in
+          New-Item -ItemType Directory msi-in/word/x64, msi-in/word/x86, msi-in/notepad++/x64, msi-in/notepad++/x86 | Out-Null
+          Copy-Item target/release/tbs.exe msi-in/
+          Copy-Item target/release/thai_braille_studio_word.dll msi-in/word/x64/
+          Copy-Item target/i686-pc-windows-msvc/release/thai_braille_studio_word.dll msi-in/word/x86/
+          Copy-Item target/release/ThaiBrailleStudio.dll msi-in/notepad++/x64/
+          Copy-Item target/i686-pc-windows-msvc/release/ThaiBrailleStudio.dll msi-in/notepad++/x86/
+          python nvda-addon/build_addon.py --out nvda-dist
+          Copy-Item (Get-ChildItem nvda-dist/*.nvda-addon | Select-Object -First 1).FullName msi-in/ThaiBrailleStudio.nvda-addon
+      - name: Installer (MSI)
+        shell: pwsh
+        working-directory: apps/studio
+        run: |
+          npx --yes @tauri-apps/cli@2 build --bundles msi
+          $msi = Get-ChildItem ../../target/release/bundle/msi/*.msi | Select-Object -First 1
+          $version = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          $name = "ThaiBrailleStudio-$version-x64.msi"
+          Copy-Item $msi.FullName "../../dist/$name"
+          $hash = (Get-FileHash "../../dist/$name" -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD/../../dist/$name.sha256", "$hash  $name`n")
+          "built $name ($([math]::Round((Get-Item "../../dist/$name").Length / 1MB, 1)) MB) $hash"
+      - name: Installer, install, check and remove
+        shell: pwsh
+        run: |
+          choco install notepadplusplus -y --no-progress | Out-Null
+          $msi = (Get-ChildItem dist/*.msi | Select-Object -First 1).FullName
+          $p = Start-Process msiexec -ArgumentList "/i", "`"$msi`"", "/qn", "/l*v", "install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "install failed: $($p.ExitCode)" }
+          $dir = (Get-ItemProperty "HKLM:\Software\ThaiBrailleStudio").InstallDir
+          $dir32 = (Get-ItemProperty "HKLM:\Software\WOW6432Node\ThaiBrailleStudio").InstallDir
+          if (-not $dir -or $dir -ne $dir32) { throw "InstallDir '$dir' / '$dir32'" }
+          foreach ($f in "thai-braille-studio.exe", "tbs.exe", "word\x64\thai_braille_studio_word.dll", "word\x86\thai_braille_studio_word.dll", "ThaiBrailleStudio.nvda-addon") {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "missing $f" }
+          }
+          $clsid = "{29952406-ACBF-4137-B2B7-BCF2DF499865}"
+          $s64 = (Get-ItemProperty "HKLM:\Software\Classes\CLSID\$clsid\InprocServer32")."(default)"
+          $s32 = (Get-ItemProperty "HKLM:\Software\WOW6432Node\Classes\CLSID\$clsid\InprocServer32")."(default)"
+          if ($s64 -notlike "*\word\x64\*" -or $s32 -notlike "*\word\x86\*") { throw "Word add-in servers '$s64' / '$s32'" }
+          foreach ($k in "HKLM:\Software\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1", "HKLM:\Software\WOW6432Node\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1") {
+            if ((Get-ItemProperty $k).LoadBehavior -ne 3) { throw "LoadBehavior at $k" }
+          }
+          $npp = (Get-ItemProperty "HKLM:\SOFTWARE\Notepad++")."(default)"
+          if ($npp -and -not (Test-Path "$npp\plugins\ThaiBrailleStudio\ThaiBrailleStudio.dll")) { throw "Notepad++ plugin not in $npp" }
+          foreach ($e in ".brf", ".pef", ".musicxml", ".tbsbackup") { if (-not (Test-Path "HKLM:\Software\Classes\$e")) { throw "no association for $e" } }
+          $path = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+          if ($path -notlike "*$($dir.TrimEnd('\'))*") { throw "not on PATH" }
+          $out = & (Join-Path $dir "tbs.exe") translate th/g1 ทดสอบ
+          if (-not $out) { throw "tbs.exe gave nothing" }
+          "installed in $dir; Notepad++ plugin in '$npp'; tbs: $out"
+          $p = Start-Process msiexec -ArgumentList "/x", "`"$msi`"", "/qn", "/l*v", "remove.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content remove.log -Tail 60; throw "remove failed: $($p.ExitCode)" }
+          if (Test-Path (Join-Path $dir "thai-braille-studio.exe")) { throw "program left behind" }
+          if (Test-Path "HKLM:\Software\Microsoft\Office\Word\Addins\ThaiBrailleStudio.Word1") { throw "Word add-in left registered" }
+          if ($npp -and (Test-Path "$npp\plugins\ThaiBrailleStudio\ThaiBrailleStudio.dll")) { throw "Notepad++ plugin left behind" }
+          "removed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThaiBrailleStudio-windows
+          path: dist
+          retention-days: 7
+      - name: Release, the installer and its checksum
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content apps/studio/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "the release $env:GITHUB_REF_NAME is not the program's version $version" }
+          gh release upload $env:GITHUB_REF_NAME "dist/ThaiBrailleStudio-$version-x64.msi" "dist/ThaiBrailleStudio-$version-x64.msi.sha256" --clobber -R $env:GITHUB_REPOSITORY

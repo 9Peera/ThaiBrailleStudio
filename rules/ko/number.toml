@@ -1,0 +1,17 @@
+# The digits of a number in Korean braille after its number sign (ko/std): a comma between digits 2 (제41항),
+# the decimal point 256 (제48항).
+description = "ภาษาเกาหลี: ตัวเลข"
+
+[chars]
+"0" = "245"
+"1" = "1"
+"2" = "12"
+"3" = "14"
+"4" = "145"
+"5" = "15"
+"6" = "124"
+"7" = "1245"
+"8" = "125"
+"9" = "24"
+"," = "2"
+"." = "256"

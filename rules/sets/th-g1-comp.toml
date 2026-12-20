@@ -1,0 +1,19 @@
+description = "ไทยเกรด 1 กับ comp"
+include = ["th/g1-rules", "th/chars", "th/symbols", "en/comp-chars", "sets/th-g1-comp-marks", "en/comp", "math/nemeth-data", "music/spans"]
+exceptions = ["th/g1-context", "sets/th-g1-comp-text"]
+
+[classes]
+ws = " \t"
+
+# จุดหลังคำไทยยาวตั้งแต่ 5 ตัวอักษร ตามด้วยช่องว่างหรือท้ายข้อความ (ไทยเกรด 1 และ 2)
+[[rule]]
+match = "."
+braille = "456-256"
+before = "{thai}{thai}{thai}{thai}{thai}"
+after = "$"
+
+[[rule]]
+match = "."
+braille = "456-256"
+before = "{thai}{thai}{thai}{thai}{thai}"
+after = "{ws}"

@@ -1,0 +1,1091 @@
+description = "อักษรเบรลล์ภาษาอังกฤษ EBAE เกรด 2: คำย่อแบบ EBAE (มี to into by com ble dd ation ally ที่ UEB ตัดออก)"
+include = ["th/symbols", "en/ebae-g2-chars", "en/ebae-common"]
+exceptions = ["en/ebae-g2-words"]
+
+# ตัวอักษรที่ใช้ตัดสินว่าคำย่อ "อยู่ลำพัง" (ไม่มีอักษรติดหน้าหลัง)
+[classes]
+alpha = "A-Za-z"
+
+# คำ "อยู่ลำพัง" (UEB 2.6): มีช่องว่าง ขีด หรือขอบข้อความอยู่ติด โดยมีได้เพียงเครื่องหมายเปิดอยู่หน้า
+# หรือเครื่องหมายปิดอยู่หลัง ใช้ในกฎด้วย before = "|" และ after = "|"
+[words]
+lead = "([{“‘\"'"
+trail = ")]}”’\"'.,;:!?"
+space = " \t\n–—-"
+
+# อักษรเดี่ยว b-z ที่อยู่ลำพังใส่ 5-6 (grade 1 indicator) เพราะอ่านเป็นคำย่อได้ ยกเว้น a i o
+[[rule]]
+match = "({alpha})"
+braille = "56 $1"
+before = "|"
+after = "|"
+examples = [["b", "56-12"]]
+
+[[rule]]
+match = "a"
+braille = "1"
+before = "|"
+after = "|"
+note = "a, i, o อยู่ลำพังไม่ต้องใส่ 5-6"
+examples = [["a", "1"]]
+[[rule]]
+match = "i"
+braille = "24"
+before = "|"
+after = "|"
+note = "a, i, o อยู่ลำพังไม่ต้องใส่ 5-6"
+
+[[rule]]
+match = "o"
+braille = "135"
+before = "|"
+after = "|"
+note = "a, i, o อยู่ลำพังไม่ต้องใส่ 5-6"
+
+
+# คำที่ใช้ได้ทุกตำแหน่ง (strong contractions และ groupsigns)
+[[rule]]
+match = "and"
+braille = "12346"
+
+[[rule]]
+match = "for"
+braille = "123456"
+
+[[rule]]
+match = "of"
+braille = "12356"
+
+[[rule]]
+match = "the"
+braille = "2346"
+
+[[rule]]
+match = "with"
+braille = "23456"
+
+[[rule]]
+match = "ch"
+braille = "16"
+
+[[rule]]
+match = "gh"
+braille = "126"
+
+[[rule]]
+match = "sh"
+braille = "146"
+
+[[rule]]
+match = "th"
+braille = "1456"
+
+[[rule]]
+match = "wh"
+braille = "156"
+
+[[rule]]
+match = "ed"
+braille = "1246"
+
+[[rule]]
+match = "er"
+braille = "12456"
+
+[[rule]]
+match = "ou"
+braille = "1256"
+
+[[rule]]
+match = "ow"
+braille = "246"
+
+[[rule]]
+match = "st"
+braille = "34"
+
+[[rule]]
+match = "ar"
+braille = "345"
+
+[[rule]]
+match = "en"
+braille = "26"
+
+[[rule]]
+match = "in"
+braille = "35"
+
+# ใช้กลางคำเท่านั้น
+[[rule]]
+match = "ea"
+braille = "2"
+before = "{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "bb"
+braille = "23"
+before = "{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "cc"
+braille = "25"
+before = "{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "ff"
+braille = "235"
+before = "{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "gg"
+braille = "2356"
+before = "{alpha}"
+after = "{alpha}"
+
+# ใช้ต้นคำเท่านั้น
+[[rule]]
+match = "be"
+braille = "23"
+before = "!{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "con"
+braille = "25"
+before = "!{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "dis"
+braille = "256"
+before = "!{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "ing"
+braille = "346"
+before = "{alpha}"
+
+# initial-letter contractions
+[[rule]]
+match = "day"
+braille = "5-145"
+
+[[rule]]
+match = "ever"
+braille = "5-15"
+
+[[rule]]
+match = "father"
+braille = "5-124"
+
+[[rule]]
+match = "here"
+braille = "5-125"
+
+[[rule]]
+match = "know"
+braille = "5-13"
+
+[[rule]]
+match = "lord"
+braille = "5-123"
+
+[[rule]]
+match = "mother"
+braille = "5-134"
+
+[[rule]]
+match = "name"
+braille = "5-1345"
+
+[[rule]]
+match = "one"
+braille = "5-135"
+
+[[rule]]
+match = "part"
+braille = "5-1234"
+
+[[rule]]
+match = "question"
+braille = "5-12345"
+
+[[rule]]
+match = "right"
+braille = "5-1235"
+
+[[rule]]
+match = "some"
+braille = "5-234"
+
+[[rule]]
+match = "time"
+braille = "5-2345"
+
+[[rule]]
+match = "under"
+braille = "5-136"
+
+[[rule]]
+match = "work"
+braille = "5-2456"
+
+[[rule]]
+match = "young"
+braille = "5-13456"
+
+[[rule]]
+match = "there"
+braille = "5-2346"
+
+[[rule]]
+match = "character"
+braille = "5-16"
+
+[[rule]]
+match = "through"
+braille = "5-1456"
+
+[[rule]]
+match = "where"
+braille = "5-156"
+
+[[rule]]
+match = "ought"
+braille = "5-1256"
+
+[[rule]]
+match = "upon"
+braille = "45-136"
+
+[[rule]]
+match = "word"
+braille = "45-2456"
+
+[[rule]]
+match = "these"
+braille = "45-2346"
+
+[[rule]]
+match = "those"
+braille = "45-1456"
+
+[[rule]]
+match = "whose"
+braille = "45-156"
+
+[[rule]]
+match = "cannot"
+braille = "456-14"
+
+[[rule]]
+match = "had"
+braille = "456-125"
+
+[[rule]]
+match = "many"
+braille = "456-134"
+
+[[rule]]
+match = "spirit"
+braille = "456-234"
+
+[[rule]]
+match = "world"
+braille = "456-2456"
+
+[[rule]]
+match = "their"
+braille = "456-2346"
+
+# final-letter groupsigns: ไม่ใช้ต้นคำ
+[[rule]]
+match = "ound"
+braille = "46-145"
+before = "{alpha}"
+
+[[rule]]
+match = "ance"
+braille = "46-15"
+before = "{alpha}"
+
+[[rule]]
+match = "sion"
+braille = "46-1345"
+before = "{alpha}"
+
+[[rule]]
+match = "less"
+braille = "46-234"
+before = "{alpha}"
+
+[[rule]]
+match = "ount"
+braille = "46-2345"
+before = "{alpha}"
+
+[[rule]]
+match = "ence"
+braille = "56-15"
+before = "{alpha}"
+
+[[rule]]
+match = "ong"
+braille = "56-1245"
+before = "{alpha}"
+
+[[rule]]
+match = "ful"
+braille = "56-123"
+before = "{alpha}"
+
+[[rule]]
+match = "tion"
+braille = "56-1345"
+before = "{alpha}"
+
+[[rule]]
+match = "ness"
+braille = "56-234"
+before = "{alpha}"
+
+[[rule]]
+match = "ment"
+braille = "56-2345"
+before = "{alpha}"
+
+[[rule]]
+match = "ity"
+braille = "56-13456"
+before = "{alpha}"
+
+# wordsigns: เฉพาะเมื่ออยู่ลำพัง
+[[rule]]
+match = "but"
+braille = "12"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "can"
+braille = "14"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "do"
+braille = "145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "every"
+braille = "15"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "from"
+braille = "124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "go"
+braille = "1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "have"
+braille = "125"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "just"
+braille = "245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "knowledge"
+braille = "13"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "like"
+braille = "123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "more"
+braille = "134"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "not"
+braille = "1345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "people"
+braille = "1234"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "quite"
+braille = "12345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "rather"
+braille = "1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "so"
+braille = "234"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "that"
+braille = "2345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "us"
+braille = "136"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "very"
+braille = "1236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "will"
+braille = "2456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "it"
+braille = "1346"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "you"
+braille = "13456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "as"
+braille = "1356"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "child"
+braille = "16"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "shall"
+braille = "146"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "this"
+braille = "1456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "which"
+braille = "156"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "out"
+braille = "1256"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "still"
+braille = "34"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "be"
+braille = "23"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "enough"
+braille = "26"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "were"
+braille = "2356"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "his"
+braille = "236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "was"
+braille = "356"
+before = "|"
+after = "|"
+
+# shortforms: เฉพาะเมื่ออยู่ลำพัง
+[[rule]]
+match = "about"
+braille = "1-12"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "above"
+braille = "1-12-1236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "according"
+braille = "1-14"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "across"
+braille = "1-14-1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "after"
+braille = "1-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "afternoon"
+braille = "1-124-1345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "afterward"
+braille = "1-124-2456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "again"
+braille = "1-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "against"
+braille = "1-1245-34"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "also"
+braille = "1-123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "almost"
+braille = "1-123-134"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "already"
+braille = "1-123-1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "although"
+braille = "1-123-1456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "altogether"
+braille = "1-123-2345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "always"
+braille = "1-123-2456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "because"
+braille = "23-14"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "before"
+braille = "23-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "behind"
+braille = "23-125"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "below"
+braille = "23-123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "beneath"
+braille = "23-1345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "beside"
+braille = "23-234"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "between"
+braille = "23-2345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "beyond"
+braille = "23-13456"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "blind"
+braille = "12-123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "braille"
+braille = "12-1235-123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "children"
+braille = "16-1345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "conceive"
+braille = "25-14-1236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "conceiving"
+braille = "25-14-1236-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "could"
+braille = "14-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "deceive"
+braille = "145-14-1236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "deceiving"
+braille = "145-14-1236-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "declare"
+braille = "145-14-123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "declaring"
+braille = "145-14-123-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "either"
+braille = "15-24"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "first"
+braille = "124-34"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "friend"
+braille = "124-1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "good"
+braille = "1245-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "great"
+braille = "1245-1235-2345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "herself"
+braille = "125-12456-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "him"
+braille = "125-134"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "himself"
+braille = "125-134-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "immediate"
+braille = "24-134-134"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "its"
+braille = "1346-234"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "itself"
+braille = "1346-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "letter"
+braille = "123-1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "little"
+braille = "123-123"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "much"
+braille = "134-16"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "must"
+braille = "134-34"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "myself"
+braille = "134-13456-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "necessary"
+braille = "1345-15-14"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "neither"
+braille = "1345-15-24"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "oneself"
+braille = "5-135-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "ourselves"
+braille = "1256-1235-1236-234"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "paid"
+braille = "1234-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "perceive"
+braille = "1234-12456-14-1236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "perceiving"
+braille = "1234-12456-14-1236-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "perhaps"
+braille = "1234-12456-125"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "quick"
+braille = "12345-13"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "receive"
+braille = "1235-14-1236"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "receiving"
+braille = "1235-14-1236-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "rejoice"
+braille = "1235-245-14"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "rejoicing"
+braille = "1235-245-14-1245"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "said"
+braille = "234-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "should"
+braille = "146-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "such"
+braille = "234-16"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "themselves"
+braille = "2346-134-1236-234"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "thyself"
+braille = "1456-13456-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "today"
+braille = "2345-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "together"
+braille = "2345-1245-1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "tomorrow"
+braille = "2345-134"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "tonight"
+braille = "2345-1345"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "would"
+braille = "2456-145"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "your"
+braille = "13456-1235"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "yourself"
+braille = "13456-1235-124"
+before = "|"
+after = "|"
+
+[[rule]]
+match = "yourselves"
+braille = "13456-1235-1236-234"
+before = "|"
+after = "|"
+
+
+# คำย่อที่ EBAE มีแต่ UEB ไม่มี
+# to into by เขียนติดกับคำที่ตามมา (ไม่เว้นช่อง)
+[[rule]]
+match = "to "
+braille = "235"
+before = "|"
+examples = [["to you", "235-13456"]]
+
+[[rule]]
+match = "into "
+braille = "35-235"
+before = "|"
+
+[[rule]]
+match = "by "
+braille = "356"
+before = "|"
+
+# อักษรเดี่ยวที่ติดกับตัวเลขใส่ 5-6 (F6, 10X)
+[[rule]]
+match = "({alpha})"
+braille = "56 $1"
+before = "!{alpha}"
+after = "{digit}"
+examples = [["F6", "56-6-124-3456-124"]]
+
+[[rule]]
+match = "({alpha})"
+braille = "56 $1"
+before = "{digit}"
+after = "!{alpha}"
+
+[[rule]]
+match = "com"
+braille = "36"
+before = "!{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "ble"
+braille = "3456"
+before = "{alpha}"
+
+[[rule]]
+match = "dd"
+braille = "256"
+before = "{alpha}"
+after = "{alpha}"
+
+[[rule]]
+match = "ation"
+braille = "6-1345"
+before = "{alpha}"
+
+[[rule]]
+match = "ally"
+braille = "6-13456"
+before = "{alpha}"
+
+# EBAE ไม่มีตัวบ่งชี้ตัวพิมพ์ใหญ่ทั้งวลี
+[capitals]
+letter = "6"
+word = "6-6"
+word_end = "6-3"
+upper = "upper"
+lower = "lower"
+before_caps = "56"

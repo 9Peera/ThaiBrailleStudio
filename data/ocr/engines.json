@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "checked": "2026-11-28",
+  "notes": "Kept current by .github/workflows/ocr-watch.yml (scripts/ocr_watch.py); apps download it from the main branch and fall back to this copy.",
+  "tesseract": {
+    "release": {
+      "version": "5.5.5",
+      "tag": "5.5.5",
+      "url": "https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5"
+    },
+    "windows": {
+      "version": "5.4.0",
+      "tag": "v5.4.0.20240606",
+      "url": "https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe"
+    },
+    "tessdata": {
+      "repo": "tesseract-ocr/tessdata_best",
+      "branch": "main",
+      "files": {
+        "tha.traineddata": {
+          "sha": "b975c85f60f82febe6f8c5a52a3eb74f3ceb01b9",
+          "size": 7614571
+        },
+        "eng.traineddata": {
+          "sha": "176dc3220de7db34d3b3aecbfa42043a6038348b",
+          "size": 15400601
+        }
+      }
+    }
+  },
+  "typhoon": {
+    "package": {
+      "name": "typhoon-ocr",
+      "version": "0.4.1"
+    },
+    "prompt": {
+      "name": "v1.5",
+      "file": "typhoon-ocr-prompt.txt",
+      "sha256": "94ed8d8c2e46450f588d245028f14a455f46eef912b01267334f3d9f00c07b96",
+      "url": "https://raw.githubusercontent.com/9Peera/BrailleTranslation/main/data/ocr/typhoon-ocr-prompt.txt"
+    },
+    "models": {
+      "api": [
+        "typhoon-ocr-v1.5",
+        "typhoon-ocr",
+        "typhoon-ocr-preview"
+      ],
+      "ollama": [],
+      "huggingface": [
+        "typhoon-ai/typhoon-ocr2-2b",
+        "typhoon-ai/typhoon-ocr2-2b-eagle3",
+        "typhoon-ai/typhoon-ocr2-2b-MLX-bf16",
+        "typhoon-ai/typhoon-ocr2-2b-MLX-8bit",
+        "typhoon-ai/typhoon-ocr2-2b-MLX-4bit",
+        "typhoon-ai/typhoon-ocr2-2b-GGUF",
+        "typhoon-ai/typhoon-ocr2-0.8b",
+        "typhoon-ai/typhoon-ocr2-0.8b-eagle3",
+        "typhoon-ai/typhoon-ocr2-0.8b-MLX-bf16",
+        "typhoon-ai/typhoon-ocr2-0.8b-MLX-8bit",
+        "typhoon-ai/typhoon-ocr2-0.8b-MLX-4bit",
+        "typhoon-ai/typhoon-ocr2-0.8b-GGUF",
+        "typhoon-ai/typhoon-ocr-7b",
+        "typhoon-ai/typhoon-ocr-3b",
+        "typhoon-ai/typhoon-ocr1.5-2b",
+        "typhoon-ai/typhoon-ocr1.5-3b-qat"
+      ]
+    }
+  }
+}

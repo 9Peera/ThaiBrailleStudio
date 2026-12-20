@@ -1,0 +1,16 @@
+[package]
+name = "tbs-ocr"
+description = "Thai Braille Studio: OCR engines (Typhoon OCR, Tesseract) for scanned PDFs and pictures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+tbs = { path = "../tbs" }
+serde_json.workspace = true
+ureq = { version = "2", default-features = false, features = ["tls", "json", "native-certs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

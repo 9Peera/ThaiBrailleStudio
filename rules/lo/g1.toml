@@ -1,0 +1,225 @@
+# Lao braille (uncontracted), the Lao Braille Code of the Lao Association of the Blind, as given in World Braille
+# Usage, third edition (UNESCO, Perkins, ICEB, Library of Congress, 2013), Laos.
+# Compound vowels are one cell after the consonant, the tone mark after the vowel, as in Thai braille.
+description = "ภาษาลาว (Lao braille ไม่ย่อ)"
+
+[classes]
+lao = "\u0e81-\u0edf"
+cons = "ກຂຄງຈສຊຍດຕຖທນບປຜຝພຟມຢຣລວຫອຮໜໝ"
+sub = "\u0ebc"
+tone = "່້໊໋"
+laodigit = "໐-໙"
+digit = "0-9"
+numsep = ",."
+upper = "A-Z"
+lower = "a-z"
+word = "!-~¡-\uffff"
+
+[capitals]
+letter = "6"
+word = "6-6"
+upper = "upper"
+lower = "lower"
+caseless = "lao"
+
+[chars]
+" " = "0"
+"ກ" = "1245"
+"ຂ" = "13"
+"ຄ" = "136"
+"ງ" = "12456"
+"ຈ" = "245"
+"ສ" = "234"
+"ຊ" = "2346"
+"ຍ" = "13456"
+"ດ" = "145"
+"ຕ" = "1256"
+"ຖ" = "2345"
+"ທ" = "23456"
+"ນ" = "1345"
+"ບ" = "1236"
+"ປ" = "12346"
+"ຜ" = "1234"
+"ຝ" = "1346"
+"ພ" = "1456"
+"ຟ" = "1246"
+"ມ" = "134"
+"ຢ" = "6-13456"
+"ຣ" = "1235"
+"ລ" = "123"
+"ວ" = "2456"
+"ຫ" = "125"
+"ອ" = "135"
+"ຮ" = "123456"
+"ໜ" = "125-1345"
+"ໝ" = "125-134"
+"\u0ebc" = "123"
+"ະ" = "1"
+"ັ" = "345"
+"າ" = "16"
+"ຳ" = "1356"
+"ິ" = "12"
+"ີ" = "23"
+"ຶ" = "246"
+"ື" = "26"
+"ຸ" = "36"
+"ູ" = "25"
+"ົ" = "14"
+"ຽ" = "456"
+"ເ" = "124"
+"ແ" = "126"
+"ໂ" = "24"
+"ໄ" = "156"
+"ໃ" = "156-2"
+"ໍ" = "135"
+"່" = "35"
+"້" = "256"
+"໊" = "2356"
+"໋" = "236"
+"໌" = "356"
+"ໆ" = "2"
+"ຯ" = "56-23"
+"໑" = "1"
+"໒" = "12"
+"໓" = "14"
+"໔" = "145"
+"໕" = "15"
+"໖" = "124"
+"໗" = "1245"
+"໘" = "125"
+"໙" = "24"
+"໐" = "245"
+"1" = "1"
+"2" = "12"
+"3" = "14"
+"4" = "145"
+"5" = "15"
+"6" = "124"
+"7" = "1245"
+"8" = "125"
+"9" = "24"
+"0" = "245"
+"," = "456-2"
+";" = "456-23"
+":" = "456-25"
+"." = "456-256"
+"?" = "456-236"
+"!" = "456-235"
+"(" = "2356"
+")" = "2356"
+"“" = "236"
+"”" = "356"
+"-" = "36"
+"/" = "456-34"
+
+# ── numbers: the number sign 3456 once before Lao or Arabic digits ──
+[[rule]]
+match = "({laodigit}+)"
+braille = "3456 $1"
+before = "!{laodigit}"
+examples = [["໑໒໓", "3456-1-12-14"]]
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{numsep} !{digit}"
+examples = [["2026", "3456-12-245-12-124"]]
+
+[[rule]]
+match = "({digit}+)"
+braille = "3456 $1"
+before = "!{digit}{numsep} !{digit}"
+
+[[rule]]
+match = "({digit}+)"
+braille = "$1"
+before = "{digit}{numsep}"
+
+[[rule]]
+match = "\""
+braille = "236"
+before = "!{word}"
+
+[[rule]]
+match = "\""
+braille = "356"
+before = "{word}"
+
+# ── compound vowels: one cell after the consonant (and the consonant joined to it), the tone after ──
+# ເ◌ົາ aw 235
+[[rule]]
+match = "ເ({cons}{sub}?)({tone}?)ົາ"
+braille = "$1 235 $2"
+examples = [["ເຮົາ", "123456-235"], ["ເຂົ້າ", "13-235-256"]]
+
+[[rule]]
+match = "ເ({cons}{sub}?)ົ({tone}?)າ"
+braille = "$1 235 $2"
+note = "ไม้กົ ก่อนวรรณยุกต์ (ลำดับที่พิมพ์ทั่วไป)"
+
+# ເ◌າະ ɔ (short) 135-1
+[[rule]]
+match = "ເ({cons}{sub}?)({tone}?)າະ"
+braille = "$1 135-1 $2"
+examples = [["ເກາະ", "1245-135-1"]]
+
+# ເ◌ັຍ iaʔ 12356-1, ເ◌ຍ ia 12356
+[[rule]]
+match = "ເ({cons}{sub}?)({tone}?)ັຍ"
+braille = "$1 12356-1 $2"
+
+[[rule]]
+match = "ເ({cons}{sub}?)({tone}?)ຍ"
+braille = "$1 12356 $2"
+examples = [["ເມຍ", "134-12356"], ["ເສຍ", "234-12356"]]
+
+# ເ◌ືອ ɯa 12345, ເ◌ຶອ ɯaʔ 12345-1
+[[rule]]
+match = "ເ({cons}{sub}?)ື({tone}?)ອ"
+braille = "$1 12345 $2"
+examples = [["ເມືອງ", "134-12345-12456"], ["ເຮືອນ", "123456-12345-1345"], ["ເລື່ອງ", "123-12345-35-12456"]]
+
+[[rule]]
+match = "ເ({cons}{sub}?)ຶ({tone}?)ອ"
+braille = "$1 12345-1 $2"
+
+# ເ◌ີ əə 146, ເ◌ິ ə 146-1
+[[rule]]
+match = "ເ({cons}{sub}?)ີ({tone}?)"
+braille = "$1 146 $2"
+examples = [["ເກີດ", "1245-146-145"]]
+
+[[rule]]
+match = "ເ({cons}{sub}?)ິ({tone}?)"
+braille = "$1 146-1 $2"
+
+# ◌ົວ ua 15, ◌ົວະ uaʔ 15-1
+[[rule]]
+match = "({cons}{sub}?)ົ({tone}?)ວະ"
+braille = "$1 15-1 $2"
+
+[[rule]]
+match = "({cons}{sub}?)ົ({tone}?)ວ"
+braille = "$1 15 $2"
+examples = [["ຕົວ", "1256-15"], ["ຫົວ", "125-15"]]
+
+# ◌ຳ am 1356 before the tone (print has the tone first)
+[[rule]]
+match = "({cons}{sub}?)({tone})ຳ"
+braille = "$1 1356 $2"
+examples = [["ຄ່ຳ", "136-1356-35"], ["ນ້ຳ", "1345-1356-256"]]
+
+[[rule]]
+match = "({cons}{sub}?)({tone})ໍາ"
+braille = "$1 1356 $2"
+
+# ◌ະ before the tone
+[[rule]]
+match = "({cons}{sub}?)({tone})ະ"
+braille = "$1 1 $2"
+
+[[rule]]
+match = "ກ"
+braille = "1245"
+note = "ตัวอย่างทั้งคำ"
+examples = [["ສະບາຍດີ", "234-1-1236-16-13456-145-23"], ["ລາວ", "123-16-2456"], ["ກົດ", "1245-14-145"], ["ວຽງຈັນ", "2456-456-12456-245-345-1345"], ["ໜຶ່ງ", "125-1345-246-35-12456"], ["ຫຼວງ", "125-123-2456-12456"], ["ປະເທດລາວ.", "12346-1-124-23456-145-123-16-2456-456-256"], ["ໄປ ໃສ?", "156-12346-0-156-2-234-456-236"]]

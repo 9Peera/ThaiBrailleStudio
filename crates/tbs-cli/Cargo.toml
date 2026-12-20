@@ -1,0 +1,19 @@
+[package]
+name = "tbs-cli"
+description = "Thai Braille Studio command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "tbs"
+path = "src/main.rs"
+
+[dependencies]
+tbs = { path = "../tbs", features = ["builtin-rules"] }
+tbs-ocr = { path = "../tbs-ocr" }
+serde.workspace = true
+serde_json.workspace = true
+flate2.workspace = true
