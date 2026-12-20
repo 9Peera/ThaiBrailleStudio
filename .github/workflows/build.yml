@@ -24,7 +24,7 @@ jobs:
           python3 nvda-addon/build_addon.py --out dist
       - uses: actions/upload-artifact@v4
         with:
-          name: ThaiBrailleStudio-1.0-dev-nvda-addon
+          name: ThaiBrailleStudio-nvda-addon
           path: dist/*.nvda-addon
           retention-days: 7
 
@@ -138,6 +138,6 @@ jobs:
           "removed"
       - uses: actions/upload-artifact@v4
         with:
-          name: ThaiBrailleStudio-1.0-dev-windows
+          name: ThaiBrailleStudio-windows
           path: dist
           retention-days: 7

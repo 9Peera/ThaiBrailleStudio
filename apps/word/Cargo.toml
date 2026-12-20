@@ -1,7 +1,7 @@
 [package]
 name = "tbs-word"
 description = "Thai Braille Studio for Microsoft Word: a COM add-in with a braille ribbon tab"
-version = "1.0.0-dev"
+version = "1.0.0"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

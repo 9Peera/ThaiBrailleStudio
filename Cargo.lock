@@ -3369,7 +3369,7 @@ dependencies = [
 
 [[package]]
 name = "tbs"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "image",
@@ -3382,7 +3382,7 @@ dependencies = [
 
 [[package]]
 name = "tbs-cli"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "serde",
@@ -3393,14 +3393,14 @@ dependencies = [
 
 [[package]]
 name = "tbs-npp"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "windows 0.61.3",
 ]
 
 [[package]]
 name = "tbs-ocr"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "serde_json",
  "tbs",
@@ -3410,7 +3410,7 @@ dependencies = [
 
 [[package]]
 name = "tbs-print"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "tbs",
  "windows 0.61.3",
@@ -3419,7 +3419,7 @@ dependencies = [
 
 [[package]]
 name = "tbs-word"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "serde_json",
  "tbs",
@@ -3439,7 +3439,7 @@ dependencies = [
 
 [[package]]
 name = "thai-braille-studio"
-version = "1.0.0-dev"
+version = "1.0.0"
 dependencies = [
  "serde",
  "tauri",
