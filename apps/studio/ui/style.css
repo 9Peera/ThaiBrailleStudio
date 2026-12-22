@@ -114,3 +114,15 @@ textarea.editor { width: 100%; min-height: 60vh; resize: vertical; border: 1px s
 #words-dialog input[type=text] { width: 100%; box-sizing: border-box; }
 #words-dialog label.check { display: flex; }
 #words-dialog fieldset { display: block; } #words-dialog fieldset label:not(.check) { display: block; width: 100%; }
+
+#manual-dialog { width: min(900px, 96vw); max-width: 96vw; height: 92vh; max-height: 92vh; }
+#manual-dialog form { display: flex; flex-direction: column; height: 100%; }
+.manual-bar { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.manual-bar label { flex: 1; }
+#manual-body { flex: 1; overflow: auto; line-height: 1.6; padding-right: 0.5rem; }
+#manual-body h1 { font-size: 1.3rem; }
+#manual-body h2 { font-size: 1.15rem; margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+#manual-body table { border-collapse: collapse; margin: 0.5rem 0; }
+#manual-body th, #manual-body td { border: 1px solid var(--line); padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
+#manual-body code { font-family: Consolas, monospace; background: rgb(127 127 127 / 0.15); padding: 0 0.2em; border-radius: 3px; }
+#manual-body pre { background: rgb(127 127 127 / 0.15); padding: 0.5rem; overflow: auto; }

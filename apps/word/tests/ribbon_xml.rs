@@ -2,14 +2,14 @@
 //! interface errors" is on, when an id appears twice, a callback is unknown or an attribute is too long.
 //! Plain text checks, so they run on every platform.
 
-const RIBBON: &str = include_str!("../src/ribbon.xml");
+const RIBBONS: [&str; 2] = [include_str!("../src/ribbon.xml"), include_str!("../src/ribbon-en.xml")];
 const ADDIN: &str = include_str!("../src/addin.rs");
 
 /// Every value of the attribute `name` in the XML.
-fn values<'a>(name: &str) -> Vec<&'a str> {
+fn values_in<'a>(xml: &'a str, name: &str) -> Vec<&'a str> {
     let key = format!(" {name}=\"");
     let mut out = Vec::new();
-    let mut rest = RIBBON;
+    let mut rest = xml;
     while let Some(i) = rest.find(&key) {
         rest = &rest[i + key.len()..];
         let end = rest.find('"').expect("closing quote");
@@ -19,15 +19,33 @@ fn values<'a>(name: &str) -> Vec<&'a str> {
     out
 }
 
+/// Every value of the attribute in both ribbons.
+fn values(name: &str) -> Vec<&'static str> { RIBBONS.iter().flat_map(|x| values_in(x, name)).collect() }
+
+#[test]
+fn both_languages_have_the_same_controls() {
+    for attr in ["id", "onAction", "onChange", "getText", "keytip", "imageMso", "size"] {
+        assert_eq!(values_in(RIBBONS[0], attr), values_in(RIBBONS[1], attr), "{attr}");
+    }
+    let thai = |v: &str| v.chars().any(|c| ('\u{e00}'..='\u{e7f}').contains(&c));
+    for attr in ["label", "screentip", "supertip"] {
+        for v in values_in(RIBBONS[1], attr) {
+            assert!(!thai(&v.replace("[[หน้า n]]", "").replace("[[หัวกระดาษ …]]", "").replace("[[ภาพนูน …]]", "")), "English ribbon {attr}: {v}");
+        }
+    }
+}
+
 #[test]
 fn ids_are_unique() {
-    let ids = values("id");
+  for xml in RIBBONS {
+    let ids = values_in(xml, "id");
     assert!(ids.len() > 10);
     let mut seen = std::collections::HashSet::new();
     for id in &ids {
         assert!(seen.insert(*id), "id \"{id}\" appears more than once: Office would drop the whole ribbon");
         assert!(id.chars().next().unwrap().is_ascii_alphabetic() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'), "id \"{id}\"");
     }
+  }
 }
 
 #[test]
@@ -52,8 +70,9 @@ fn attributes_fit_the_schema() {
 
 #[test]
 fn tags_are_balanced() {
+  for xml in RIBBONS {
     let mut stack: Vec<&str> = Vec::new();
-    let mut rest = RIBBON;
+    let mut rest = xml;
     while let Some(i) = rest.find('<') {
         rest = &rest[i + 1..];
         let end = rest.find('>').expect("tag end");
@@ -67,4 +86,5 @@ fn tags_are_balanced() {
         }
     }
     assert!(stack.is_empty(), "unclosed {stack:?}");
+  }
 }

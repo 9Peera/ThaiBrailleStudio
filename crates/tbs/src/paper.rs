@@ -31,7 +31,12 @@ pub const DOT_SIZES: &[(DotSize, &str, &str)] = &[
 impl DotSize {
     pub fn parse(s: &str) -> DotSize { DOT_SIZES.iter().find(|d| d.1 == s).map_or(DotSize::Standard, |d| d.0) }
     pub fn id(self) -> &'static str { DOT_SIZES.iter().find(|d| d.0 == self).unwrap().1 }
-    pub fn label(self) -> &'static str { DOT_SIZES.iter().find(|d| d.0 == self).unwrap().2 }
+    pub fn label(self) -> &'static str {
+        if crate::i18n::english() {
+            return match self { DotSize::Standard => "Standard (dots 2.5 mm apart)", DotSize::Small => "Small (dots 2.2 mm apart)", DotSize::Jumbo => "Jumbo (dots 3.2 mm apart, fewer cells)" };
+        }
+        DOT_SIZES.iter().find(|d| d.0 == self).unwrap().2
+    }
     pub fn geometry(self) -> Geometry {
         match self {
             DotSize::Standard => Geometry { dot: 2.5, cell: CELL_MM, line: LINE_MM, diameter: 1.5 },
@@ -87,9 +92,26 @@ impl Paper {
 
     /// "A4 (210 × 297 มม.) — แนวตั้ง — 29 ตัวอักษร × 27 บรรทัด"
     pub fn label(&self) -> String {
-        let orientation = if self.booklet { "บุ๊กเล็ต (แผ่นแนวนอน พับครึ่ง)" } else if self.landscape() { "แนวนอน" } else { "แนวตั้ง" };
-        format!("{} — {} — {} ตัวอักษร × {} บรรทัด", self.name, orientation, self.text_cells(), self.text_lines())
+        let orientation = if self.booklet { crate::tr!("บุ๊กเล็ต (แผ่นแนวนอน พับครึ่ง)", "booklet (landscape sheet folded in half)") }
+            else if self.landscape() { crate::tr!("แนวนอน", "landscape") } else { crate::tr!("แนวตั้ง", "portrait") };
+        crate::tr!("{} — {} — {} ตัวอักษร × {} บรรทัด", "{} — {} — {} cells × {} lines", display(self.name), orientation, self.text_cells(), self.text_lines())
     }
+}
+
+/// A paper, embosser or maker name for menus, in the interface language.
+pub fn display(name: &str) -> String {
+    if !crate::i18n::english() { return name.to_string() }
+    const PHRASES: &[(&str, &str)] = &[
+        ("ส่งออกเป็นไฟล์อักษรเบรลล์", "Save as a braille file"),
+        ("เครื่องพิมพ์อักษรเบรลล์อื่นที่รับไฟล์ BRF (ตั้งขนาดหน้าที่เครื่อง)", "Other embosser that takes BRF files (set the page size on it)"),
+        ("เครื่องพิมพ์อักษรเบรลล์อื่นที่พิมพ์ผ่านไดรเวอร์ Windows (วาดจุด)", "Other embosser printing through a Windows driver (draws the dots)"),
+        ("กระดาษอักษรเบรลล์", "Braille paper"), ("กระดาษต่อเนื่อง", "Continuous paper"), ("กระดาษแผ่น", "Sheet"),
+        ("(สีและอักษรเบรลล์)", "(color and braille)"), ("(รุ่นอื่น)", "(other models)"), ("อื่นๆ", "Other"),
+        ("พับครึ่ง", "folded"), ("หน้าละ", "page"), ("แผ่น", "sheet"), ("มม.", "mm"), ("นิ้ว", "in"),
+    ];
+    let mut s = name.to_string();
+    for (th, en) in PHRASES { s = s.replace(th, en); }
+    s
 }
 
 /// Default margins: the text area centred with about half an inch (12.7 mm) on every side — 10 mm on the
@@ -329,12 +351,12 @@ pub fn layout_command_sized(e: &Embosser, cells: usize, lines: usize, duplex: bo
 
 /// Refuses a layout the embosser cannot emboss, before anything is sent.
 pub fn check(e: &Embosser, brf: Option<&str>, cells: usize, lines: usize) -> Result<(), String> {
-    if cells > e.max_cells { return Err(format!("{} พิมพ์ได้สูงสุด {} ช่องต่อบรรทัด แต่ตั้งไว้ {} ช่อง", e.name, e.max_cells, cells)); }
-    if lines > e.max_lines { return Err(format!("{} พิมพ์ได้สูงสุด {} บรรทัดต่อหน้า แต่ตั้งไว้ {} บรรทัด", e.name, e.max_lines, lines)); }
+    if cells > e.max_cells { return Err(crate::tr!("{} พิมพ์ได้สูงสุด {} ช่องต่อบรรทัด แต่ตั้งไว้ {} ช่อง", "{} embosses at most {} cells per line, but {} are set", display(e.name), e.max_cells, cells)); }
+    if lines > e.max_lines { return Err(crate::tr!("{} พิมพ์ได้สูงสุด {} บรรทัดต่อหน้า แต่ตั้งไว้ {} บรรทัด", "{} embosses at most {} lines per page, but {} are set", display(e.name), e.max_lines, lines)); }
     if let Some(brf) = brf {
         for line in brf.split('\n') {
             let n = line.trim_end_matches(['\r', '\x0c']).chars().count();
-            if cells > 0 && n > cells { return Err(format!("มีบรรทัดยาว {n} ช่อง เกินที่ตั้งไว้ {cells} ช่อง — แปลใหม่ด้วยขนาดหน้านี้")); }
+            if cells > 0 && n > cells { return Err(crate::trf!("มีบรรทัดยาว {n} ช่อง เกินที่ตั้งไว้ {cells} ช่อง — แปลใหม่ด้วยขนาดหน้านี้", "A line is {n} cells long, more than the {cells} set: translate again with this page size")); }
         }
     }
     Ok(())
@@ -347,13 +369,13 @@ pub fn job(e: &Embosser, brf: &str, cells: usize, lines: usize, duplex: bool, co
 
 #[allow(clippy::too_many_arguments)]
 pub fn job_sized(e: &Embosser, brf: &str, cells: usize, lines: usize, duplex: bool, copies: usize, booklet: bool, size: DotSize) -> Result<(Vec<u8>, usize), String> {
-    if e.through_driver() { return Err(format!("{} พิมพ์ผ่านไดรเวอร์ Windows", e.name)); }
+    if e.through_driver() { return Err(crate::tr!("{} พิมพ์ผ่านไดรเวอร์ Windows", "{} prints through a Windows driver", display(e.name))); }
     let copies = copies.max(1);
     check(e, Some(brf), cells, lines)?;
     let mut s = layout_command_sized(e, cells, lines, duplex, copies, booklet, size);
     s.push_str(brf);
     if e.sends_layout() { s.push('\u{1a}'); }   // end of document (Ctrl+Z), as Index V3–V5 expect
-    if !s.is_ascii() { return Err("ข้อมูลที่จะส่งไม่ใช่ BRF".into()); }
+    if !s.is_ascii() { return Err(crate::tr!("ข้อมูลที่จะส่งไม่ใช่ BRF", "The data to send is not BRF").into()); }
     Ok((s.into_bytes(), if e.sends_layout() { 1 } else { copies }))
 }
 

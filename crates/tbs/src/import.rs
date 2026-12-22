@@ -59,22 +59,22 @@ pub fn pdf_with(bytes: &[u8], ocr: Option<Ocr>, force_ocr: bool) -> Result<(Vec<
             (Some(t), _, _) => t.clone(),
             (None, Some(img), Some(read)) => match read(&img.data, img.mime) {
                 Ok(t) => { ocr_pages.push(i + 1); crate::repair::repair(&t, true, false).text }
-                Err(err) => { warnings.push(format!("หน้า {} อ่านด้วย OCR ไม่ได้: {err}", i + 1)); continue }
+                Err(err) => { warnings.push(crate::tr!("หน้า {} อ่านด้วย OCR ไม่ได้: {}", "Page {} could not be read with OCR: {}", i + 1, err)); continue }
             },
             _ => continue,
         };
         if !text.is_empty() { text.push('\n'); }
         text.push_str(&t);
     }
-    if !ocr_pages.is_empty() { warnings.push(format!("หน้า {} อ่านด้วย OCR ควรตรวจก่อนพิมพ์", list(&ocr_pages))); }
+    if !ocr_pages.is_empty() { warnings.push(crate::tr!("หน้า {} อ่านด้วย OCR ควรตรวจก่อนพิมพ์", "Pages {} were read with OCR: check them before embossing", list(&ocr_pages))); }
     let e_missing: Vec<usize> = e.pages.iter().enumerate().filter(|(i, p)| p.text.is_none() && !ocr_pages.contains(&(i + 1))).map(|(i, _)| i + 1).collect();
     let mut warnings_first = vec![];
-    if e.encrypted { warnings_first.push("PDF นี้ล็อกไว้ ข้อความอาจอ่านไม่ได้ ถ้าผลไม่ถูกต้อง ให้บันทึกเป็น PDF ใหม่ หรือใช้ OCR".to_string()); }
-    if !e_missing.is_empty() && ocr.is_none() { warnings_first.push(format!("หน้า {} ของ PDF ไม่มีข้อความ (ภาพสแกน) ต้องใช้ OCR อ่าน ตั้งค่า OCR ได้ในหน้าตั้งค่า", list(&e_missing))); }
+    if e.encrypted { warnings_first.push(crate::tr!("PDF นี้ล็อกไว้ ข้อความอาจอ่านไม่ได้ ถ้าผลไม่ถูกต้อง ให้บันทึกเป็น PDF ใหม่ หรือใช้ OCR", "This PDF is locked and its text may not be readable. If the result is wrong, save it as a new PDF or use OCR.").to_string()); }
+    if !e_missing.is_empty() && ocr.is_none() { warnings_first.push(crate::tr!("หน้า {} ของ PDF ไม่มีข้อความ (ภาพสแกน) ต้องใช้ OCR อ่าน ตั้งค่า OCR ได้ในหน้าตั้งค่า", "Pages {} of the PDF have no text (scanned) and need OCR. Set up OCR in Settings.", list(&e_missing))); }
     warnings_first.extend(warnings);
     let warnings = warnings_first;
     let blocks = markdown_blocks(&text);
-    if blocks.is_empty() && !e_missing.is_empty() { return Err(format!("PDF นี้เป็นภาพสแกน ({} หน้า) ไม่มีข้อความให้อ่าน ต้องใช้ OCR ตั้งค่า OCR ได้ในหน้าตั้งค่า", e_missing.len())) }
+    if blocks.is_empty() && !e_missing.is_empty() { return Err(crate::tr!("PDF นี้เป็นภาพสแกน ({} หน้า) ไม่มีข้อความให้อ่าน ต้องใช้ OCR ตั้งค่า OCR ได้ในหน้าตั้งค่า", "This PDF is scanned ({} pages) with no text to read. It needs OCR: set it up in Settings.", e_missing.len())) }
     Ok((blocks, warnings))
 }
 
@@ -95,7 +95,7 @@ pub fn image_mime(b: &[u8]) -> &'static str {
 pub fn image_with(bytes: &[u8], mime: &str, ocr: Ocr) -> Result<(Vec<Block>, Vec<String>), String> {
     let t = ocr(bytes, mime)?;
     let t = crate::repair::repair(&t, true, false).text;
-    Ok((markdown_blocks(&t), vec!["ข้อความนี้อ่านด้วย OCR ควรตรวจก่อนพิมพ์".into()]))
+    Ok((markdown_blocks(&t), vec![crate::tr!("ข้อความนี้อ่านด้วย OCR ควรตรวจก่อนพิมพ์", "This text was read with OCR: check it before embossing").into()]))
 }
 
 /// Paragraphs one a line, # headings; Thai repaired. The biggest heading becomes level 1.
@@ -112,9 +112,9 @@ fn markdown_blocks(text: &str) -> Vec<Block> {
 
 /// The blocks of a document. `base` is the folder of the file, for a book in a folder (DAISY).
 pub fn read(name: &str, bytes: &[u8], base: Option<&Path>) -> Result<Vec<Block>, String> {
-    let kind = recognise(name, bytes).ok_or("ไม่ใช่เอกสารที่นำเข้าได้")?;
+    let kind = recognise(name, bytes).ok_or(crate::tr!("ไม่ใช่เอกสารที่นำเข้าได้", "Not a document that can be imported"))?;
     if kind == "pdf" { return pdf(bytes).map(|x| x.0) }
-    if kind == "image" { return Err("ภาพต้องอ่านด้วย OCR".into()) }
+    if kind == "image" { return Err(crate::tr!("ภาพต้องอ่านด้วย OCR", "Pictures must be read with OCR").into()) }
     let zip: HashMap<String, Vec<u8>> = if bytes.starts_with(b"PK\x03\x04") { unzip(bytes)?.into_iter().collect() } else { HashMap::new() };
     let folder = |p: &str| -> Option<Vec<u8>> { base.and_then(|b| std::fs::read(b.join(p)).ok()) };
     let in_zip = |p: &str| -> Option<Vec<u8>> {
@@ -176,10 +176,10 @@ fn dir_of(path: &str) -> String { path.rsplit_once('/').map(|x| format!("{}/", x
 // ───────────────────────────── EPUB and DAISY 3 ─────────────────────────────
 
 fn epub(files: Files) -> Result<Vec<Block>, String> {
-    let container = text(&files("META-INF/container.xml").ok_or("EPUB ไม่มี META-INF/container.xml")?);
+    let container = text(&files("META-INF/container.xml").ok_or(crate::tr!("EPUB ไม่มี META-INF/container.xml", "The EPUB has no META-INF/container.xml"))?);
     let c = parse_xml(&container);
-    let root = find_all(&c, "rootfile").into_iter().find_map(|r| r.attr("full-path").map(|s| s.to_string())).ok_or("EPUB ไม่บอกไฟล์ .opf")?;
-    let opf = text(&files(&root).ok_or_else(|| format!("ไม่พบ {root}"))?);
+    let root = find_all(&c, "rootfile").into_iter().find_map(|r| r.attr("full-path").map(|s| s.to_string())).ok_or(crate::tr!("EPUB ไม่บอกไฟล์ .opf", "The EPUB does not name its .opf file"))?;
+    let opf = text(&files(&root).ok_or_else(|| crate::trf!("ไม่พบ {root}", "{root} not found"))?);
     package(&opf, &dir_of(&root), files)
 }
 
@@ -208,7 +208,7 @@ fn package(opf: &str, dir: &str, files: Files) -> Result<Vec<Block>, String> {
         let here = dir_of(&join(dir, &href));
         blocks.extend(html_with_pictures(&page, sheet, &|src: &str| files(&join(&here, src))));
     }
-    if blocks.is_empty() { return Err("ไม่พบเนื้อหาในหนังสือ".into()) }
+    if blocks.is_empty() { return Err(crate::tr!("ไม่พบเนื้อหาในหนังสือ", "No content found in the book").into()) }
     Ok(blocks)
 }
 
@@ -255,7 +255,7 @@ fn daisy2(ncc: &str, files: Files) -> Result<Vec<Block>, String> {
         }
     }
     if blocks.is_empty() { blocks = headings; }
-    if blocks.is_empty() { return Err("ไม่พบข้อความหรือหัวข้อในหนังสือ DAISY".into()) }
+    if blocks.is_empty() { return Err(crate::tr!("ไม่พบข้อความหรือหัวข้อในหนังสือ DAISY", "No text or headings found in the DAISY book").into()) }
     Ok(blocks)
 }
 
@@ -731,7 +731,7 @@ fn attributes(tag: &str) -> Vec<(String, String)> {
 struct Numbering { formats: HashMap<(String, u8), (String, String, i64)>, counters: HashMap<(String, u8), i64> }
 
 fn docx(files: Files) -> Result<Vec<Block>, String> {
-    let doc = parse_xml(&text(&files("word/document.xml").ok_or("ไม่พบ word/document.xml")?));
+    let doc = parse_xml(&text(&files("word/document.xml").ok_or(crate::tr!("ไม่พบ word/document.xml", "word/document.xml not found"))?));
     let styles = files("word/styles.xml").map(|b| parse_xml(&text(&b))).unwrap_or_default();
     // style id → (name, outline level, based on, numbering)
     let mut style: HashMap<String, (String, Option<u8>, Option<String>)> = HashMap::new();
@@ -794,7 +794,7 @@ fn docx(files: Files) -> Result<Vec<Block>, String> {
             notes.insert((end, id.to_string()), t.replace(['\u{2}', '\u{1}', '\u{b}'], " ").trim().to_string());
         }
     }
-    let body = doc.find(&["w:document", "w:body"]).ok_or("เอกสาร Word ไม่มีเนื้อหา")?;
+    let body = doc.find(&["w:document", "w:body"]).ok_or(crate::tr!("เอกสาร Word ไม่มีเนื้อหา", "The Word document has no content"))?;
     let mut blocks = vec![];
     fn walk(x: &X, out: &mut Vec<Block>, kind_of: &dyn Fn(&str) -> Option<Kind>, style_numbering: &dyn Fn(&str) -> Option<(String, u8)>, num: &mut Numbering, notes: &HashMap<(bool, String), String>, image: &dyn Fn(&str) -> Option<Vec<u8>>) {
         for k in &x.kids {

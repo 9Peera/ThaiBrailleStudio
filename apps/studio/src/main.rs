@@ -32,9 +32,9 @@ fn view(s: Settings) -> SettingsView {
     let (area, cells, lines) = (a.summary(), a.cells, a.lines);
     SettingsView {
         cells, lines,
-        rules: builtin::CHOICES.iter().map(|n| Choice { name: n.to_string(), label: builtin::describe(n) }).collect(),
+        rules: builtin::CHOICES.iter().map(|n| Choice { name: n.to_string(), label: builtin::label(n) }).collect(),
         embossers: paper::embossers().into_iter().map(|e| EmbosserView {
-            id: e.id.into(), name: e.name.into(), maker: e.maker.into(), duplex: e.duplex, driver: e.through_driver(),
+            id: e.id.into(), name: paper::display(e.name), maker: paper::display(e.maker), duplex: e.duplex, driver: e.through_driver(),
             papers: e.papers.iter().map(|p| PaperView { id: p.id.into(), label: p.label() }).collect(),
         }).collect(),
         area, settings: s,
@@ -43,6 +43,26 @@ fn view(s: Settings) -> SettingsView {
 
 #[tauri::command]
 fn settings_get() -> SettingsView { view(Settings::load()) }
+
+/// The interface language ("th" or "en") the window chose from the setting, for the program's messages.
+#[tauri::command]
+fn ui_language_set(lang: String) { tbs::i18n::set(&lang); }
+
+#[derive(Serialize)]
+struct Heading { level: usize, id: String, text: String }
+
+#[derive(Serialize)]
+struct Manual { html: String, toc: Vec<Heading> }
+
+/// The user manual ("th" or "en") as HTML, with its headings for the table of contents.
+#[tauri::command]
+fn manual(lang: String) -> Manual {
+    let md = tbs::i18n::manual(&lang);
+    Manual {
+        html: tbs::i18n::markdown_html(md),
+        toc: tbs::i18n::markdown_headings(md).into_iter().map(|(level, id, text)| Heading { level, id, text }).collect(),
+    }
+}
 
 /// Saves the settings; returns them with the text area worked out again.
 #[tauri::command]
@@ -89,9 +109,9 @@ fn braille_file(name: &str, bytes: &[u8]) -> bool {
 }
 
 fn with_set<T>(sets: &Sets, name: &str, f: impl FnOnce(&mut RuleSet) -> T) -> Result<T, String> {
-    let mut cache = sets.0.lock().map_err(|_| "ชุดกฎใช้งานไม่ได้".to_string())?;
+    let mut cache = sets.0.lock().map_err(|_| tbs::tr!("ชุดกฎใช้งานไม่ได้", "The rule set cannot be used").to_string())?;
     if !cache.contains_key(name) {
-        let rs = builtin::load(name).map_err(|e| format!("โหลดชุดกฎ {name} ไม่ได้: {e}"))?;
+        let rs = builtin::load(name).map_err(|e| tbs::trf!("โหลดชุดกฎ {name} ไม่ได้: {e}", "Could not load the rule set {name}: {e}"))?;
         cache.insert(name.to_string(), rs);
     }
     Ok(f(cache.get_mut(name).unwrap()))
@@ -103,7 +123,7 @@ async fn convert(sets: tauri::State<'_, Sets>, path: String, thai_music: bool) -
     let sets = sets.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let s = Settings::load();
-        let bytes = std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
+        let bytes = std::fs::read(&path).map_err(|e| tbs::trf!("เปิดไฟล์ไม่ได้: {e}", "Could not open the file: {e}"))?;
         let p = std::path::Path::new(&path);
         let file = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let name = shown_name(&path).unwrap_or_else(|| file.clone());
@@ -189,7 +209,7 @@ async fn back_pages(pages: Vec<Vec<String>>, english: HashMap<String, bool>, pat
 
 #[tauri::command]
 fn save_text(path: String, text: String) -> Result<(), String> {
-    std::fs::write(&path, text.replace('\n', "\r\n")).map_err(|e| format!("บันทึกไม่ได้: {e}"))
+    std::fs::write(&path, text.replace('\n', "\r\n")).map_err(|e| tbs::trf!("บันทึกไม่ได้: {e}", "Could not save: {e}"))
 }
 
 // ───────────────────────────── OCR ─────────────────────────────
@@ -198,17 +218,17 @@ fn save_text(path: String, text: String) -> Result<(), String> {
 #[tauri::command]
 fn ocr_key_save(key: String) -> Result<String, String> {
     tbs_ocr::key::save(&key)?;
-    Ok(match tbs_ocr::key::hint() { Some(h) => format!("บันทึก API key ({h}) แล้ว"), None => "ลบ API key แล้ว".into() })
+    Ok(match tbs_ocr::key::hint() { Some(h) => tbs::trf!("บันทึก API key ({h}) แล้ว", "API key ({h}) saved"), None => tbs::tr!("ลบ API key แล้ว", "API key deleted").into() })
 }
 
 /// Which OCR engine opening a scan would use now, and the key's last characters.
 #[tauri::command]
 fn ocr_status() -> String {
     let s = Settings::load();
-    let key = tbs_ocr::key::hint().map(|h| format!("มี API key ({h})")).unwrap_or_else(|| "ยังไม่มี API key".into());
+    let key = tbs_ocr::key::hint().map(|h| tbs::trf!("มี API key ({h})", "API key ({h})")).unwrap_or_else(|| tbs::tr!("ยังไม่มี API key", "No API key").into());
     match tbs_ocr::engine(&tbs_ocr::Config::from_settings(&s)) {
-        Ok(Some(e)) => format!("PDF สแกนและภาพจะอ่านด้วย {} · {key}", e.name()),
-        Ok(None) => format!("ไม่มีตัวอ่าน OCR: ใส่ API key ของ Typhoon หรือติดตั้ง Tesseract · {key}"),
+        Ok(Some(e)) => tbs::tr!("PDF สแกนและภาพจะอ่านด้วย {} · {}", "Scanned PDFs and pictures will be read with {} · {}", e.name(), key),
+        Ok(None) => tbs::trf!("ไม่มีตัวอ่าน OCR: ใส่ API key ของ Typhoon หรือติดตั้ง Tesseract · {key}", "No OCR reader: enter a Typhoon API key or install Tesseract · {key}"),
         Err(e) => format!("{e} · {key}"),
     }
 }
@@ -222,11 +242,11 @@ async fn ocr_test() -> Result<String, String> {
         if c.kind == "tesseract" || (c.kind != "typhoon" && tbs_ocr::key::load().is_none() && c.url.trim().is_empty()) {
             c.kind = "tesseract".into();
             let t = tbs_ocr::Tesseract::new(&c)?;
-            return Ok(format!("พบ {}", tbs_ocr::Engine::name(&t)));
+            return Ok(tbs::tr!("พบ {}", "Found {}", tbs_ocr::Engine::name(&t)));
         }
         let t = tbs_ocr::Typhoon::new(&c)?;
         let models = t.models()?;
-        Ok(if models.is_empty() { "เชื่อมต่อได้".into() } else { format!("เชื่อมต่อได้ โมเดลที่ใช้ได้: {}", models.join(", ")) })
+        Ok(if models.is_empty() { tbs::tr!("เชื่อมต่อได้", "Connected").into() } else { tbs::tr!("เชื่อมต่อได้ โมเดลที่ใช้ได้: {}", "Connected. Models: {}", models.join(", ")) })
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -241,17 +261,17 @@ fn correction_save(path: Option<String>, kind: String, source: String, result: S
     let kind = match kind.as_str() { "text" => Kind::Text, "back" => Kind::Back, _ => Kind::Braille };
     let result = if kind == Kind::Braille { tbs::report::dots_to_cells(&result)? } else { result.trim().to_string() };
     let source = source.trim().to_string();
-    if source.is_empty() || result.is_empty() { return Err("ใส่คำและสิ่งที่ถูกต้องก่อน".into()) }
+    if source.is_empty() || result.is_empty() { return Err(tbs::tr!("ใส่คำและสิ่งที่ถูกต้องก่อน", "Enter the word and the correct form first").into()) }
     let r = Rule { kind, source: source.clone(), result, rules: if kind == Kind::Text { "*".into() } else { s.rules.clone() }, by: s.user_name.clone(), date: today(), ..Default::default() };
     match scope.as_str() {
-        "document" => { let p = path.ok_or("เอกสารนี้ยังไม่ได้บันทึกเป็นไฟล์")?; tbs::corrections::save_document(std::path::Path::new(&p), r)?; Ok(format!("จำคำแก้ \"{source}\" ไว้กับเอกสารนี้แล้ว")) }
+        "document" => { let p = path.ok_or(tbs::tr!("เอกสารนี้ยังไม่ได้บันทึกเป็นไฟล์", "This document is not saved as a file yet"))?; tbs::corrections::save_document(std::path::Path::new(&p), r)?; Ok(format!("จำคำแก้ \"{source}\" ไว้กับเอกสารนี้แล้ว")) }
         "team" => {
             tbs::corrections::save_user(r.clone())?;
-            let t = tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม (หน้าคำแก้)")?;
+            let t = tbs::corrections::Team::new(&s.team_folder).ok_or(tbs::tr!("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม (หน้าคำแก้)", "The team corrections folder is not set (Corrections window)"))?;
             t.propose(&[r], &s.user_name)?;
-            Ok(format!("จำคำแก้ \"{source}\" และส่งให้ทีมพิจารณาแล้ว"))
+            Ok(tbs::trf!("จำคำแก้ \"{source}\" และส่งให้ทีมพิจารณาแล้ว", "Remembered the correction \"{source}\" and sent it to the team"))
         }
-        _ => { tbs::corrections::save_user(r)?; Ok(format!("จำคำแก้ \"{source}\" สำหรับทุกเอกสารของคุณแล้ว")) }
+        _ => { tbs::corrections::save_user(r)?; Ok(tbs::trf!("จำคำแก้ \"{source}\" สำหรับทุกเอกสารของคุณแล้ว", "Remembered the correction \"{source}\" for all your documents")) }
     }
 }
 
@@ -284,31 +304,31 @@ fn corrections_team(folder: String, name: String, approver: bool) -> Result<(), 
 fn correction_remove(kind: tbs::corrections::Kind, source: String, team: bool) -> Result<(), String> {
     if team {
         let s = Settings::load();
-        tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์ของทีม")?.remove(kind, &source)
+        tbs::corrections::Team::new(&s.team_folder).ok_or(tbs::tr!("ยังไม่ได้ตั้งโฟลเดอร์ของทีม", "The team folder is not set"))?.remove(kind, &source)
     } else { tbs::corrections::remove_user(kind, &source) }
 }
 
 #[tauri::command]
 fn corrections_propose_all() -> Result<String, String> {
     let s = Settings::load();
-    let t = tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม")?;
+    let t = tbs::corrections::Team::new(&s.team_folder).ok_or(tbs::tr!("ยังไม่ได้ตั้งโฟลเดอร์คำแก้ร่วมของทีม", "The team corrections folder is not set"))?;
     let n = t.propose(&tbs::corrections::user(), &s.user_name)?;
-    Ok(format!("ส่งคำแก้ใหม่ {n} คำให้ทีมพิจารณาแล้ว"))
+    Ok(tbs::trf!("ส่งคำแก้ใหม่ {n} คำให้ทีมพิจารณาแล้ว", "Sent {n} new corrections to the team"))
 }
 
 #[tauri::command]
 fn corrections_decide(items: Vec<(String, tbs::corrections::Rule)>, approve: bool) -> Result<String, String> {
     let s = Settings::load();
-    let t = tbs::corrections::Team::new(&s.team_folder).ok_or("ยังไม่ได้ตั้งโฟลเดอร์ของทีม")?;
+    let t = tbs::corrections::Team::new(&s.team_folder).ok_or(tbs::tr!("ยังไม่ได้ตั้งโฟลเดอร์ของทีม", "The team folder is not set"))?;
     let n = t.decide(&items, approve, &s.user_name)?;
-    Ok(format!("{} {n} คำแล้ว", if approve { "อนุมัติ" } else { "ไม่อนุมัติ" }))
+    Ok(if approve { tbs::trf!("อนุมัติ {n} คำแล้ว", "Approved {n}") } else { tbs::trf!("ไม่อนุมัติ {n} คำแล้ว", "Rejected {n}") })
 }
 
 #[tauri::command]
-fn corrections_export(path: String) -> Result<String, String> { tbs::corrections::export(std::path::Path::new(&path)).map(|n| format!("ส่งออกคำแก้ {n} คำแล้ว")) }
+fn corrections_export(path: String) -> Result<String, String> { tbs::corrections::export(std::path::Path::new(&path)).map(|n| tbs::trf!("ส่งออกคำแก้ {n} คำแล้ว", "Exported {n} corrections")) }
 
 #[tauri::command]
-fn corrections_import(path: String) -> Result<String, String> { tbs::corrections::import(std::path::Path::new(&path)).map(|n| format!("เพิ่มคำแก้ใหม่ {n} คำแล้ว")) }
+fn corrections_import(path: String) -> Result<String, String> { tbs::corrections::import(std::path::Path::new(&path)).map(|n| tbs::trf!("เพิ่มคำแก้ใหม่ {n} คำแล้ว", "Added {n} new corrections")) }
 
 /// The braille of a word with the rules of the settings (for the correction dialog).
 #[tauri::command]
@@ -323,7 +343,7 @@ struct FormatChoice { word: &'static str, label: &'static str }
 
 /// The paragraph formats offered by F4.
 #[tauri::command]
-fn formats() -> Vec<FormatChoice> { tbs::format::FORMATS.iter().map(|(w, l)| FormatChoice { word: w, label: l }).collect() }
+fn formats() -> Vec<FormatChoice> { tbs::format::FORMATS.iter().enumerate().map(|(k, (w, _))| FormatChoice { word: w, label: tbs::format::format_label(k) }).collect() }
 
 /// Keeps a paragraph format chosen by hand beside the document (<name>.tbs-format.json); the source is not changed.
 #[tauri::command]
@@ -347,7 +367,7 @@ fn save(path: String, pages: Vec<Vec<String>>, format: String, title: String, vo
         }
         _ => document::to_brf(&pages),
     };
-    std::fs::write(&path, &text).map_err(|e| format!("บันทึกไม่ได้: {e}"))?;
+    std::fs::write(&path, &text).map_err(|e| tbs::trf!("บันทึกไม่ได้: {e}", "Could not save: {e}"))?;
     let mut done = vec![];
     if format == "brf" {
         // the text, so that the braille reads back exactly (not when the braille was edited)
@@ -359,13 +379,13 @@ fn save(path: String, pages: Vec<Vec<String>>, format: String, title: String, vo
             let p = std::path::Path::new(&path);
             let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             for (n, b) in document::volume_brfs(&pages, &v) {
-                let f = p.with_file_name(format!("{stem} เล่ม {n}.brf"));
-                std::fs::write(&f, b).map_err(|e| format!("บันทึกเล่ม {n} ไม่ได้: {e}"))?;
+                let f = p.with_file_name(tbs::trf!("{stem} เล่ม {n}.brf", "{stem} volume {n}.brf"));
+                std::fs::write(&f, b).map_err(|e| tbs::trf!("บันทึกเล่ม {n} ไม่ได้: {e}", "Could not save volume {n}: {e}"))?;
                 done.push(f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
             }
         }
     }
-    Ok(if done.is_empty() { String::new() } else { format!("และไฟล์แยกเล่ม {}", done.join(", ")) })
+    Ok(if done.is_empty() { String::new() } else { tbs::tr!("และไฟล์แยกเล่ม {}", "and the volume files {}", done.join(", ")) })
 }
 
 #[tauri::command]
@@ -381,13 +401,13 @@ fn print_plan(labels: Vec<String>, selection: String) -> Result<PrintPlan, Strin
     let chosen = select_pages(&selection, &labels)?;
     let e = s.embosser();
     let a = s.area();
-    let how = if e.id == "generic" { "ยังไม่ได้เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่า".to_string() } else { format!("{} บน {}", e.name, a.paper.label()) };
-    let panel = if e.id == "generic" { "เลือกรุ่นเครื่องพิมพ์และคิวพิมพ์ในหน้าตั้งค่าก่อน (Ctrl+,)".to_string() }
-        else if s.printer.is_empty() { "ยังไม่ได้เลือกเครื่องพิมพ์ใน Windows (คิวพิมพ์) ในหน้าตั้งค่า".to_string() }
+    let how = if e.id == "generic" { tbs::tr!("ยังไม่ได้เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่า", "No embosser model chosen in Settings").to_string() } else { tbs::tr!("{} บน {}", "{} on {}", tbs::paper::display(e.name), a.paper.label()) };
+    let panel = if e.id == "generic" { tbs::tr!("เลือกรุ่นเครื่องพิมพ์และคิวพิมพ์ในหน้าตั้งค่าก่อน (Ctrl+,)", "Choose the embosser model and print queue in Settings first (Ctrl+,)").to_string() }
+        else if s.printer.is_empty() { tbs::tr!("ยังไม่ได้เลือกเครื่องพิมพ์ใน Windows (คิวพิมพ์) ในหน้าตั้งค่า", "No Windows printer (print queue) chosen in Settings").to_string() }
         else if e.sends_layout() || e.through_driver() { String::new() }
-        else { format!("ตั้งขนาดหน้าที่เครื่องเป็น {} ตัวอักษร × {} บรรทัด", a.paper.cells, a.paper.lines) };
+        else { tbs::tr!("ตั้งขนาดหน้าที่เครื่องเป็น {} ตัวอักษร × {} บรรทัด", "Set the page size on the embosser to {} cells × {} lines", a.paper.cells, a.paper.lines) };
     let ready = e.id != "generic" && !s.printer.is_empty();
-    Ok(PrintPlan { ready, pages: chosen.len(), summary: format!("{how} · {} · {} ชุด{}", a.summary(), s.copies.max(1), if s.duplex && e.duplex { " · สองหน้า" } else { "" }), panel })
+    Ok(PrintPlan { ready, pages: chosen.len(), summary: format!("{how} · {} · {}{}", a.summary(), tbs::tr!("{} ชุด", "{} copies", s.copies.max(1)), if s.duplex && e.duplex { tbs::tr!(" · สองหน้า", " · double-sided") } else { "" }), panel })
 }
 
 /// Embosses the chosen pages with the settings' embosser and print queue.
@@ -404,7 +424,7 @@ async fn print(pages: Vec<Vec<String>>, labels: Vec<String>, selection: String, 
 fn emboss(s: &Settings, chosen: &[Vec<String>], title: &str) -> Result<String, String> {
     {
         let e = s.embosser();
-        if e.id == "generic" { return Err("เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่าก่อน".into()); }
+        if e.id == "generic" { return Err(tbs::tr!("เลือกรุ่นเครื่องพิมพ์ในหน้าตั้งค่าก่อน", "Choose the embosser model in Settings first").into()); }
         if e.through_driver() {
             let a = s.area();
             let p = &a.paper;
@@ -417,7 +437,7 @@ fn emboss(s: &Settings, chosen: &[Vec<String>], title: &str) -> Result<String, S
             let (bytes, times, _) = s.job(chosen)?;
             tbs_print::send_raw(&s.printer, title, &bytes, times)?;
         }
-        Ok(format!("ส่ง {} หน้าไปที่ {} แล้ว", chosen.len(), s.printer))
+        Ok(tbs::tr!("ส่ง {} หน้าไปที่ {} แล้ว", "Sent {} pages to {}", chosen.len(), s.printer))
     }
 }
 
@@ -432,7 +452,7 @@ struct BatchList { output: String, items: Vec<tbs::batch::Item> }
 #[tauri::command]
 fn batch_scan(folder: String, subfolders: bool, output: Option<String>) -> Result<BatchList, String> {
     let input = std::path::PathBuf::from(&folder);
-    if !input.is_dir() { return Err("ไม่พบโฟลเดอร์นี้".into()) }
+    if !input.is_dir() { return Err(tbs::tr!("ไม่พบโฟลเดอร์นี้", "This folder was not found").into()) }
     let out = output.filter(|o| !o.trim().is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| tbs::batch::default_output(&input));
     let old = tbs::batch::load_list(&out);
     let items = tbs::batch::files(&input, subfolders, &out).into_iter().map(|f| {
@@ -495,7 +515,7 @@ async fn batch_print(output: String, files: Vec<String>, selection: String) -> R
             sent += chosen.len();
         }
         tbs::batch::save_list(&out, &list)?;
-        Ok(format!("ส่งพิมพ์ {} ไฟล์ {sent} หน้าไปที่ {} แล้ว", files.len(), s.printer))
+        Ok(tbs::tr!("ส่งพิมพ์ {} ไฟล์ {} หน้าไปที่ {} แล้ว", "Sent {} files, {} pages, to {}", files.len(), sent, s.printer))
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -503,7 +523,7 @@ async fn batch_print(output: String, files: Vec<String>, selection: String) -> R
 #[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {
     let p = std::path::Path::new(&path);
-    if !p.is_dir() { return Err("ไม่พบโฟลเดอร์".into()) }
+    if !p.is_dir() { return Err(tbs::tr!("ไม่พบโฟลเดอร์", "Folder not found").into()) }
     #[cfg(windows)]
     let r = std::process::Command::new("explorer").arg(p).spawn();
     #[cfg(target_os = "macos")]
@@ -587,10 +607,10 @@ async fn tactile_output(sets: tauri::State<'_, Sets>, rows: Vec<String>, caption
         if to == "print" {
             let (bytes, times, _) = s.job(&pages)?;
             tbs_print::send_raw(&s.printer, "ภาพนูน", &bytes, times)?;
-            Ok(format!("ส่งภาพนูน {} หน้าไปที่ {} แล้ว", pages.len(), s.printer))
+            Ok(tbs::tr!("ส่งภาพนูน {} หน้าไปที่ {} แล้ว", "Sent the tactile graphic, {} pages, to {}", pages.len(), s.printer))
         } else {
             std::fs::write(&to, document::to_brf(&pages)).map_err(|e| e.to_string())?;
-            Ok(format!("บันทึก {to} แล้ว"))
+            Ok(tbs::trf!("บันทึก {to} แล้ว", "Saved {to}"))
         }
     }).await.map_err(|e| e.to_string())?
 }
@@ -616,7 +636,7 @@ async fn tactile_hires(sets: tauri::State<'_, Sets>, path: String, options: Stri
         };
         let printer = if s.graphics_printer.is_empty() { s.printer.clone() } else { s.graphics_printer.clone() };
         tbs_print::draw(&printer, "ภาพนูน", &[page])?;
-        Ok(format!("ส่งภาพความละเอียดสูงไปที่ {printer} แล้ว"))
+        Ok(tbs::trf!("ส่งภาพความละเอียดสูงไปที่ {printer} แล้ว", "Sent the high-resolution graphic to {printer}"))
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -671,9 +691,9 @@ fn picture_choose(key: String, tactile: Option<bool>, options: String) -> Result
     if let Some(t) = tactile { tactile::Options::parse(&options)?; tbs::pictures::save_user(&key, Some(tbs::pictures::Choice { tactile: t, options: if t { options } else { String::new() } }))?; }
     else { tbs::pictures::save_user(&key, None)?; }
     Ok(match tactile {
-        Some(true) => "จำแล้ว: ภาพนี้เป็นภาพนูนตามตัวเลือกนี้ แปลเอกสาร Word ใหม่เพื่อดูผล".into(),
-        Some(false) => "จำแล้ว: ภาพนี้ใช้คำอธิบายแทนภาพนูน".into(),
-        None => "ภาพนี้กลับไปใช้ตามการตั้งค่า".into(),
+        Some(true) => tbs::tr!("จำแล้ว: ภาพนี้เป็นภาพนูนตามตัวเลือกนี้ แปลเอกสาร Word ใหม่เพื่อดูผล", "Remembered: this picture is a tactile graphic with these options. Translate the Word document again to see it.").into(),
+        Some(false) => tbs::tr!("จำแล้ว: ภาพนี้ใช้คำอธิบายแทนภาพนูน", "Remembered: this picture uses its description").into(),
+        None => tbs::tr!("ภาพนี้กลับไปใช้ตามการตั้งค่า", "This picture follows the setting again").into(),
     })
 }
 
@@ -712,7 +732,7 @@ fn origin() -> &'static Origin {
 /// The name a document is shown and saved under: the program's name for text it sent.
 fn shown_name(path: &str) -> Option<String> {
     let o = origin();
-    (o.text.as_deref() == Some(path)).then(|| o.name.clone().unwrap_or_else(|| "ข้อความ".into()))
+    (o.text.as_deref() == Some(path)).then(|| o.name.clone().unwrap_or_else(|| tbs::tr!("ข้อความ", "Text").into()))
 }
 
 #[derive(Serialize)]
@@ -728,20 +748,20 @@ fn initial_origin() -> OriginView {
 /// its line and column told.
 #[tauri::command]
 fn source_place(path: String, line: usize, word: String, nth: usize) -> Result<String, String> {
-    let text = document::decode(&std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ต้นฉบับไม่ได้: {e}"))?);
+    let text = document::decode(&std::fs::read(&path).map_err(|e| tbs::trf!("เปิดไฟล์ต้นฉบับไม่ได้: {e}", "Could not open the original file: {e}"))?);
     let o = origin();
     let mine = o.text.as_deref() == Some(path.as_str());
     let unit = o.target.as_ref().filter(|_| mine).map_or(tbs::goto::Unit::Utf16, |t| t.unit);
     let p = tbs::goto::place(&text, line, &word, nth, unit);
-    let at = format!("บรรทัด {} ตำแหน่ง {}", p.line + 1, p.col + 1);
-    let what = if p.len > 0 { format!("\"{}\"", word.trim()) } else { "ต้นย่อหน้า".into() };
+    let at = tbs::tr!("บรรทัด {} ตำแหน่ง {}", "line {} position {}", p.line + 1, p.col + 1);
+    let what = if p.len > 0 { format!("\"{}\"", word.trim()) } else { tbs::tr!("ต้นย่อหน้า", "the start of the paragraph").into() };
     match o.target.as_ref().filter(|_| mine) {
         Some(t) => {
             // a selection sent from the program counts lines from where it starts
             put_caret(t, t.base + p.offset, p.span)?;
-            Ok(format!("ไปที่ {what} {at} ของข้อความที่ส่งมา"))
+            Ok(tbs::trf!("ไปที่ {what} {at} ของข้อความที่ส่งมา", "Went to {what}, {at} of the text sent"))
         }
-        None => Ok(format!("{what} อยู่ที่ {at} ในไฟล์ต้นฉบับ (ใน Notepad กด Ctrl+G แล้วพิมพ์ {} เพื่อไปบรรทัดนั้น)", p.line + 1)),
+        None => Ok(tbs::tr!("{} อยู่ที่ {} ในไฟล์ต้นฉบับ (ใน Notepad กด Ctrl+G แล้วพิมพ์ {} เพื่อไปบรรทัดนั้น)", "{} is at {} in the original file (in Notepad press Ctrl+G and type {} to go to that line)", what, at, p.line + 1)),
     }
 }
 
@@ -751,7 +771,7 @@ fn put_caret(t: &Target, offset: usize, span: usize) -> Result<(), String> {
     use windows::Win32::UI::WindowsAndMessaging::*;
     let w = HWND(t.window as *mut core::ffi::c_void);
     unsafe {
-        if !IsWindow(Some(w)).as_bool() { return Err("ปิดโปรแกรมหรือเอกสารต้นทางไปแล้ว".into()) }
+        if !IsWindow(Some(w)).as_bool() { return Err(tbs::tr!("ปิดโปรแกรมหรือเอกสารต้นทางไปแล้ว", "The program or document it came from is closed").into()) }
         let (sel, scroll) = if t.kind == "scintilla" { (2160u32, 2169u32) } else { (0x00B1, 0x00B7) }; // SCI_SETSEL, SCI_SCROLLCARET; EM_SETSEL, EM_SCROLLCARET
         // the caret at the start of the word, the word selected so a screen reader reads it
         SendMessageW(w, sel, Some(WPARAM(offset + span)), Some(LPARAM(offset as isize)));
@@ -764,7 +784,7 @@ fn put_caret(t: &Target, offset: usize, span: usize) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn put_caret(_: &Target, _: usize, _: usize) -> Result<(), String> { Err("ย้ายเคอร์เซอร์ในโปรแกรมอื่นได้เฉพาะบน Windows".into()) }
+fn put_caret(_: &Target, _: usize, _: usize) -> Result<(), String> { Err(tbs::tr!("ย้ายเคอร์เซอร์ในโปรแกรมอื่นได้เฉพาะบน Windows", "Moving the cursor in another program works on Windows only").into()) }
 
 /// What the program was asked to open with (the Word add-in's buttons): "settings", "tactile" or nothing.
 // ───────── problem reports ─────────
@@ -827,7 +847,7 @@ fn report_make(sets: tauri::State<Sets>, report: tbs::report::Report) -> Result<
     let _ = std::fs::create_dir_all(&dir);
     let n = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0) + 1;
     let file = dir.join(format!("report-{}-{n}.txt", r.date));
-    std::fs::write(&file, &text).map_err(|e| format!("บันทึกรายงานไม่ได้: {e}"))?;
+    std::fs::write(&file, &text).map_err(|e| tbs::trf!("บันทึกรายงานไม่ได้: {e}", "Could not save the report: {e}"))?;
     let (mailto, gmail) = r.mail_urls(1500);
     Ok(Made { subject: r.subject(), issue: r.issue_url(6000), mailto, gmail, file: file.display().to_string(), text })
 }
@@ -835,14 +855,14 @@ fn report_make(sets: tauri::State<Sets>, report: tbs::report::Report) -> Result<
 /// Opens a link (an issue page, a mail) in the program the system uses for it.
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("mailto:")) { return Err("ลิงก์นี้เปิดไม่ได้".into()) }
+    if !(url.starts_with("https://") || url.starts_with("mailto:")) { return Err(tbs::tr!("ลิงก์นี้เปิดไม่ได้", "This link cannot be opened").into()) }
     #[cfg(windows)]
     let r = { use std::os::windows::process::CommandExt; std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).creation_flags(0x0800_0000).spawn() };
     #[cfg(target_os = "macos")]
     let r = std::process::Command::new("open").arg(&url).spawn();
     #[cfg(not(any(windows, target_os = "macos")))]
     let r = std::process::Command::new("xdg-open").arg(&url).spawn();
-    r.map(|_| ()).map_err(|e| format!("เปิดลิงก์ไม่ได้: {e}"))
+    r.map(|_| ()).map_err(|e| tbs::trf!("เปิดลิงก์ไม่ได้: {e}", "Could not open the link: {e}"))
 }
 
 /// The remembered contact for reports.
@@ -864,7 +884,7 @@ fn initial_report() -> Option<String> {
 
 #[tauri::command]
 fn initial_action() -> Option<String> {
-    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), "--editor" => Some("editor".into()), "--back" => Some("back".into()), "--words" => Some("words".into()), "--open" => Some("open".into()), _ => None })
+    std::env::args().skip(1).find_map(|a| match a.as_str() { "--settings" => Some("settings".into()), "--tactile" => Some("tactile".into()), "--editor" => Some("editor".into()), "--back" => Some("back".into()), "--words" => Some("words".into()), "--open" => Some("open".into()), "--manual" => Some("manual".into()), _ => None })
 }
 
 // ───────────────────────────── backup ─────────────────────────────
@@ -875,11 +895,11 @@ fn backup_name() -> String { tbs::backup::default_name(&today()) }
 #[tauri::command]
 fn backup_save(path: String) -> Result<String, String> {
     let about = format!("Thai Braille Studio {} · {}", env!("CARGO_PKG_VERSION"), today());
-    tbs::backup::save(std::path::Path::new(&path), &about).map(|n| format!("สำรองการตั้งค่าและคำแก้ {n} คำแล้ว (ไม่มี API key)"))
+    tbs::backup::save(std::path::Path::new(&path), &about).map(|n| tbs::trf!("สำรองการตั้งค่าและคำแก้ {n} คำแล้ว (ไม่มี API key)", "Backed up the settings and {n} corrections (no API key)"))
 }
 
 fn restored(r: tbs::backup::Restored) -> String {
-    format!("ใช้การตั้งค่าจากข้อมูลสำรองแล้ว เพิ่มคำแก้ {} คำ{}", r.added, if r.kept > 0 { format!(" (มีอยู่แล้ว {} คำ คงของเครื่องนี้ไว้)", r.kept) } else { String::new() })
+    tbs::tr!("ใช้การตั้งค่าจากข้อมูลสำรองแล้ว เพิ่มคำแก้ {} คำ{}", "Settings restored from the backup; {} corrections added{}", r.added, if r.kept > 0 { tbs::tr!(" (มีอยู่แล้ว {} คำ คงของเครื่องนี้ไว้)", " ({} already here, kept as they are)", r.kept) } else { String::new() })
 }
 
 #[tauri::command]
@@ -897,8 +917,8 @@ fn http_get(url: &str) -> Result<Vec<u8>, String> {
     match r {
         Ok(resp) => { let mut b = vec![]; std::io::Read::read_to_end(&mut resp.into_reader(), &mut b).map_err(|e| e.to_string())?; Ok(b) }
         Err(ureq::Error::Status(404, _)) => Err("404".into()),
-        Err(ureq::Error::Status(c, _)) => Err(format!("เซิร์ฟเวอร์ตอบ {c}")),
-        Err(e) => Err(format!("เชื่อมต่ออินเทอร์เน็ตไม่ได้: {e}")),
+        Err(ureq::Error::Status(c, _)) => Err(tbs::trf!("เซิร์ฟเวอร์ตอบ {c}", "The server answered {c}")),
+        Err(e) => Err(tbs::trf!("เชื่อมต่ออินเทอร์เน็ตไม่ได้: {e}", "Could not connect to the internet: {e}")),
     }
 }
 
@@ -906,7 +926,7 @@ fn latest() -> Result<tbs::update::Release, String> {
     // TBS_UPDATE_URL: another release address, for testing the update without a release
     let url = std::env::var("TBS_UPDATE_URL").unwrap_or_else(|_| tbs::update::LATEST.to_string());
     match http_get(&url) {
-        Err(e) if e == "404" => Err("ยังไม่มีรุ่นที่เผยแพร่".into()),
+        Err(e) if e == "404" => Err(tbs::tr!("ยังไม่มีรุ่นที่เผยแพร่", "No version has been released yet").into()),
         Err(e) => Err(e),
         Ok(b) => tbs::update::parse_release(&String::from_utf8_lossy(&b)),
     }
@@ -952,17 +972,17 @@ async fn update_install(app: tauri::AppHandle) -> Result<Installed, String> {
     let file = tauri::async_runtime::spawn_blocking(move || -> Result<std::path::PathBuf, String> {
         let r = latest()?;
         let (os, arch) = this_system();
-        let inst = tbs::update::installer_for(&r, os, arch).ok_or("รุ่นนี้ไม่มีตัวติดตั้งสำหรับเครื่องนี้")?;
-        let sums = tbs::update::checksum_for(&r, inst).ok_or("รุ่นนี้ไม่มีค่าตรวจสอบ (SHA-256) จึงไม่ติดตั้งอัตโนมัติ")?;
-        let _ = app.emit("update-progress", format!("กำลังดาวน์โหลด {} ({:.1} MB)…", inst.name, inst.size as f64 / 1_048_576.0));
+        let inst = tbs::update::installer_for(&r, os, arch).ok_or(tbs::tr!("รุ่นนี้ไม่มีตัวติดตั้งสำหรับเครื่องนี้", "This version has no installer for this computer"))?;
+        let sums = tbs::update::checksum_for(&r, inst).ok_or(tbs::tr!("รุ่นนี้ไม่มีค่าตรวจสอบ (SHA-256) จึงไม่ติดตั้งอัตโนมัติ", "This version has no SHA-256 checksum, so it is not installed automatically"))?;
+        let _ = app.emit("update-progress", tbs::tr!("กำลังดาวน์โหลด {} ({:.1} MB)…", "Downloading {} ({:.1} MB)…", inst.name, inst.size as f64 / 1_048_576.0));
         let bytes = http_get(&inst.url)?;
         let sum = String::from_utf8_lossy(&http_get(&sums.url)?).into_owned();
-        let _ = app.emit("update-progress", "กำลังตรวจสอบไฟล์…".to_string());
+        let _ = app.emit("update-progress", tbs::tr!("กำลังตรวจสอบไฟล์…", "Checking the file…").to_string());
         tbs::update::verify(&bytes, &sum, &inst.name)?;
         let dir = std::env::temp_dir().join("ThaiBrailleStudio").join("update");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let f = dir.join(&inst.name);
-        std::fs::write(&f, &bytes).map_err(|e| format!("บันทึกตัวติดตั้งไม่ได้: {e}"))?;
+        std::fs::write(&f, &bytes).map_err(|e| tbs::trf!("บันทึกตัวติดตั้งไม่ได้: {e}", "Could not save the installer: {e}"))?;
         Ok(f)
     }).await.map_err(|e| e.to_string())??;
     start_installer(&file)
@@ -971,14 +991,14 @@ async fn update_install(app: tauri::AppHandle) -> Result<Installed, String> {
 #[cfg(windows)]
 fn start_installer(f: &std::path::Path) -> Result<Installed, String> {
     let r = if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("msi")) { std::process::Command::new("msiexec").arg("/i").arg(f).spawn() } else { std::process::Command::new(f).spawn() };
-    r.map_err(|e| format!("เริ่มตัวติดตั้งไม่ได้: {e}"))?;
-    Ok(Installed { message: format!("ตรวจไฟล์ถูกต้องและเริ่มติดตั้งจาก {} แล้ว โปรแกรมจะปิดเพื่อให้ติดตั้งได้", f.display()), quit: true })
+    r.map_err(|e| tbs::trf!("เริ่มตัวติดตั้งไม่ได้: {e}", "Could not start the installer: {e}"))?;
+    Ok(Installed { message: tbs::tr!("ตรวจไฟล์ถูกต้องและเริ่มติดตั้งจาก {} แล้ว โปรแกรมจะปิดเพื่อให้ติดตั้งได้", "The file checked out and the installer started from {}. The program closes so it can be installed.", f.display()), quit: true })
 }
 
 /// macOS and Linux: the checked installer left for the person to open (a .dmg, .AppImage or .deb).
 #[cfg(not(windows))]
 fn start_installer(f: &std::path::Path) -> Result<Installed, String> {
-    Ok(Installed { message: format!("ดาวน์โหลดและตรวจไฟล์ถูกต้องแล้ว อยู่ที่ {} เปิดไฟล์นี้เพื่อติดตั้ง", f.display()), quit: false })
+    Ok(Installed { message: tbs::tr!("ดาวน์โหลดและตรวจไฟล์ถูกต้องแล้ว อยู่ที่ {} เปิดไฟล์นี้เพื่อติดตั้ง", "Downloaded and checked: {}. Open this file to install.", f.display()), quit: false })
 }
 
 #[tauri::command]
@@ -987,7 +1007,7 @@ fn quit(app: tauri::AppHandle) { app.exit(0) }
 /// The release page in the browser (only the project's own pages).
 #[tauri::command]
 fn open_release_page(url: String) -> Result<(), String> {
-    if !url.starts_with("https://github.com/9Peera/ThaiBrailleStudio/") { return Err("ไม่ใช่หน้าของโปรแกรม".into()) }
+    if !url.starts_with("https://github.com/9Peera/ThaiBrailleStudio/") { return Err(tbs::tr!("ไม่ใช่หน้าของโปรแกรม", "This is not the program's page").into()) }
     #[cfg(windows)]
     let r = std::process::Command::new("explorer").arg(&url).spawn();
     #[cfg(target_os = "macos")]
@@ -1043,7 +1063,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sets::default())
-        .invoke_handler(tauri::generate_handler![settings_get, settings_set, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, update_check, update_skip, update_install, quit, open_release_page, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, simbraille, save_text, report_translate, report_dots, report_make, report_contact, open_url])
+        .invoke_handler(tauri::generate_handler![settings_get, settings_set, ui_language_set, manual, convert, save, printers, print_plan, print, tactile_preview, tactile_output, tactile_hires, initial_file, initial_action, initial_report, initial_correct, initial_origin, source_place, initial_tactile, picture_choose, document_pictures, update_check, update_skip, update_install, quit, open_release_page, formats, format_set, correction_save, corrections_view, corrections_team, correction_remove, corrections_propose_all, corrections_decide, corrections_export, corrections_import, word_braille, backup_name, backup_save, backup_restore, batch_scan, batch_run, batch_stop, batch_print, open_folder, ocr_key_save, ocr_status, ocr_test, back_lines, back_pages, simbraille, save_text, report_translate, report_dots, report_make, report_contact, open_url])
         .run(tauri::generate_context!())
         .expect("Thai Braille Studio could not start");
 }

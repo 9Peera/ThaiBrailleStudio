@@ -51,8 +51,8 @@ fn read(path: &Path) -> Vec<Rule> { std::fs::read(path).ok().and_then(|b| serde_
 fn write(path: &Path, rules: &[Rule]) -> Result<(), String> {
     if let Some(d) = path.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
     let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_vec_pretty(rules).unwrap()).map_err(|e| format!("บันทึกคำแก้ไม่ได้: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("บันทึกคำแก้ไม่ได้: {e}"))
+    std::fs::write(&tmp, serde_json::to_vec_pretty(rules).unwrap()).map_err(|e| crate::trf!("บันทึกคำแก้ไม่ได้: {e}", "Could not save the corrections: {e}"))?;
+    std::fs::rename(&tmp, path).map_err(|e| crate::trf!("บันทึกคำแก้ไม่ได้: {e}", "Could not save the corrections: {e}"))
 }
 
 /// The same word of the same kind replaced, or added.
@@ -68,7 +68,7 @@ pub fn user() -> Vec<Rule> { user_path().map(|p| read(&p)).unwrap_or_default() }
 pub fn document(doc: &Path) -> Vec<Rule> { read(&document_path(doc)) }
 
 pub fn save_user(r: Rule) -> Result<(), String> {
-    let p = user_path().ok_or("ไม่พบโฟลเดอร์การตั้งค่า")?;
+    let p = user_path().ok_or(crate::tr!("ไม่พบโฟลเดอร์การตั้งค่า", "The settings folder was not found"))?;
     let mut l = read(&p);
     put(&mut l, r);
     write(&p, &l)
@@ -82,7 +82,7 @@ pub fn save_document(doc: &Path, r: Rule) -> Result<(), String> {
 }
 
 pub fn remove_user(kind: Kind, source: &str) -> Result<(), String> {
-    let p = user_path().ok_or("ไม่พบโฟลเดอร์การตั้งค่า")?;
+    let p = user_path().ok_or(crate::tr!("ไม่พบโฟลเดอร์การตั้งค่า", "The settings folder was not found"))?;
     let mut l = read(&p);
     l.retain(|x| !(x.kind == kind && x.source == source));
     write(&p, &l)
@@ -92,13 +92,13 @@ pub fn remove_user(kind: Kind, source: &str) -> Result<(), String> {
 /// their own; their own corrections of the same words are kept. Returns how many were added.
 pub fn import(file: &Path) -> Result<usize, String> {
     let incoming = read(file);
-    if incoming.is_empty() { return Err("ไม่พบคำแก้ในไฟล์นี้".into()) }
+    if incoming.is_empty() { return Err(crate::tr!("ไม่พบคำแก้ในไฟล์นี้", "No corrections found in this file").into()) }
     merge_user(incoming)
 }
 
 /// As `import`, from rules in hand (a backup).
 pub fn merge_user(incoming: Vec<Rule>) -> Result<usize, String> {
-    let p = user_path().ok_or("ไม่พบโฟลเดอร์การตั้งค่า")?;
+    let p = user_path().ok_or(crate::tr!("ไม่พบโฟลเดอร์การตั้งค่า", "The settings folder was not found"))?;
     let mut l = read(&p);
     let mut n = 0;
     for r in incoming { if !l.iter().any(|x| x.kind == r.kind && x.source == r.source) { l.push(r); n += 1; } }

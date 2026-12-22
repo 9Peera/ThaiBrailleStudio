@@ -13,6 +13,7 @@ settings and corrections as Word and Notepad++. Thai Braille Studio 1.0 must be 
 - **NVDA+Alt+Shift+H** insert a running head `[[หัวกระดาษ …]]`
 - **NVDA+Alt+K** correct the translation of the selected word
 - **NVDA+Alt+Shift+R** report a problem, with the selected text
+- **NVDA+Alt+H** open the user manual (Thai and English)
 
 ## Back to the word in the source
 

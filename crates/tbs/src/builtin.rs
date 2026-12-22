@@ -31,6 +31,12 @@ pub fn describe(name: &str) -> String {
         .unwrap_or_else(|| name.to_string())
 }
 
+/// The name of a built-in rule set for menus, in the interface language.
+pub fn label(name: &str) -> String {
+    if crate::i18n::english() { if let Some(n) = crate::i18n::rule_set_name_en(name) { return n.into() } }
+    describe(name)
+}
+
 /// The Thai lexicon (rules/th/lexicon), loaded once: word boundaries for line breaks with any rule set.
 pub fn lexicon() -> Option<&'static RuleSet> {
     static L: std::sync::OnceLock<Option<RuleSet>> = std::sync::OnceLock::new();

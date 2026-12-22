@@ -117,6 +117,17 @@ pub const FORMATS: &[(&str, &str)] = &[
     ("ย่อหน้าใหม่", "เริ่มย่อหน้าใหม่ที่บรรทัดนี้"), ("รวม", "รวมกับย่อหน้าด้านบน"), ("อัตโนมัติ", "ให้โปรแกรมจัดเอง"),
 ];
 
+/// English names of [`FORMATS`], in the same order.
+const FORMATS_EN: &[&str] = &[
+    "Paragraph", "Not a paragraph (flush left)", "Heading level 1", "Heading level 2", "Heading level 3", "List item",
+    "List item level 2", "List item level 3", "Start a new paragraph at this line", "Join with the paragraph above", "Let the program decide",
+];
+
+/// The name of the format `k` of [`FORMATS`] in the interface language.
+pub fn format_label(k: usize) -> &'static str {
+    if crate::i18n::english() { FORMATS_EN.get(k).copied().unwrap_or("") } else { FORMATS.get(k).map(|f| f.1).unwrap_or("") }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Forced { Style(Style), New, Join }
 
@@ -587,7 +598,7 @@ fn paragraphs(lines: &[(String, usize)], p: &Profile, stats: &mut Stats) -> Vec<
             st
         } else if r.list {
             stats.lists += 1;
-            guess = Some("โปรแกรมเดาว่าเป็นรายการข้อ".into());
+            guess = Some(crate::tr!("โปรแกรมเดาว่าเป็นรายการข้อ", "The program guessed a list item").into());
             match (1 + (r.lead - list_lead) / lead_unit).clamp(1, 3) { 1 => Style::List1, 2 => Style::List2, _ => Style::List3 }
         } else {
             let alone = r.blank_before || pos == 0;
@@ -595,23 +606,23 @@ fn paragraphs(lines: &[(String, usize)], p: &Profile, stats: &mut Stats) -> Vec<
                 && (r.blank_after || next.map_or(false, |x| x.lines > 1 || x.text.chars().count() > n * 2));
             if a.headings && r.lines == 1 && n <= p.cells.max(40) && (heading_word(t) || title) {
                 stats.headings += 1;
-                guess = Some(if heading_word(t) { "โปรแกรมเดาว่าเป็นหัวเรื่อง (ขึ้นต้นด้วยคำอย่าง บทที่)".into() } else { "โปรแกรมเดาว่าเป็นชื่อเรื่อง".into() });
+                guess = Some(if heading_word(t) { crate::tr!("โปรแกรมเดาว่าเป็นหัวเรื่อง (ขึ้นต้นด้วยคำอย่าง บทที่)", "The program guessed a heading (starts with a word such as บทที่)").into() } else { crate::tr!("โปรแกรมเดาว่าเป็นชื่อเรื่อง", "The program guessed the title").into() });
                 Style::Heading1
             }
             else if a.headings && r.lines == 1 && n <= p.cells.max(40) && section_number(t) && alone && (r.blank_after || next.map_or(true, |x| x.lines > 1)) {
                 stats.headings += 1;
-                guess = Some("โปรแกรมเดาว่าเป็นหัวเรื่องระดับ 2 (มีเลขหัวข้อ)".into());
+                guess = Some(crate::tr!("โปรแกรมเดาว่าเป็นหัวเรื่องระดับ 2 (มีเลขหัวข้อ)", "The program guessed a level 2 heading (it has a section number)").into());
                 Style::Heading2
             }
             else if a.short_lines && r.lines == 1 && (n as f64) < (12f64).max(p.cells as f64 * 0.8) && r.lead <= min_lead && !p.line_paragraphs {
                 stats.blocks += 1;
-                guess = Some("บรรทัดสั้น โปรแกรมเดาว่าไม่ใช่ย่อหน้า (ชิดซ้าย)".into());
+                guess = Some(crate::tr!("บรรทัดสั้น โปรแกรมเดาว่าไม่ใช่ย่อหน้า (ชิดซ้าย)", "A short line: the program guessed it is not a paragraph (flush left)").into());
                 Style::Block
             }
             else { Style::Body }
         };
         if r.lines > 1 && r.forced.is_none() {
-            let j = format!("รวม {} บรรทัดเป็นย่อหน้าเดียว", r.lines);
+            let j = crate::tr!("รวม {} บรรทัดเป็นย่อหน้าเดียว", "Joined {} lines into one paragraph", r.lines);
             guess = Some(match guess { Some(g) => format!("{g}; {j}"), None => j });
         }
         out.push(Para { style, pieces: pieces(&text), src: r.src, key: r.key.clone(), guess });
@@ -703,7 +714,7 @@ impl Ctx<'_> {
         if !t.unknown.is_empty() {
             let chars: Vec<char> = text.chars().collect();
             for &u in &t.unknown {
-                if let Some(c) = chars.get(u) { self.checks.push(Check { page: String::new(), what: format!("อักขระที่แปลไม่ได้: {c} (U+{:04X})", *c as u32) }); }
+                if let Some(c) = chars.get(u) { self.checks.push(Check { page: String::new(), what: crate::tr!("อักขระที่แปลไม่ได้: {} (U+{:04X})", "A character that cannot be translated: {} (U+{:04X})", c, *c as u32) }); }
             }
         }
         let chars: Vec<char> = text.chars().collect();
@@ -826,7 +837,7 @@ impl Ctx<'_> {
                         self.groups += 1;
                         let g = self.groups;
                         let n = caption.len() + rows.len();
-                        if n > self.p.lines.saturating_sub(1) { self.checks.push(Check { page: String::new(), what: format!("ภาพนูนยาว {n} บรรทัด เกินหนึ่งหน้า") }); }
+                        if n > self.p.lines.saturating_sub(1) { self.checks.push(Check { page: String::new(), what: crate::trf!("ภาพนูนยาว {n} บรรทัด เกินหนึ่งหน้า", "A tactile graphic of {n} lines is longer than a page") }); }
                         for (i, r) in caption.iter().chain(rows.iter()).enumerate() {
                             let cells: String = r.chars().take(w).collect();
                             let pad = if centre { (w.saturating_sub(cells.chars().count())) / 2 } else { 0 };
@@ -836,7 +847,7 @@ impl Ctx<'_> {
                         self.new_line(keep);
                     }
                     Err(e) => {
-                        self.checks.push(Check { page: String::new(), what: format!("ภาพนูน: {e}") });
+                        self.checks.push(Check { page: String::new(), what: crate::trf!("ภาพนูน: {e}", "Tactile graphic: {e}") });
                     }
                 }
             }
@@ -914,7 +925,7 @@ impl Ctx<'_> {
             }
             return lines;
         }
-        if self.p.tables == Tables::Columns && cols > 1 { self.checks.push(Check { page: String::new(), what: "ตารางกว้างเกินบรรทัด จึงเรียงเป็นรายการ".into() }); }
+        if self.p.tables == Tables::Columns && cols > 1 { self.checks.push(Check { page: String::new(), what: crate::tr!("ตารางกว้างเกินบรรทัด จึงเรียงเป็นรายการ", "A table wider than the line was written as a list").into() }); }
         let mut out = vec![];
         let skip = if t.header { 1 } else { 0 };
         for row in t.rows.iter().skip(skip) {
@@ -1003,23 +1014,23 @@ pub fn layout(set: &RuleSet, words: &RuleSet, text: &str, p: &Profile, graphics:
     // checks
     let mut checks = std::mem::take(&mut c.checks);
     checks.dedup();
-    if c.hard_splits > 0 { checks.push(Check { page: String::new(), what: format!("คำที่ถูกตัดกลางคำ {} แห่ง", c.hard_splits) }); }
+    if c.hard_splits > 0 { checks.push(Check { page: String::new(), what: crate::tr!("คำที่ถูกตัดกลางคำ {} แห่ง", "{} words split in the middle", c.hard_splits) }); }
     let mut seen: Vec<String> = vec![];
     for l in lines.iter().filter(|l| l.print_line) {
         if let Some(pg) = &l.print {
-            if seen.contains(pg) { checks.push(Check { page: pg.clone(), what: format!("เลขหน้าตาดี {pg} ซ้ำ") }); }
+            if seen.contains(pg) { checks.push(Check { page: pg.clone(), what: crate::trf!("เลขหน้าตาดี {pg} ซ้ำ", "Print page {pg} appears twice") }); }
             if let (Some(prev), Ok(a)) = (seen.last().and_then(|x| x.parse::<i64>().ok()), pg.parse::<i64>()) {
-                if a < prev { checks.push(Check { page: pg.clone(), what: format!("เลขหน้าตาดี {pg} ย้อนหลัง") }); }
+                if a < prev { checks.push(Check { page: pg.clone(), what: crate::trf!("เลขหน้าตาดี {pg} ย้อนหลัง", "Print page {pg} goes backwards") }); }
             }
             seen.push(pg.clone());
         }
     }
-    if p.book.contents && !paras.iter().any(|x| x.style.heading() > 0) { checks.push(Check { page: String::new(), what: "ตั้งให้มีสารบัญ แต่เอกสารไม่มีหัวเรื่อง".into() }); }
+    if p.book.contents && !paras.iter().any(|x| x.style.heading() > 0) { checks.push(Check { page: String::new(), what: crate::tr!("ตั้งให้มีสารบัญ แต่เอกสารไม่มีหัวเรื่อง", "Contents are on, but the document has no headings").into() }); }
     if p.book.volume_pages > 0 {
         for v in &f.volumes {
             let text = v.last_braille + 1 - v.first_braille;
-            if text > p.book.volume_pages * 13 / 10 { checks.push(Check { page: String::new(), what: format!("เล่ม {} ยาว {text} หน้า เกินขนาดที่ตั้ง", v.number) }); }
-            if v.number < f.volumes.len() && text < p.book.volume_pages / 2 { checks.push(Check { page: String::new(), what: format!("เล่ม {} สั้นเพียง {text} หน้า", v.number) }); }
+            if text > p.book.volume_pages * 13 / 10 { checks.push(Check { page: String::new(), what: crate::tr!("เล่ม {} ยาว {} หน้า เกินขนาดที่ตั้ง", "Volume {} has {} pages, more than the size set", v.number, text) }); }
+            if v.number < f.volumes.len() && text < p.book.volume_pages / 2 { checks.push(Check { page: String::new(), what: crate::tr!("เล่ม {} สั้นเพียง {} หน้า", "Volume {} has only {} pages", v.number, text) }); }
         }
     }
     f.checks = checks;
@@ -1029,11 +1040,11 @@ pub fn layout(set: &RuleSet, words: &RuleSet, text: &str, p: &Profile, graphics:
         text: x.pieces.iter().filter_map(|y| if let Piece::Text(t) = y { Some(t.as_str()) } else { None }).collect::<String>().trim().chars().take(80).collect(),
     }).collect();
     let mut parts = vec![];
-    if stats.spaces > 0 { parts.push(format!("ยุบช่องว่าง {}", stats.spaces)); }
-    if stats.joined > 0 { parts.push(format!("รวมบรรทัด {}", stats.joined)); }
-    if stats.headings > 0 { parts.push(format!("หัวเรื่อง {}", stats.headings)); }
-    if stats.lists > 0 { parts.push(format!("รายการ {}", stats.lists)); }
-    if stats.blocks > 0 { parts.push(format!("ชิดซ้าย {}", stats.blocks)); }
+    if stats.spaces > 0 { parts.push(crate::tr!("ยุบช่องว่าง {}", "spaces collapsed {}", stats.spaces)); }
+    if stats.joined > 0 { parts.push(crate::tr!("รวมบรรทัด {}", "lines joined {}", stats.joined)); }
+    if stats.headings > 0 { parts.push(crate::tr!("หัวเรื่อง {}", "headings {}", stats.headings)); }
+    if stats.lists > 0 { parts.push(crate::tr!("รายการ {}", "list items {}", stats.lists)); }
+    if stats.blocks > 0 { parts.push(crate::tr!("ชิดซ้าย {}", "flush left {}", stats.blocks)); }
     f.report = parts.join(" · ");
     f
 }
@@ -1053,7 +1064,7 @@ fn review(pages: &[Page], paras: &[Para]) -> Vec<Review> {
             let k = page.paras.get(row).copied().unwrap_or(-1);
             if k < 0 || k as usize >= paras.len() { continue }
             let para = &paras[k as usize];
-            out.push(Review { page: pi, row, line: para.src, key: para.key.clone(), text: text(k as usize), what: "คำถูกตัดกลางคำ".into(), format: para.style.word().into() });
+            out.push(Review { page: pi, row, line: para.src, key: para.key.clone(), text: text(k as usize), what: crate::tr!("คำถูกตัดกลางคำ", "A word split in the middle").into(), format: para.style.word().into() });
         }
     }
     for (i, para) in paras.iter().enumerate() {
@@ -1153,7 +1164,7 @@ impl Pager<'_> {
                 page.paras.resize(page.lines.len(), -1);
             }
             for l in body_lines.iter().filter(|l| l.hard_split) {
-                c.checks.push(Check { page: n.to_string(), what: format!("หน้า {n}: คำถูกตัดกลางคำ") });
+                c.checks.push(Check { page: n.to_string(), what: crate::trf!("หน้า {n}: คำถูกตัดกลางคำ", "Page {n}: a word split in the middle") });
                 let _ = l;
             }
             let first_text = body_lines.iter().find(|l| !l.empty() && l.para >= 0);
@@ -1204,7 +1215,7 @@ impl Pager<'_> {
             let (fp, lp) = print_range(&text);
             let mut prelim: Vec<Vec<String>> = vec![];
             if b.cover { prelim.extend(self.pages_of(self.cover(c, v + 1, volumes, first, first + text.len() - 1, fp.as_deref(), lp.as_deref()))); }
-            if v == 0 && !b.note.trim().is_empty() { let t = self.text_page(c, "หมายเหตุผู้ถอด", &b.note); prelim.extend(self.pages_of(t)); }
+            if v == 0 && !b.note.trim().is_empty() { let t = self.text_page(c, "หมายเหตุผู้แปลและตัดต่ออักษรเบรลล์", &b.note); prelim.extend(self.pages_of(t)); }
             if b.contents {
                 let entries = self.entries(&text, &vol, b.contents_levels.clamp(1, 3) as u8);
                 if !entries.is_empty() {
@@ -1253,7 +1264,7 @@ impl Pager<'_> {
         if volumes > 1 { self.centred(c, &mut page, &format!("เล่ม {volume} จาก {volumes} เล่ม")); }
         self.centred(c, &mut page, &format!("หน้าอักษรเบรลล์ {fb} ถึง {lb}"));
         if let Some(f) = fp { self.centred(c, &mut page, &if Some(f) == lp { format!("หน้าตาดี {f}") } else { format!("หน้าตาดี {f} ถึง {}", lp.unwrap_or(f)) }); }
-        let made: Vec<String> = [("ผลิตโดย ", &b.producer), ("ถอดอักษรเบรลล์โดย ", &b.transcriber), ("ตรวจทานโดย ", &b.proofreader), ("ปีที่ผลิต ", &b.year)]
+        let made: Vec<String> = [("ผลิตโดย ", &b.producer), ("แปลและตัดต่ออักษรเบรลล์โดย ", &b.transcriber), ("ตรวจพิสูจน์อักษรเบรลล์โดย ", &b.proofreader), ("ปีที่ผลิต ", &b.year)]
             .iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| format!("{k}{}", v.trim())).collect();
         if !made.is_empty() { page.push(String::new()); for m in made { self.centred(c, &mut page, &m); } }
         page
@@ -1361,5 +1372,5 @@ pub fn to_pef(f: &Formatted, cells: usize, lines: usize, title: &str, language: 
 
 /// The default tactile graphics maker: graphics are not available (a check is listed).
 pub fn no_graphics(_args: &str, _w: usize) -> Result<(Vec<String>, Vec<String>, bool, bool), String> {
-    Err("ยังไม่ได้ตั้งตัวทำภาพนูน".into())
+    Err(crate::tr!("ยังไม่ได้ตั้งตัวทำภาพนูน", "No tactile graphics maker is set").into())
 }

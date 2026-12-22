@@ -49,18 +49,18 @@ pub fn save(path: &Path, about: &str) -> Result<usize, String> {
     let rules = corrections::user();
     let bytes = make(&Settings::load(), &rules, about);
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes).map_err(|e| format!("บันทึกข้อมูลสำรองไม่ได้: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("บันทึกข้อมูลสำรองไม่ได้: {e}"))?;
+    std::fs::write(&tmp, bytes).map_err(|e| crate::trf!("บันทึกข้อมูลสำรองไม่ได้: {e}", "Could not save the backup: {e}"))?;
+    std::fs::rename(&tmp, path).map_err(|e| crate::trf!("บันทึกข้อมูลสำรองไม่ได้: {e}", "Could not save the backup: {e}"))?;
     Ok(rules.len())
 }
 
 pub struct Contents { pub settings: serde_json::Value, pub rules: Vec<Rule>, pub about: String }
 
 pub fn read(bytes: &[u8]) -> Result<Contents, String> {
-    let files = crate::xml::unzip(bytes).map_err(|_| "ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ Thai Braille Studio".to_string())?;
+    let files = crate::xml::unzip(bytes).map_err(|_| crate::tr!("ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ Thai Braille Studio", "This file is not a Thai Braille Studio backup").to_string())?;
     let get = |n: &str| files.iter().find(|(f, _)| f == n).map(|(_, b)| b.clone());
-    let s = get(SETTINGS).ok_or("ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ Thai Braille Studio")?;
-    let mut settings: serde_json::Value = serde_json::from_slice(&s).map_err(|e| format!("การตั้งค่าในข้อมูลสำรองเสีย: {e}"))?;
+    let s = get(SETTINGS).ok_or(crate::tr!("ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ Thai Braille Studio", "This file is not a Thai Braille Studio backup"))?;
+    let mut settings: serde_json::Value = serde_json::from_slice(&s).map_err(|e| crate::trf!("การตั้งค่าในข้อมูลสำรองเสีย: {e}", "The settings in the backup are damaged: {e}"))?;
     scrub(&mut settings);
     let rules = get(RULES).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let about = get(ABOUT).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
@@ -91,7 +91,7 @@ pub struct Restored { pub added: usize, pub kept: usize, pub about: String }
 /// A backup restored: its settings used (not this computer's printers and paths), and its corrections added
 /// where this person has none for the word.
 pub fn restore(path: &Path) -> Result<Restored, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("เปิด {} ไม่ได้: {e}", path.display()))?;
+    let bytes = std::fs::read(path).map_err(|e| crate::tr!("เปิด {} ไม่ได้: {}", "Could not open {}: {}", path.display(), e))?;
     let c = read(&bytes)?;
     merge(&Settings::load(), &c.settings).save()?;
     let total = c.rules.len();

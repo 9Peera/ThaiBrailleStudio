@@ -1,0 +1,78 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab id="tbs1Tab" label="Braille 1.0" keytip="B1">
+        <group id="tbs1Translate" label="Translate">
+          <button id="tbs1Document" label="Translate this document" size="large" imageMso="FilePrintPreview" keytip="T"
+                  screentip="Translate this document into braille" supertip="Creates a new braille document with pages as set. Music and mathematics in the document are translated too."
+                  onAction="OnTranslate" />
+          <button id="tbs1Music" label="Open music…" size="large" imageMso="FileOpen" keytip="M"
+                  screentip="Translate a music file into braille" supertip="MusicXML (.musicxml, .xml, .mxl), ABC (.abc) or Thai notation in a text file (.txt)"
+                  onAction="OnOpenMusic" />
+        </group>
+        <group id="tbs1Output" label="Emboss and save">
+          <button id="tbs1Emboss" label="Emboss braille" size="large" imageMso="FilePrint" keytip="E"
+                  screentip="Send this document to the braille embosser" supertip="Uses the embosser, paper and margins from Settings, and tells you the pages and what to check before sending."
+                  onAction="OnEmboss" />
+          <button id="tbs1Brf" label="Save BRF…" size="large" imageMso="FileSaveAs" keytip="S"
+                  screentip="Save braille for braille embossers" onAction="OnSaveBrf" />
+          <button id="tbs1Editor" label="Edit braille…" imageMso="EditDocument" keytip="D"
+                  screentip="Six-key braille editor" supertip="Type with F D S J K L like a braille writer. Opens BRF/PEF files. F6 reads the print of the line."
+                  onAction="OnEditor" />
+          <button id="tbs1Back" label="Back-translate braille file…" imageMso="FileOpen" keytip="K"
+                  screentip="Open a BRF or PEF file and translate it back to print" onAction="OnBackFile" />
+          <button id="tbs1Tactile" label="Tactile graphic…" size="large" imageMso="PictureInsertFromFile" keytip="N"
+                  screentip="Make a tactile graphic from a picture file" supertip="Opens the tactile graphics tool in Thai Braille Studio; paste the [[ภาพนูน …]] marker into the document"
+                  onAction="OnTactile" />
+        </group>
+        <group id="tbs1Proof" label="Proofreading">
+          <button id="tbs1Next" label="Next point to check" imageMso="NextComment" keytip="X"
+                  screentip="Go to the next point to check (Ctrl+Alt+Shift+N)" supertip="Selects a paragraph the program formatted itself (heading, list, joined lines) or with a split word. The reason is in the status bar (NVDA+End)."
+                  onAction="OnReviewNext" />
+          <button id="tbs1Prev" label="Previous point" imageMso="PreviousComment" keytip="V"
+                  screentip="Go to the previous point to check (Ctrl+Alt+Shift+B)" onAction="OnReviewPrevious" />
+          <menu id="tbs1Format" label="Paragraph format" imageMso="ParagraphDialog" keytip="F"
+                screentip="Braille format of the paragraph at the cursor" supertip="The text is not changed; kept in the document for the next translation">
+            <button id="tbs1F0" label="Paragraph" keytip="1" onAction="OnFormat0" />
+            <button id="tbs1F1" label="Not a paragraph (flush left)" keytip="2" onAction="OnFormat1" />
+            <button id="tbs1F2" label="Heading level 1" keytip="3" onAction="OnFormat2" />
+            <button id="tbs1F3" label="Heading level 2" keytip="4" onAction="OnFormat3" />
+            <button id="tbs1F4" label="Heading level 3" keytip="5" onAction="OnFormat4" />
+            <button id="tbs1F5" label="List item" keytip="6" onAction="OnFormat5" />
+            <button id="tbs1F6" label="List item level 2" keytip="7" onAction="OnFormat6" />
+            <button id="tbs1F7" label="List item level 3" keytip="8" onAction="OnFormat7" />
+            <button id="tbs1F8" label="Start a new paragraph at this line" keytip="N" onAction="OnFormat8" />
+            <button id="tbs1F9" label="Join with the paragraph above" keytip="J" onAction="OnFormat9" />
+            <button id="tbs1F10" label="Let the program decide" keytip="A" onAction="OnFormat10" />
+          </menu>
+          <button id="tbs1PrintPage" label="Insert print page" imageMso="HeaderFooterPageNumberInsertGallery" keytip="P"
+                  screentip="Insert [[หน้า n]] where a page of the print book begins (Ctrl+Alt+Shift+P)" supertip="The number follows the previous marker; type over it to change it"
+                  onAction="OnInsertPrintPage" />
+          <button id="tbs1Head" label="Insert running head" imageMso="HeaderInsertGallery" keytip="H"
+                  screentip="Insert [[หัวกระดาษ …]] (Ctrl+Alt+Shift+H)" supertip="Select text first to use it as the running head, or type it in the marker"
+                  onAction="OnInsertHead" />
+        </group>
+        <group id="tbs1SettingsGroup" label="Settings">
+          <dropDown id="tbs1Set" label="Rule set" keytip="G" sizeString="Thai grade 2 (2016 standard) with English UEB grade 2"
+                    getItemCount="GetSetCount" getItemLabel="GetSetLabel" getSelectedItemIndex="GetSetIndex" onAction="OnSetChanged" />
+          <editBox id="tbs1Width" label="Cells per line (0 = as the paper)" keytip="W" sizeString="000" getText="GetWidth" onChange="OnWidth" />
+          <editBox id="tbs1Lines" label="Lines per page (0 = as the paper)" keytip="L" sizeString="000" getText="GetLines" onChange="OnLines" />
+          <button id="tbs1Settings" label="Settings…" imageMso="PropertySheet" keytip="O"
+                  screentip="Embosser, paper, page numbers, running heads, books" onAction="OnSettings" />
+        </group>
+        <group id="tbs1Help" label="Help">
+          <button id="tbs1Correct" label="Correct translation…" imageMso="SpellingAndGrammar" keytip="C"
+                  screentip="Remember the correct translation of the selected word" supertip="Select a wrongly translated word and type the correct braille with F D S J K L. For this document, all documents, or sent to the team for approval."
+                  onAction="OnCorrect" />
+          <button id="tbs1Report" label="Report a problem…" imageMso="ReviewNewComment" keytip="R"
+                  screentip="Report a wrong translation or a suggestion" supertip="Select the wrong word first, then type the correct braille with F D S J K L. Sent by email or GitHub."
+                  onAction="OnReport" />
+          <button id="tbs1Manual" label="User manual" imageMso="Help" keytip="U"
+                  screentip="Open the user manual" supertip="A step-by-step manual in Thai and English: everything in the program, the Word add-in, Notepad++ and NVDA"
+                  onAction="OnManual" />
+          <button id="tbs1About" label="About" imageMso="Info" keytip="A" onAction="OnAbout" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

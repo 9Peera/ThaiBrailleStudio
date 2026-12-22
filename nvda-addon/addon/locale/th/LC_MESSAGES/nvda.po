@@ -63,3 +63,6 @@ msgstr "แปลข้อความที่เลือก หรือท�
 
 msgid "Translates the text on the clipboard into braille in Thai Braille Studio"
 msgstr "แปลข้อความในคลิปบอร์ดเป็นอักษรเบรลล์ใน Thai Braille Studio"
+
+msgid "Opens the user manual of Thai Braille Studio"
+msgstr "เปิดคู่มือการใช้งาน Thai Braille Studio"

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Thai Braille Studio</title>
   <link rel="stylesheet" href="style.css">
+  <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -23,6 +24,7 @@
       <button id="words" type="button" aria-keyshortcuts="Control+Shift+K">คำแก้… <kbd>Ctrl+Shift+K</kbd></button>
       <button id="update" type="button" hidden>มีรุ่นใหม่…</button>
       <button id="report" type="button" aria-keyshortcuts="Control+Shift+R">แจ้งปัญหา… <kbd>Ctrl+Shift+R</kbd></button>
+      <button id="manual" type="button" aria-keyshortcuts="F1">คู่มือ <kbd>F1</kbd></button>
     </div>
   </header>
 
@@ -239,6 +241,12 @@
     <form method="dialog" id="settings-form">
       <h2 id="settings-title">ตั้งค่า</h2>
       <fieldset>
+        <legend>ภาษาของโปรแกรม</legend>
+        <label>ภาษาของเมนูและหน้าต่าง
+          <select name="ui_language"><option value="auto">อัตโนมัติ (ตาม Windows)</option><option value="th">ไทย</option><option value="en">English</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
         <legend>การแปล</legend>
         <label>ชุดกฎ <select name="rules"></select></label>
         <label>การจัดรูปแบบ
@@ -316,10 +324,10 @@
         <label>ชื่อเรื่อง <input name="book.title" type="text"></label>
         <label>ผู้แต่ง <input name="book.author" type="text"></label>
         <label>ผู้ผลิต <input name="book.producer" type="text"></label>
-        <label>ผู้ถอด <input name="book.transcriber" type="text"></label>
-        <label>ผู้ตรวจทาน <input name="book.proofreader" type="text"></label>
+        <label>ผู้แปลและตัดต่ออักษรเบรลล์ <input name="book.transcriber" type="text"></label>
+        <label>ผู้ตรวจพิสูจน์อักษรเบรลล์ <input name="book.proofreader" type="text"></label>
         <label>ปีที่ผลิต <input name="book.year" type="text"></label>
-        <label>หมายเหตุผู้ถอด <textarea name="book.note" rows="3"></textarea></label>
+        <label>หมายเหตุผู้แปลและตัดต่ออักษรเบรลล์ <textarea name="book.note" rows="3"></textarea></label>
       </fieldset>
       <fieldset>
         <legend>ภาพนูนความละเอียดสูง</legend>
@@ -466,6 +474,19 @@
         <button type="button" id="t-word-reset" hidden>ใช้ตามการตั้งค่า</button>
         <button value="close">ปิด</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- user manual (F1) -->
+  <dialog id="manual-dialog" aria-labelledby="manual-title">
+    <form method="dialog">
+      <h2 id="manual-title">คู่มือการใช้งาน</h2>
+      <div class="manual-bar">
+        <label>สารบัญ <select id="manual-toc"></select></label>
+        <button id="manual-other" type="button">อ่านฉบับภาษาอังกฤษ</button>
+        <button value="close">ปิด</button>
+      </div>
+      <article id="manual-body" tabindex="0" aria-labelledby="manual-title"></article>
     </form>
   </dialog>
 

@@ -67,7 +67,10 @@
           <button id="tbs1Report" label="แจ้งปัญหา…" imageMso="ReviewNewComment" keytip="R"
                   screentip="แจ้งคำที่แปลผิดหรือข้อเสนอแนะ" supertip="เลือกคำที่แปลผิดก่อน แล้วพิมพ์อักษรเบรลล์ที่ถูกต้องด้วยแป้น F D S J K L ส่งทางอีเมลหรือ GitHub"
                   onAction="OnReport" />
-          <button id="tbs1About" label="เกี่ยวกับ" imageMso="Help" keytip="A" onAction="OnAbout" />
+          <button id="tbs1Manual" label="คู่มือการใช้งาน" imageMso="Help" keytip="U"
+                  screentip="เปิดคู่มือการใช้งาน" supertip="คู่มือทีละขั้นตอน ภาษาไทยและอังกฤษ ทุกความสามารถของโปรแกรม ส่วนเสริม Word, Notepad++ และ NVDA"
+                  onAction="OnManual" />
+          <button id="tbs1About" label="เกี่ยวกับ" imageMso="Info" keytip="A" onAction="OnAbout" />
         </group>
       </tab>
     </tabs>

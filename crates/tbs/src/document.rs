@@ -113,7 +113,7 @@ pub fn layout(set: &mut RuleSet, name: &str, bytes: &[u8], opts: &Options) -> Re
             let read = ocr.as_ref().map(|f| move |b: &[u8], m: &str| f(b, m));
             let (blocks, notes) = match crate::import::recognise(name, bytes) {
                 Some("pdf") => crate::import::pdf_with(bytes, read.as_ref().map(|f| f as crate::import::Ocr), opts.force_ocr)?,
-                Some("image") => match &read { Some(f) => crate::import::image_with(bytes, crate::import::image_mime(bytes), f)?, None => return Err("ภาพต้องอ่านด้วย OCR ตั้งค่า OCR ได้ในหน้าตั้งค่า".into()) },
+                Some("image") => match &read { Some(f) => crate::import::image_with(bytes, crate::import::image_mime(bytes), f)?, None => return Err(crate::tr!("ภาพต้องอ่านด้วย OCR ตั้งค่า OCR ได้ในหน้าตั้งค่า", "Pictures must be read with OCR: set it up in Settings").into()) },
                 _ => crate::import::read_with_warnings(name, bytes, opts.base.as_deref())?,
             };
             let mut d = crate::structured::build_with(&blocks, &|b, alt| opts.pictures.marker(b, alt));
@@ -188,7 +188,7 @@ pub fn set_override(list: &mut Vec<crate::format::Override>, key: &str, format: 
 pub fn save_overrides(document: &std::path::Path, list: &[crate::format::Override]) -> Result<(), String> {
     let path = overrides_path(document);
     if list.is_empty() { let _ = std::fs::remove_file(&path); return Ok(()); }
-    std::fs::write(&path, serde_json::to_vec_pretty(list).unwrap()).map_err(|e| format!("บันทึกรูปแบบย่อหน้าไม่ได้: {e}"))
+    std::fs::write(&path, serde_json::to_vec_pretty(list).unwrap()).map_err(|e| crate::trf!("บันทึกรูปแบบย่อหน้าไม่ได้: {e}", "Could not save the paragraph formats: {e}"))
 }
 
 /// Text from bytes: UTF-8 (with or without a byte order mark), UTF-16 with a byte order mark, else Thai
