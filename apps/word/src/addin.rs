@@ -181,7 +181,7 @@ impl IDispatch_Impl for AddIn_Impl {
                     Ok(())
                 }
                 112 => {
-                    word::message(&format!("Thai Braille Studio {}\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© SAINT Technology — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
+                    word::message(&format!("Thai Braille Studio {}\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© มูลนิธิธรรมิกชนเพื่อคนตาบอดในประเทศไทย ในพระบรมราชูปถัมภ์ — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
                     Ok(())
                 }
                 113 => self.emboss(),
@@ -445,7 +445,7 @@ impl AddIn_Impl {
     }
 
     fn studio_with(&self, args: &[&str]) -> Result<()> {
-        let exe = std::path::Path::new(&crate::module_path()).with_file_name("thai-braille-studio.exe");
+        let exe = studio_exe(std::path::Path::new(&crate::module_path()), &install_dirs());
         if let Err(e) = std::process::Command::new(&exe).args(args).spawn() {
             word::message(&format!("เปิดโปรแกรม Thai Braille Studio ไม่ได้ ({}): {e}", exe.display()), true);
         }
@@ -479,5 +479,61 @@ impl AddIn_Impl {
         std::fs::write(&path, tbs::document::to_brf(&pages)).map_err(|e| windows::core::Error::new(E_POINTER, format!("บันทึกไม่ได้: {e}")))?;
         word::message(&format!("บันทึก {path} แล้ว ({} หน้า)", pages.len()), false);
         Ok(())
+    }
+}
+
+const STUDIO_EXE: &str = "thai-braille-studio.exe";
+
+/// The main program. The installer puts this DLL in <install>\\word\\x64 (or x86) and the program in
+/// <install>, so the folders above the DLL come first, then where the installer recorded the install
+/// (`dirs`), then the usual folder. A missing program gives the first place, for the message.
+pub fn studio_exe(dll: &std::path::Path, dirs: &[std::path::PathBuf]) -> std::path::PathBuf {
+    let near = dll.ancestors().skip(1).take(3).map(|d| d.join(STUDIO_EXE));
+    let recorded = dirs.iter().map(|d| d.join(STUDIO_EXE));
+    let pf = std::env::var_os("ProgramFiles").map(std::path::PathBuf::from).unwrap_or_else(|| "C:\\Program Files".into());
+    let mut all = near.chain(recorded).chain([pf.join("Thai Braille Studio").join(STUDIO_EXE)]);
+    let first = dll.ancestors().nth(3).map(|d| d.join(STUDIO_EXE));
+    all.find(|p| p.is_file()).or(first).unwrap_or_else(|| STUDIO_EXE.into())
+}
+
+/// InstallDir from Software\\ThaiBrailleStudio, per user then per machine.
+fn install_dirs() -> Vec<std::path::PathBuf> {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    let mut out = Vec::new();
+    for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+        let mut buf = [0u16; 1024];
+        let mut size = (buf.len() * 2) as u32;
+        let ok = unsafe { RegGetValueW(root, w!("Software\\ThaiBrailleStudio"), w!("InstallDir"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size)) };
+        if ok.is_ok() {
+            let n = buf.iter().position(|&c| c == 0).unwrap_or(0);
+            if n > 0 { out.push(String::from_utf16_lossy(&buf[..n]).into()); }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod studio_tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_program_above_the_dll() {
+        let root = std::env::temp_dir().join(format!("tbs-word-{}", std::process::id()));
+        let dll_dir = root.join("word").join("x64");
+        std::fs::create_dir_all(&dll_dir).unwrap();
+        let dll = dll_dir.join("thai_braille_studio_word.dll");
+        // nowhere: the install folder is named, for the message
+        let pf = std::env::var_os("ProgramFiles").map(std::path::PathBuf::from).unwrap_or_default();
+        if !pf.join("Thai Braille Studio").join(STUDIO_EXE).is_file() {
+            assert_eq!(studio_exe(&dll, &[]).parent().unwrap(), root.as_path());
+        }
+        // the installed layout
+        std::fs::write(root.join(STUDIO_EXE), b"").unwrap();
+        assert_eq!(studio_exe(&dll, &[]), root.join(STUDIO_EXE));
+        // the recorded folder when the DLL is elsewhere
+        let other = std::env::temp_dir().join(format!("tbs-word-other-{}", std::process::id())).join("x.dll");
+        assert_eq!(studio_exe(&other, &[root.clone()]), root.join(STUDIO_EXE));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

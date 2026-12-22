@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # Thai Braille Studio for NVDA: the parts that need neither NVDA nor Windows (tested on their own).
-# Copyright (C) SAINT Technology. GPL-3.0-or-later.
+# Copyright (C) มูลนิธิธรรมิกชนเพื่อคนตาบอดในประเทศไทย ในพระบรมราชูปถัมภ์. GPL-3.0-or-later.
 from __future__ import annotations
 
 import json
