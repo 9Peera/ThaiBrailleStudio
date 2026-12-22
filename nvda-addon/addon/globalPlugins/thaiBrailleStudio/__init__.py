@@ -2,7 +2,7 @@
 # Thai Braille Studio for NVDA: translate the selection or the document in any program with Thai Braille Studio.
 # The program translates (the same rules, settings and corrections as Word and Notepad++) and shows the braille;
 # Enter on a braille word there puts the caret on the word back in Notepad, Notepad++ and other edit fields.
-# Copyright (C) SAINT Technology. GPL-3.0-or-later.
+# Copyright (C) มูลนิธิธรรมิกชนเพื่อคนตาบอดในประเทศไทย ในพระบรมราชูปถัมภ์. GPL-3.0-or-later.
 
 import os
 import subprocess

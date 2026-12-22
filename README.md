@@ -5,8 +5,8 @@ Thai Braille Studio รุ่นใหม่ เขียนใหม่ทั�
 
 ## ดาวน์โหลด
 
-รุ่นล่าสุด: [Thai Braille Studio 1.0.1](https://github.com/9Peera/ThaiBrailleStudio/releases/latest)
-(Windows 10/11 แบบ 64 บิต ไฟล์ `ThaiBrailleStudio-1.0.1-x64.msi` และส่วนเสริม NVDA) วิธีติดตั้ง: [docs/install.md](docs/install.md)
+รุ่นล่าสุด: [Thai Braille Studio 1.0.2](https://github.com/9Peera/ThaiBrailleStudio/releases/latest)
+(Windows 10/11 แบบ 64 บิต ไฟล์ `ThaiBrailleStudio-1.0.2-x64.msi` และส่วนเสริม NVDA) วิธีติดตั้ง: [docs/install.md](docs/install.md)
 
 ใช้งานได้ฟรี และนำโค้ดไปศึกษา แก้ไข พัฒนาต่อยอดได้ภายใต้สัญญาอนุญาต GPL-3.0-or-later ([LICENSE](LICENSE))
 งานที่พัฒนาต่อยอดและเผยแพร่ต้องเปิดโค้ดภายใต้สัญญาอนุญาตเดียวกัน

@@ -148,7 +148,7 @@ mod plugin {
     extern "C" fn settings() { run(&["--settings".into()]); }
     extern "C" fn corrections() { run(&["--words".into()]); }
     extern "C" fn about() {
-        message(&format!("Thai Braille Studio {} สำหรับ Notepad++\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© SAINT Technology — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
+        message(&format!("Thai Braille Studio {} สำหรับ Notepad++\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© มูลนิธิธรรมิกชนเพื่อคนตาบอดในประเทศไทย ในพระบรมราชูปถัมภ์ — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
     }
 
     struct Items(Vec<FuncItem>);
