@@ -73,7 +73,7 @@ fn ribbon_and_callbacks() {
     let label = call(&d, "GetSetLabel", vec![control.clone(), int(0)]);
     let label: &ManuallyDrop<BSTR> = unsafe { &label.Anonymous.Anonymous.Anonymous.bstrVal };
     let first = tbs::builtin::CHOICES[0];
-    assert!([tbs::builtin::describe(first), tbs::i18n::rule_set_name_en(first).unwrap().to_string()].contains(&label.to_string()), "{}", label);
+    assert!([tbs::builtin::describe(first), tbs::i18n::rule_set_name_en(first).unwrap().to_string()].contains(&label.to_string()), "{}", label.to_string());
     let width = call(&d, "GetWidth", vec![control]);
     assert!(!unsafe { &width.Anonymous.Anonymous.Anonymous.bstrVal }.to_string().is_empty());
 }
