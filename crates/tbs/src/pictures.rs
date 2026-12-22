@@ -47,9 +47,9 @@ pub fn cache_folder() -> PathBuf { std::env::temp_dir().join("ThaiBrailleStudio"
 
 /// The picture written where the layout reads it (once: the name is its key).
 pub fn cached(bytes: &[u8], folder: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(folder).map_err(|e| format!("สร้างโฟลเดอร์ภาพไม่ได้: {e}"))?;
+    std::fs::create_dir_all(folder).map_err(|e| crate::trf!("สร้างโฟลเดอร์ภาพไม่ได้: {e}", "Could not create the picture folder: {e}"))?;
     let p = folder.join(format!("{}.{}", key(bytes), extension(bytes)));
-    if !p.is_file() { std::fs::write(&p, bytes).map_err(|e| format!("เขียนภาพไม่ได้: {e}"))?; }
+    if !p.is_file() { std::fs::write(&p, bytes).map_err(|e| crate::trf!("เขียนภาพไม่ได้: {e}", "Could not write the picture: {e}"))?; }
     Ok(p)
 }
 
@@ -102,8 +102,8 @@ fn read(p: &Path) -> Choices { std::fs::read(p).ok().and_then(|b| serde_json::fr
 fn write(p: &Path, c: &Choices) -> Result<(), String> {
     if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
     let tmp = p.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(c).unwrap()).map_err(|e| format!("บันทึกการเลือกภาพไม่ได้: {e}"))?;
-    std::fs::rename(&tmp, p).map_err(|e| format!("บันทึกการเลือกภาพไม่ได้: {e}"))
+    std::fs::write(&tmp, serde_json::to_vec_pretty(c).unwrap()).map_err(|e| crate::trf!("บันทึกการเลือกภาพไม่ได้: {e}", "Could not save the picture choices: {e}"))?;
+    std::fs::rename(&tmp, p).map_err(|e| crate::trf!("บันทึกการเลือกภาพไม่ได้: {e}", "Could not save the picture choices: {e}"))
 }
 
 /// The person's choices.
@@ -111,7 +111,7 @@ pub fn user() -> Choices { user_path().map(|p| read(&p)).unwrap_or_default() }
 
 /// A choice kept in the person's list (None forgets it).
 pub fn save_user(key: &str, choice: Option<Choice>) -> Result<(), String> {
-    let p = user_path().ok_or("ไม่พบโฟลเดอร์การตั้งค่า")?;
+    let p = user_path().ok_or(crate::tr!("ไม่พบโฟลเดอร์การตั้งค่า", "The settings folder was not found"))?;
     let mut c = read(&p);
     match choice { Some(x) => { c.insert(key.to_string(), x); } None => { c.remove(key); } }
     write(&p, &c)

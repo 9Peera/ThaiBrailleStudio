@@ -127,10 +127,10 @@ pub fn build_with(blocks: &[Block], picture: &dyn Fn(&[u8], &str) -> Option<Stri
                 for (alt, image) in pics {
                     let alt = note_text(&alt);
                     if let Some(m) = image.as_deref().and_then(|b| picture(b, &alt)) {
-                        if alt.is_empty() { d.warnings.push(format!("ภาพนูนในย่อหน้าที่ {} ไม่มีคำอธิบาย (ข้อความแสดงแทน)", i + 1)); }
+                        if alt.is_empty() { d.warnings.push(crate::tr!("ภาพนูนในย่อหน้าที่ {} ไม่มีคำอธิบาย (ข้อความแสดงแทน)", "The tactile graphic in paragraph {} has no description (alternative text)", i + 1)); }
                         push(&mut d, m, i);
                     } else if alt.is_empty() {
-                        d.warnings.push(format!("ภาพในย่อหน้าที่ {} ไม่มีคำอธิบาย (ข้อความแสดงแทน)", i + 1));
+                        d.warnings.push(crate::tr!("ภาพในย่อหน้าที่ {} ไม่มีคำอธิบาย (ข้อความแสดงแทน)", "The picture in paragraph {} has no description (alternative text)", i + 1));
                         push(&mut d, "[[รูปแบบ ชิดซ้าย]]ภาพ".into(), i);
                     } else {
                         push(&mut d, format!("[[รูปแบบ ชิดซ้าย]]ภาพ: {alt}"), i);

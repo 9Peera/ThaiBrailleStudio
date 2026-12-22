@@ -31,6 +31,7 @@ pub unsafe trait IRibbonExtensibility: IDispatch {
 }
 
 const RIBBON: &str = include_str!("ribbon.xml");
+const RIBBON_EN: &str = include_str!("ribbon-en.xml");
 
 /// The ribbon's callbacks: name → dispatch id.
 const CALLBACKS: &[(&str, i32)] = &[
@@ -57,6 +58,7 @@ const CALLBACKS: &[(&str, i32)] = &[
     ("OnEditor", 121),
     ("OnBackFile", 122),
     ("OnCorrect", 123),
+    ("OnManual", 124),
     ("OnFormat0", 130), ("OnFormat1", 131), ("OnFormat2", 132), ("OnFormat3", 133), ("OnFormat4", 134), ("OnFormat5", 135),
     ("OnFormat6", 136), ("OnFormat7", 137), ("OnFormat8", 138), ("OnFormat9", 139), ("OnFormat10", 140),
 ];
@@ -95,7 +97,9 @@ impl IDTExtensibility2_Impl for AddIn_Impl {
     unsafe fn OnConnection(&self, application: *mut c_void, _mode: i32, _addin: *mut c_void, _custom: *mut *mut SAFEARRAY) -> HRESULT {
         let mut st = self.state.borrow_mut();
         st.app = word::dispatch_from_raw(application);
-        st.settings = Some(Settings::load());
+        let settings = Settings::load();
+        tbs::i18n::set(tbs::i18n::resolve(&settings.ui_language, crate::system_is_thai()));
+        st.settings = Some(settings);
         drop(st);
         crate::keys::install(self as *const AddIn_Impl);
         S_OK
@@ -115,7 +119,7 @@ impl IDTExtensibility2_Impl for AddIn_Impl {
 impl IRibbonExtensibility_Impl for AddIn_Impl {
     unsafe fn GetCustomUI(&self, _ribbon_id: *const u16, xml: *mut BSTR) -> HRESULT {
         if xml.is_null() { return E_POINTER; }
-        xml.write(BSTR::from(RIBBON));
+        xml.write(BSTR::from(if tbs::i18n::english() { RIBBON_EN } else { RIBBON }));
         S_OK
     }
 }
@@ -155,7 +159,7 @@ impl IDispatch_Impl for AddIn_Impl {
                 105 => {
                     let i = arg(0).and_then(|v| word::as_i32(v).ok()).unwrap_or(0).max(0) as usize;
                     let name = tbs::builtin::CHOICES.get(i).copied().unwrap_or("");
-                    ret(word::text_var(&tbs::builtin::describe(name)));
+                    ret(word::text_var(&tbs::builtin::label(name)));
                     Ok(())
                 }
                 106 => {
@@ -176,12 +180,12 @@ impl IDispatch_Impl for AddIn_Impl {
                         // 0: what the paper takes
                         Ok(n) if id == 109 => self.update(|s| s.cells = if n == 0 { 0 } else { n.clamp(10, 100) }),
                         Ok(n) => self.update(|s| s.lines = if n == 0 { 0 } else { n.clamp(3, 60) }),
-                        Err(_) => word::message("ใส่เป็นตัวเลข (0 = ตามกระดาษ)", true),
+                        Err(_) => word::message(tbs::tr!("ใส่เป็นตัวเลข (0 = ตามกระดาษ)", "Enter a number (0 = as the paper)"), true),
                     }
                     Ok(())
                 }
                 112 => {
-                    word::message(&format!("Thai Braille Studio {}\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© มูลนิธิธรรมิกชนเพื่อคนตาบอดในประเทศไทย ในพระบรมราชูปถัมภ์ — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
+                    word::message(&tbs::tr!("Thai Braille Studio {}\nแปลอักษรเบรลล์ไทย อังกฤษ คณิตศาสตร์ และโน้ตดนตรี\n© มูลนิธิธรรมิกชนเพื่อคนตาบอดในประเทศไทย ในพระบรมราชูปถัมภ์ — GPL-3.0", "Thai Braille Studio {}\nBraille translation for Thai, English, mathematics and music\n© Thammikachon Foundation for the Blind in Thailand, under Royal Patronage — GPL-3.0", env!("CARGO_PKG_VERSION")), false);
                     Ok(())
                 }
                 113 => self.emboss(),
@@ -195,6 +199,7 @@ impl IDispatch_Impl for AddIn_Impl {
                 121 => self.studio("--editor"),
                 122 => self.studio("--back"),
                 123 => self.correct(),
+                124 => self.studio("--manual"),
                 130..=140 => self.set_format((id - 130) as usize),
                 _ => Err(DISP_E_MEMBERNOTFOUND.into()),
             }
@@ -202,8 +207,8 @@ impl IDispatch_Impl for AddIn_Impl {
         match outcome {
             Ok(Ok(())) => Ok(()),
             Ok(Err(e)) if e.code() == DISP_E_MEMBERNOTFOUND => Err(e),
-            Ok(Err(e)) => { word::message(&format!("ทำไม่สำเร็จ: {}", e.message()), true); Ok(()) }
-            Err(_) => { word::message("เกิดข้อผิดพลาดภายในโปรแกรม กรุณาแจ้งปัญหา", true); Ok(()) }
+            Ok(Err(e)) => { word::message(&tbs::tr!("ทำไม่สำเร็จ: {}", "Failed: {}", e.message()), true); Ok(()) }
+            Err(_) => { word::message(tbs::tr!("เกิดข้อผิดพลาดภายในโปรแกรม กรุณาแจ้งปัญหา", "An internal error occurred. Please report it."), true); Ok(()) }
         }
     }
 }
@@ -244,9 +249,9 @@ impl AddIn_Impl {
     fn translate_document(&self) -> Result<()> {
         let (laid, name) = self.lay_out_document()?;
         let app = self.app()?;
-        word::braille_document(&app, &laid.pages, &format!("{name} (อักษรเบรลล์)"))?;
+        word::braille_document(&app, &laid.pages, &tbs::trf!("{name} (อักษรเบรลล์)", "{name} (braille)"))?;
         if !laid.checks.is_empty() {
-            word::message(&format!("ควรตรวจก่อนพิมพ์:\n{}", laid.checks.iter().take(12).map(|c| format!("• {c}")).collect::<Vec<_>>().join("\n")), true);
+            word::message(&tbs::tr!("ควรตรวจก่อนพิมพ์:\n{}", "Check before embossing:\n{}", laid.checks.iter().take(12).map(|c| format!("• {c}")).collect::<Vec<_>>().join("\n")), true);
         }
         self.state.borrow_mut().last = Some((laid.pages, name));
         Ok(())
@@ -258,10 +263,10 @@ impl AddIn_Impl {
     fn lay_out_document(&self) -> Result<(tbs::document::Laid, String)> {
         let app = self.app()?;
         let doc = word::object(&app, "ActiveDocument", vec![])?;
-        let name = word::get(&doc, "Name", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| "เอกสาร".into());
+        let name = word::get(&doc, "Name", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| tbs::tr!("เอกสาร", "Document").into());
         let full = word::get(&doc, "FullName", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).unwrap_or_else(|| name.clone());
         let folder = word::get(&doc, "Path", vec![]).ok().and_then(|v| word::as_string(&v.0).ok()).filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
-        word::status(&app, "กำลังอ่านโครงสร้างเอกสาร…");
+        word::status(&app, tbs::tr!("กำลังอ่านโครงสร้างเอกสาร…", "Reading the document structure…"));
         // pictures: the choices kept in the document over the person's, the setting for the rest
         let doc_choices: tbs::pictures::Choices = serde_json::from_str(&capture::variable(&doc, GRAPHICS_VARIABLE)).unwrap_or_default();
         let policy = tbs::settings::Settings::load().picture_policy(&doc_choices);
@@ -274,7 +279,7 @@ impl AddIn_Impl {
             let _ = capture::set_variable(&doc, GRAPHICS_VARIABLE, &if keep.is_empty() { String::new() } else { serde_json::to_string(&keep).unwrap() });
         }
         let overrides: Vec<tbs::format::Override> = serde_json::from_str(&capture::variable(&doc, FORMATS_VARIABLE)).unwrap_or_default();
-        word::status(&app, "กำลังแปล…");
+        word::status(&app, tbs::tr!("กำลังแปล…", "Translating…"));
         let mut laid = self.with_set(|rs, s| {
             let mut o = s.options(folder, false);
             o.profile.line_paragraphs = true;
@@ -287,7 +292,7 @@ impl AddIn_Impl {
             (cap.paras.get(block).copied().unwrap_or(1), format!("{} — {}", r.what, r.text))
         }).collect();
         self.state.borrow_mut().review = Some((full, points));
-        word::status(&app, &format!("{} หน้าอักษรเบรลล์ · จุดที่ควรตรวจ {} จุด (Ctrl+Alt+Shift+N)", laid.pages.len(), laid.review.len()));
+        word::status(&app, &tbs::tr!("{} หน้าอักษรเบรลล์ · จุดที่ควรตรวจ {} จุด (Ctrl+Alt+Shift+N)", "{} braille pages · {} points to check (Ctrl+Alt+Shift+N)", laid.pages.len(), laid.review.len()));
         Ok((laid, name))
     }
 
@@ -300,19 +305,20 @@ impl AddIn_Impl {
         let fresh = matches!(&self.state.borrow().review, Some((f, _)) if *f == full);
         if !fresh { self.lay_out_document()?; }
         let points = self.state.borrow().review.as_ref().map(|r| r.1.clone()).unwrap_or_default();
-        if points.is_empty() { word::message("ไม่มีจุดที่ควรตรวจ", false); return Ok(()); }
+        if points.is_empty() { word::message(tbs::tr!("ไม่มีจุดที่ควรตรวจ", "No points to check"), false); return Ok(()); }
         let here = capture::selection_paragraph(&app, &doc)?;
         let k = if step > 0 { points.iter().position(|p| p.0 > here) } else { points.iter().rposition(|p| p.0 < here) };
-        let (k, wrapped) = match k { Some(k) => (k, ""), None if step > 0 => (0, "กลับไปจุดแรก · "), None => (points.len() - 1, "ไปจุดสุดท้าย · ") };
+        let (k, wrapped) = match k { Some(k) => (k, ""), None if step > 0 => (0, tbs::tr!("กลับไปจุดแรก · ", "Back to the first point · ")), None => (points.len() - 1, tbs::tr!("ไปจุดสุดท้าย · ", "To the last point · ")) };
         let (para, what) = &points[k];
         capture::select_paragraph(&doc, *para)?;
-        word::status(&app, &format!("{wrapped}จุดที่ {} จาก {}: {what}", k + 1, points.len()));
+        word::status(&app, &tbs::tr!("{}จุดที่ {} จาก {}: {}", "{}Point {} of {}: {}", wrapped, k + 1, points.len(), what));
         Ok(())
     }
 
     /// The paragraph format FORMATS[i] for the paragraph at the cursor, kept in the document.
     fn set_format(&self, i: usize) -> Result<()> {
-        let Some((word_, label)) = tbs::format::FORMATS.get(i) else { return Ok(()) };
+        let Some((word_, _)) = tbs::format::FORMATS.get(i) else { return Ok(()) };
+        let label = tbs::format::format_label(i);
         let app = self.app()?;
         let doc = word::object(&app, "ActiveDocument", vec![])?;
         let here = capture::selection_paragraph(&app, &doc)?;
@@ -320,7 +326,7 @@ impl AddIn_Impl {
         let block = cap.paras.iter().rposition(|&p| p <= here).unwrap_or(0);
         let d = tbs::structured::build(&cap.blocks);
         let Some(line) = d.sources.iter().position(|&b| b == block).and_then(|l| d.text.split('\n').nth(l)) else {
-            word::message("ย่อหน้านี้ไม่มีข้อความ", true);
+            word::message(tbs::tr!("ย่อหน้านี้ไม่มีข้อความ", "This paragraph has no text"), true);
             return Ok(());
         };
         let key = tbs::format::override_key(line);
@@ -328,7 +334,7 @@ impl AddIn_Impl {
         tbs::document::set_override(&mut list, &key, word_);
         capture::set_variable(&doc, FORMATS_VARIABLE, &if list.is_empty() { String::new() } else { serde_json::to_string(&list).unwrap() })?;
         self.state.borrow_mut().review = None;
-        word::status(&app, &format!("จัดย่อหน้านี้เป็น {label} แล้ว (เก็บไว้ในเอกสาร ไม่แก้ข้อความ)"));
+        word::status(&app, &tbs::trf!("จัดย่อหน้านี้เป็น {label} แล้ว (เก็บไว้ในเอกสาร ไม่แก้ข้อความ)", "Paragraph formatted as {label} (kept in the document; the text is not changed)"));
         Ok(())
     }
 
@@ -343,7 +349,7 @@ impl AddIn_Impl {
         let marker = format!("[[หน้า {}]]", tbs::format::next_print_page(&before));
         word::call(&sel, "Collapse", vec![word::int(1)])?;
         word::call(&sel, "TypeText", vec![word::text_var(&marker)])?;
-        word::status(&app, &format!("แทรก {marker} แล้ว แก้เลขได้โดยพิมพ์ทับ"));
+        word::status(&app, &tbs::trf!("แทรก {marker} แล้ว แก้เลขได้โดยพิมพ์ทับ", "Inserted {marker}; type over the number to change it"));
         Ok(())
     }
 
@@ -358,9 +364,9 @@ impl AddIn_Impl {
         word::call(&sel, "TypeText", vec![word::text_var(&format!("[[หัวกระดาษ {picked}]]"))])?;
         if picked.is_empty() {
             word::call(&sel, "MoveLeft", vec![word::int(1), word::int(2)])?;
-            word::status(&app, "พิมพ์หัวกระดาษ (ปล่อยว่าง = เลิกแสดงหัวกระดาษ)");
+            word::status(&app, tbs::tr!("พิมพ์หัวกระดาษ (ปล่อยว่าง = เลิกแสดงหัวกระดาษ)", "Type the running head (empty = stop showing a running head)"));
         } else {
-            word::status(&app, &format!("หัวกระดาษเปลี่ยนเป็น {picked} ตั้งแต่หน้าอักษรเบรลล์ถัดไป"));
+            word::status(&app, &tbs::trf!("หัวกระดาษเปลี่ยนเป็น {picked} ตั้งแต่หน้าอักษรเบรลล์ถัดไป", "The running head becomes {picked} from the next braille page"));
         }
         Ok(())
     }
@@ -374,7 +380,7 @@ impl AddIn_Impl {
             0x42 => self.review(-1),          // B
             _ => return false,
         };
-        if let Err(e) = r { word::message(&format!("ทำไม่สำเร็จ: {}", e.message()), true); }
+        if let Err(e) = r { word::message(&tbs::tr!("ทำไม่สำเร็จ: {}", "Failed: {}", e.message()), true); }
         true
     }
 
@@ -384,13 +390,13 @@ impl AddIn_Impl {
         let s = Settings::load();
         let e = s.embosser();
         if e.id == "generic" || s.printer.is_empty() {
-            word::message("เลือกรุ่นเครื่องพิมพ์อักษรเบรลล์และคิวพิมพ์ก่อน: แท็บ อักษรเบรลล์ 1.0 › ตั้งค่า…", true);
+            word::message(tbs::tr!("เลือกรุ่นเครื่องพิมพ์อักษรเบรลล์และคิวพิมพ์ก่อน: แท็บ อักษรเบรลล์ 1.0 › ตั้งค่า…", "Choose the embosser model and print queue first: Braille 1.0 tab › Settings…"), true);
             return Ok(());
         }
         let a = s.area();
-        let mut text = format!("พิมพ์ {name} {} หน้า ที่ {} ({})\n{}\n{} ชุด{}", laid.pages.len(), s.printer, e.name, a.summary(), s.copies.max(1), if s.duplex && e.duplex { " สองหน้า" } else { "" });
+        let mut text = tbs::tr!("พิมพ์ {} {} หน้า ที่ {} ({})\n{}\n{} ชุด{}", "Emboss {}, {} pages, on {} ({})\n{}\n{} copies{}", name, laid.pages.len(), s.printer, tbs::paper::display(e.name), a.summary(), s.copies.max(1), if s.duplex && e.duplex { tbs::tr!(" สองหน้า", ", double-sided") } else { "" });
         if !e.through_driver() { if let Ok((_, _, panel)) = s.job(&laid.pages) { if !panel.is_empty() { text.push_str(&format!("\n\n{panel}")); } } }
-        if !laid.checks.is_empty() { text.push_str(&format!("\n\nยังมีเรื่องที่ควรตรวจ {} เรื่อง", laid.checks.len())); }
+        if !laid.checks.is_empty() { text.push_str(&tbs::tr!("\n\nยังมีเรื่องที่ควรตรวจ {} เรื่อง", "\n\n{} things still to check", laid.checks.len())); }
         if !word::confirm(&text) { return Ok(()); }
         let r = if e.through_driver() {
             let p = &a.paper;
@@ -403,8 +409,8 @@ impl AddIn_Impl {
             s.job(&laid.pages).and_then(|(bytes, times, _)| tbs_print::send_raw(&s.printer, &name, &bytes, times))
         };
         match r {
-            Ok(()) => word::message(&format!("ส่ง {} หน้าไปที่ {} แล้ว", laid.pages.len(), s.printer), false),
-            Err(e) => word::message(&format!("พิมพ์ไม่สำเร็จ: {e}"), true),
+            Ok(()) => word::message(&tbs::tr!("ส่ง {} หน้าไปที่ {} แล้ว", "Sent {} pages to {}", laid.pages.len(), s.printer), false),
+            Err(e) => word::message(&tbs::trf!("พิมพ์ไม่สำเร็จ: {e}", "Could not emboss: {e}"), true),
         }
         self.state.borrow_mut().last = Some((laid.pages, name));
         Ok(())
@@ -419,7 +425,7 @@ impl AddIn_Impl {
         let app = self.app()?;
         let Some(bytes) = capture::selected_picture(&app) else { return self.studio("--tactile") };
         if !tbs::pictures::readable(&bytes) {
-            word::message("ภาพนี้เป็นภาพแบบที่ทำภาพนูนไม่ได้ (เช่น EMF/WMF หรือแผนภูมิของ Office)\nบันทึกเป็น PNG หรือ JPEG แล้ววางแทนภาพเดิม", true);
+            word::message(tbs::tr!("ภาพนี้เป็นภาพแบบที่ทำภาพนูนไม่ได้ (เช่น EMF/WMF หรือแผนภูมิของ Office)\nบันทึกเป็น PNG หรือ JPEG แล้ววางแทนภาพเดิม", "This picture cannot be made tactile (such as EMF/WMF or an Office chart).\nSave it as PNG or JPEG and put that in its place."), true);
             return Ok(());
         }
         let path = tbs::pictures::cached(&bytes, &tbs::pictures::cache_folder()).map_err(|e| windows::core::Error::new(E_POINTER, e))?;
@@ -447,7 +453,7 @@ impl AddIn_Impl {
     fn studio_with(&self, args: &[&str]) -> Result<()> {
         let exe = studio_exe(std::path::Path::new(&crate::module_path()), &install_dirs());
         if let Err(e) = std::process::Command::new(&exe).args(args).spawn() {
-            word::message(&format!("เปิดโปรแกรม Thai Braille Studio ไม่ได้ ({}): {e}", exe.display()), true);
+            word::message(&tbs::tr!("เปิดโปรแกรม Thai Braille Studio ไม่ได้ ({}): {}", "Could not open Thai Braille Studio ({}): {}", exe.display(), e), true);
         }
         Ok(())
     }
@@ -455,17 +461,17 @@ impl AddIn_Impl {
     /// A score or Thai notation chosen in Word's file dialog, in braille in a new document.
     fn open_music(&self) -> Result<()> {
         let app = self.app()?;
-        let Some(path) = word::pick_file(&app, "เปิดโน้ตดนตรี", &[
-            ("โน้ตดนตรี (MusicXML, ABC)", "*.musicxml;*.xml;*.mxl;*.abc"),
-            ("โน้ตไทย (ไฟล์ข้อความ)", "*.txt"),
+        let Some(path) = word::pick_file(&app, tbs::tr!("เปิดโน้ตดนตรี", "Open music"), &[
+            (tbs::tr!("โน้ตดนตรี (MusicXML, ABC)", "Music (MusicXML, ABC)"), "*.musicxml;*.xml;*.mxl;*.abc"),
+            (tbs::tr!("โน้ตไทย (ไฟล์ข้อความ)", "Thai notation (text file)"), "*.txt"),
         ])? else { return Ok(()) };
-        let bytes = std::fs::read(&path).map_err(|e| windows::core::Error::new(E_POINTER, format!("เปิด {path} ไม่ได้: {e}")))?;
+        let bytes = std::fs::read(&path).map_err(|e| windows::core::Error::new(E_POINTER, tbs::trf!("เปิด {path} ไม่ได้: {e}", "Could not open {path}: {e}")))?;
         let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let thai = name.to_ascii_lowercase().ends_with(".txt");
         let folder = std::path::Path::new(&path).parent().map(|p| p.to_path_buf());
         let pages = self.with_set(|rs, s| tbs::document::pages(rs, &name, &bytes, &s.options(folder, thai)))?
             .map_err(|e| windows::core::Error::new(E_POINTER, e))?;
-        word::braille_document(&app, &pages, &format!("{name} (อักษรเบรลล์)"))?;
+        word::braille_document(&app, &pages, &tbs::trf!("{name} (อักษรเบรลล์)", "{name} (braille)"))?;
         self.state.borrow_mut().last = Some((pages, name));
         Ok(())
     }
@@ -476,8 +482,8 @@ impl AddIn_Impl {
         let Some((pages, name)) = self.state.borrow().last.clone() else { return Ok(()) };
         let base = name.rsplit_once('.').map(|(b, _)| b.to_string()).unwrap_or(name);
         let Some(path) = word::save_brf_path(&format!("{base}.brf")) else { return Ok(()) };
-        std::fs::write(&path, tbs::document::to_brf(&pages)).map_err(|e| windows::core::Error::new(E_POINTER, format!("บันทึกไม่ได้: {e}")))?;
-        word::message(&format!("บันทึก {path} แล้ว ({} หน้า)", pages.len()), false);
+        std::fs::write(&path, tbs::document::to_brf(&pages)).map_err(|e| windows::core::Error::new(E_POINTER, tbs::trf!("บันทึกไม่ได้: {e}", "Could not save: {e}")))?;
+        word::message(&tbs::tr!("บันทึก {} แล้ว ({} หน้า)", "Saved {} ({} pages)", path, pages.len()), false);
         Ok(())
     }
 }

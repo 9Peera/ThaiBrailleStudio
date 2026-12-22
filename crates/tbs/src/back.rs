@@ -661,7 +661,7 @@ pub fn read_pages(bytes: &[u8]) -> Result<Vec<Vec<String>>, String> {
             }).collect();
             pages.push(rows);
         }
-        if pages.is_empty() { return Err("ไฟล์ PEF ไม่มีหน้า".into()) }
+        if pages.is_empty() { return Err(crate::tr!("ไฟล์ PEF ไม่มีหน้า", "The PEF file has no pages").into()) }
         return Ok(pages);
     }
     let unicode = text.chars().any(|c| ('\u{2801}'..='\u{28ff}').contains(&c));

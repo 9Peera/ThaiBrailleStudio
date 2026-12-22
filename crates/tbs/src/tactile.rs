@@ -223,9 +223,9 @@ impl Gray {
 
     /// Reads a picture: PNG, JPEG, BMP, GIF, TIFF or WebP.
     pub fn decode(bytes: &[u8]) -> Result<Gray, String> {
-        let img = image::load_from_memory(bytes).map_err(|e| format!("อ่านภาพไม่ได้: {e}"))?.to_rgba8();
+        let img = image::load_from_memory(bytes).map_err(|e| crate::trf!("อ่านภาพไม่ได้: {e}", "Could not read the picture: {e}"))?.to_rgba8();
         let (w, h) = (img.width() as usize, img.height() as usize);
-        if w == 0 || h == 0 || w * h > 64_000_000 { return Err("ขนาดภาพไม่ถูกต้อง".into()); }
+        if w == 0 || h == 0 || w * h > 64_000_000 { return Err(crate::tr!("ขนาดภาพไม่ถูกต้อง", "The picture size is not valid").into()); }
         let pixels = img.pixels().map(|p| {
             let [r, g, b, a] = p.0;
             let luma = ((r as u32 * 299 + g as u32 * 587 + b as u32 * 114 + 500) / 1000) as u32;
@@ -235,7 +235,7 @@ impl Gray {
     }
 
     pub fn load(path: &std::path::Path) -> Result<Gray, String> {
-        Gray::decode(&std::fs::read(path).map_err(|e| format!("เปิด {} ไม่ได้: {e}", path.display()))?)
+        Gray::decode(&std::fs::read(path).map_err(|e| crate::tr!("เปิด {} ไม่ได้: {}", "Could not open {}: {}", path.display(), e))?)
     }
 
     /// The picture as an 8-bit grey PNG.
@@ -276,13 +276,13 @@ impl Dots {
         let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
         let mut any = false;
         for y in 0..self.height { for x in 0..self.width { if self.get(x as isize, y as isize) { any = true; x0 = x0.min(x); y0 = y0.min(y); x1 = x1.max(x); y1 = y1.max(y); } } }
-        if !any { return "ไม่มีจุดนูนเลย: ลองลดความเข้ม (threshold) หรือเปลี่ยนเป็นแบบพื้นที่".into(); }
+        if !any { return crate::tr!("ไม่มีจุดนูนเลย: ลองลดความเข้ม (threshold) หรือเปลี่ยนเป็นแบบพื้นที่", "No raised dots at all: lower the darkness threshold or use Areas").into(); }
         let size = if pitch_mm > 0.0 {
-            format!("กว้าง {:.1} ซม. สูง {:.1} ซม.", (x1 - x0 + 1) as f64 * pitch_mm / 10.0, (y1 - y0 + 1) as f64 * pitch_mm / 10.0)
-        } else { format!("กว้าง {} จุด สูง {} จุด", x1 - x0 + 1, y1 - y0 + 1) };
+            crate::tr!("กว้าง {:.1} ซม. สูง {:.1} ซม.", "{:.1} cm wide, {:.1} cm high", (x1 - x0 + 1) as f64 * pitch_mm / 10.0, (y1 - y0 + 1) as f64 * pitch_mm / 10.0)
+        } else { crate::tr!("กว้าง {} จุด สูง {} จุด", "{} dots wide, {} dots high", x1 - x0 + 1, y1 - y0 + 1) };
         let pct = self.coverage() * 100.0;
-        let density = if pct > 45.0 { " (จุดแน่นมาก อาจคลำยาก ลองแบบลายเส้น)" } else if pct < 1.0 { " (จุดน้อยมาก ลองเพิ่มความเข้มหรือความหนาเส้น)" } else { "" };
-        format!("{size} จุดนูน {} จุด {:.1}% ของพื้นที่{density}", self.count(), pct)
+        let density = if pct > 45.0 { crate::tr!(" (จุดแน่นมาก อาจคลำยาก ลองแบบลายเส้น)", " (very dense, may be hard to feel: try line drawing)") } else if pct < 1.0 { crate::tr!(" (จุดน้อยมาก ลองเพิ่มความเข้มหรือความหนาเส้น)", " (very few dots: raise the darkness or thicken lines)") } else { "" };
+        crate::tr!("{} จุดนูน {} จุด {:.1}% ของพื้นที่{}", "{}, {} raised dots, {:.1}% of the area{}", size, self.count(), pct, density)
     }
 }
 
@@ -609,7 +609,7 @@ pub fn marker_graphic(args: &str, width: usize, lines: usize, base: Option<&std:
     let cap = if description.trim().is_empty() { vec![] } else { caption(description.trim(), width) };
     let h = o.lines.unwrap_or(lines.saturating_sub(cap.len() + 1).max(1));
     let mut rows = to_cells(&img, &o, cells, h, false);
-    if rows.is_empty() { return Err(format!("{}: ไม่มีจุดนูนเลย ลองลดความเข้มหรือเปลี่ยนแบบ", path.display())); }
+    if rows.is_empty() { return Err(crate::tr!("{}: ไม่มีจุดนูนเลย ลองลดความเข้มหรือเปลี่ยนแบบ", "{}: no raised dots at all; lower the darkness or change the mode", path.display())); }
     let labels: Vec<(usize, usize, Vec<String>)> = o.labels.iter().filter(|l| l.col <= cells)
         .map(|l| (l.col, l.row, caption(&l.text, cells + 1 - l.col))).collect();
     place_labels(&mut rows, &labels, cells);

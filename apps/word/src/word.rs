@@ -160,8 +160,8 @@ pub fn pick_file(app: &IDispatch, title: &str, filters: &[(&str, &str)]) -> Resu
 pub fn save_brf_path(suggested: &str) -> Option<String> {
     let mut buf = vec![0u16; 1024];
     for (i, c) in suggested.encode_utf16().take(1000).enumerate() { buf[i] = c; }
-    let filter: Vec<u16> = "อักษรเบรลล์สำหรับเครื่องพิมพ์ (*.brf)\0*.brf\0ทุกไฟล์ (*.*)\0*.*\0\0".encode_utf16().collect();
-    let title = HSTRING::from("บันทึก BRF");
+    let filter: Vec<u16> = tbs::tr!("อักษรเบรลล์สำหรับเครื่องพิมพ์ (*.brf)\0*.brf\0ทุกไฟล์ (*.*)\0*.*\0\0", "Braille for embossers (*.brf)\0*.brf\0All files (*.*)\0*.*\0\0").encode_utf16().collect();
+    let title = HSTRING::from(tbs::tr!("บันทึก BRF", "Save BRF"));
     let ext = HSTRING::from("brf");
     let mut ofn = OPENFILENAMEW {
         lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,

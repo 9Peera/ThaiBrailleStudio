@@ -59,10 +59,11 @@ fn ribbon_and_callbacks() {
     // through the vtable, as Office calls it
     unsafe { (Interface::vtable(&ribbon).GetCustomUI)(ribbon.as_raw(), std::ptr::null(), &mut xml).ok().expect("GetCustomUI") };
     let xml = xml.to_string();
-    assert!(xml.contains("อักษรเบรลล์ 1.0") && xml.contains("OnOpenMusic") && xml.contains("OnTranslate"));
+    // Thai or English, as the interface language is when Word asks (another test may connect meanwhile)
+    assert!((xml.contains("อักษรเบรลล์ 1.0") || xml.contains("Braille 1.0")) && xml.contains("OnOpenMusic") && xml.contains("OnTranslate"));
     // the callbacks the ribbon names are all known
     let d: IDispatch = unk.cast().expect("IDispatch");
-    for name in ["OnTranslate", "OnOpenMusic", "OnSaveBrf", "GetSetCount", "GetSetLabel", "GetSetIndex", "OnSetChanged", "GetWidth", "OnWidth", "GetLines", "OnLines", "OnAbout", "OnEmboss", "OnSettings", "OnTactile", "OnReport", "OnInsertPrintPage", "OnInsertHead", "OnReviewNext", "OnReviewPrevious", "OnFormat0", "OnFormat10", "OnEditor", "OnBackFile"] {
+    for name in ["OnTranslate", "OnOpenMusic", "OnSaveBrf", "GetSetCount", "GetSetLabel", "GetSetIndex", "OnSetChanged", "GetWidth", "OnWidth", "GetLines", "OnLines", "OnAbout", "OnEmboss", "OnSettings", "OnTactile", "OnReport", "OnInsertPrintPage", "OnInsertHead", "OnReviewNext", "OnReviewPrevious", "OnFormat0", "OnFormat10", "OnEditor", "OnBackFile", "OnManual"] {
         assert!(xml.contains(&format!("\"{name}\"")), "{name} is not in the ribbon");
         dispid(&d, name);
     }
@@ -71,7 +72,8 @@ fn ribbon_and_callbacks() {
     assert_eq!(unsafe { count.Anonymous.Anonymous.Anonymous.lVal }, tbs::builtin::CHOICES.len() as i32);
     let label = call(&d, "GetSetLabel", vec![control.clone(), int(0)]);
     let label: &ManuallyDrop<BSTR> = unsafe { &label.Anonymous.Anonymous.Anonymous.bstrVal };
-    assert_eq!(label.to_string(), tbs::builtin::describe(tbs::builtin::CHOICES[0]));
+    let first = tbs::builtin::CHOICES[0];
+    assert!([tbs::builtin::describe(first), tbs::i18n::rule_set_name_en(first).unwrap().to_string()].contains(&label.to_string()), "{}", label.to_string());
     let width = call(&d, "GetWidth", vec![control]);
     assert!(!unsafe { &width.Anonymous.Anonymous.Anonymous.bstrVal }.to_string().is_empty());
 }

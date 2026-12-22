@@ -28,7 +28,7 @@ async function drawSim(sec, i) {
     div.setAttribute('aria-hidden', 'true');
     div.innerHTML = html;
     sec.insertBefore(div, sec.querySelector('textarea'));
-  } catch (e) { say(`วาดจุดไม่สำเร็จ: ${e}`); }
+  } catch (e) { say(tx('วาดจุดไม่สำเร็จ: {0}', e)); }
 }
 
 function render() {
@@ -43,8 +43,8 @@ function render() {
     sec.className = 'page';
     const h = document.createElement('h2');
     h.id = `page-${i + 1}`;
-    const label = r.labels[i] === '' ? 'ปก' : r.labels[i];
-    h.textContent = `หน้า ${label} (ลำดับที่ ${i + 1} จาก ${pages.length})`;
+    const label = r.labels[i] === '' ? tx('ปก') : r.labels[i];
+    h.textContent = tx('หน้า {0} (ลำดับที่ {1} จาก {2})', label, i + 1, pages.length);
     sec.setAttribute('aria-labelledby', h.id);
     // a read-only text box: a screen reader reads it line by line, and the cursor tells F4 the paragraph
     const box = document.createElement('textarea');
@@ -72,20 +72,20 @@ function render() {
 
 async function convert() {
   if (!state.path) return;
-  say('กำลังแปล…');
+  say(tx('กำลังแปล…'));
   try {
     const r = await invoke('convert', { path: state.path, thaiMusic: $('thai-music').checked });
     state.result = r;
     render();
     document.title = `${r.name} — Thai Braille Studio`;
     for (const id of ['save', 'print']) $(id).disabled = false;
-    const extra = [r.volumes > 1 ? `${r.volumes} เล่ม` : '', r.checks.length ? `ควรตรวจ ${r.checks.length} เรื่อง` : '', r.review.length ? `จุดที่ควรตรวจ ${r.review.length} จุด (F8)` : '', r.report ? `จัดรูปแบบ: ${r.report}` : ''].filter(Boolean).join(' · ');
-    say(`แปล ${r.name} (${KIND[r.kind]}) แล้ว ได้ ${r.pages.length} หน้า${extra ? ' · ' + extra : ''}`);
+    const extra = [r.volumes > 1 ? tx('{0} เล่ม', r.volumes) : '', r.checks.length ? tx('ควรตรวจ {0} เรื่อง', r.checks.length) : '', r.review.length ? tx('จุดที่ควรตรวจ {0} จุด (F8)', r.review.length) : '', r.report ? tx('จัดรูปแบบ: {0}', r.report) : ''].filter(Boolean).join(' · ');
+    say(tx('แปล {0} ({1}) แล้ว ได้ {2} หน้า', r.name, tx(KIND[r.kind]), r.pages.length) + (extra ? ' · ' + extra : ''));
   } catch (e) {
     state.result = null;
     render();
     for (const id of ['save', 'print']) $(id).disabled = true;
-    say(`แปลไม่สำเร็จ: ${e}`);
+    say(tx('แปลไม่สำเร็จ: {0}', e));
   }
 }
 
@@ -94,11 +94,11 @@ async function openFile() {
     multiple: false,
     directory: false,
     filters: [
-      { name: 'ไฟล์ที่แปลได้', extensions: ['txt', 'md', 'docx', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'html', 'htm', 'xhtml', 'epub', 'opf', 'zip', 'musicxml', 'xml', 'mxl', 'abc', 'brf', 'pef'] },
-      { name: 'เอกสาร (Word, PDF, HTML, EPUB, DAISY)', extensions: ['docx', 'pdf', 'html', 'htm', 'xhtml', 'epub', 'opf', 'zip'] },
-      { name: 'อักษรเบรลล์ (BRF, PEF)', extensions: ['brf', 'pef', 'txt'] },
-      { name: 'โน้ตดนตรี', extensions: ['musicxml', 'xml', 'mxl', 'abc'] },
-      { name: 'ข้อความ', extensions: ['txt', 'md'] },
+      { name: tx('ไฟล์ที่แปลได้'), extensions: ['txt', 'md', 'docx', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'html', 'htm', 'xhtml', 'epub', 'opf', 'zip', 'musicxml', 'xml', 'mxl', 'abc', 'brf', 'pef'] },
+      { name: tx('เอกสาร (Word, PDF, HTML, EPUB, DAISY)'), extensions: ['docx', 'pdf', 'html', 'htm', 'xhtml', 'epub', 'opf', 'zip'] },
+      { name: tx('อักษรเบรลล์ (BRF, PEF)'), extensions: ['brf', 'pef', 'txt'] },
+      { name: tx('โน้ตดนตรี'), extensions: ['musicxml', 'xml', 'mxl', 'abc'] },
+      { name: tx('ข้อความ'), extensions: ['txt', 'md'] },
     ],
   });
   if (!path) return;
@@ -113,9 +113,9 @@ async function saveFile() {
   const path = await dialog.save({
     defaultPath: `${base}.brf`,
     filters: [
-      { name: 'อักษรเบรลล์สำหรับเครื่องพิมพ์ (BRF)', extensions: ['brf'] },
+      { name: tx('อักษรเบรลล์สำหรับเครื่องพิมพ์ (BRF)'), extensions: ['brf'] },
       { name: 'Portable Embosser Format (PEF)', extensions: ['pef'] },
-      { name: 'ข้อความอักษรเบรลล์ (Unicode)', extensions: ['txt'] },
+      { name: tx('ข้อความอักษรเบรลล์ (Unicode)'), extensions: ['txt'] },
     ],
   });
   if (!path) return;
@@ -123,8 +123,8 @@ async function saveFile() {
   try {
     const r = state.result;
     const more = await invoke('save', { path, pages: r.pages, format, title: base, volumes: r.page_volumes || null, source: r.edited ? null : (r.source || null) });
-    say(`บันทึก ${path} แล้ว${more ? ' ' + more : ''}`);
-  } catch (e) { say(`บันทึกไม่สำเร็จ: ${e}`); }
+    say(tx('บันทึก {0} แล้ว', path) + (more ? ' ' + more : ''));
+  } catch (e) { say(tx('บันทึกไม่สำเร็จ: {0}', e)); }
 }
 
 // ───────── proofreading: F8 review points, F4 paragraph format, Ctrl+D dots ─────────
@@ -155,31 +155,31 @@ function goTo(page, row) {
 
 function review(step) {
   const r = state.result;
-  if (!r || !r.review.length) { $('review-said').textContent = 'ไม่มีจุดที่ควรตรวจ'; return; }
+  if (!r || !r.review.length) { $('review-said').textContent = tx('ไม่มีจุดที่ควรตรวจ'); return; }
   const c = caret() || { page: -1, row: -1 };
   const key = (x) => x.page * 10000 + x.row;
   const here = key(c);
   let k = step > 0 ? r.review.findIndex((x) => key(x) > here) : r.review.map(key).findLastIndex((x) => x < here);
   let wrapped = '';
-  if (k < 0) { k = step > 0 ? 0 : r.review.length - 1; wrapped = step > 0 ? 'กลับไปจุดแรก ' : 'ไปจุดสุดท้าย '; }
+  if (k < 0) { k = step > 0 ? 0 : r.review.length - 1; wrapped = step > 0 ? tx('กลับไปจุดแรก ') : tx('ไปจุดสุดท้าย '); }
   const x = r.review[k];
   goTo(x.page, x.row);
-  const label = r.labels[x.page] === '' ? 'ปก' : r.labels[x.page];
-  $('review-said').textContent = `${wrapped}จุดที่ ${k + 1} จาก ${r.review.length} หน้า ${label} บรรทัด ${x.row + 1}: ${x.what} — ${x.text}`;
+  const label = r.labels[x.page] === '' ? tx('ปก') : r.labels[x.page];
+  $('review-said').textContent = wrapped + tx('จุดที่ {0} จาก {1} หน้า {2} บรรทัด {3}: {4} — {5}', k + 1, r.review.length, label, x.row + 1, x.what, x.text);
 }
 
 async function openFormat() {
   const r = state.result;
   const c = caret();
-  if (!r || !c || !r.paras || !state.path) { $('review-said').textContent = 'วางเคอร์เซอร์ในหน้าอักษรเบรลล์ก่อน'; return; }
+  if (!r || !c || !r.paras || !state.path) { $('review-said').textContent = tx('วางเคอร์เซอร์ในหน้าอักษรเบรลล์ก่อน'); return; }
   const para = r.paras[c.page][c.row];
-  if (para === undefined || para < 0) { $('review-said').textContent = 'บรรทัดนี้ไม่ใช่ข้อความ (เลขหน้า หัวกระดาษ หรือบรรทัดว่าง)'; return; }
+  if (para === undefined || para < 0) { $('review-said').textContent = tx('บรรทัดนี้ไม่ใช่ข้อความ (เลขหน้า หัวกระดาษ หรือบรรทัดว่าง)'); return; }
   const info = r.paragraphs[para];
   state.format = { info, page: c.page, row: c.row };
   if (!state.formats) state.formats = await invoke('formats');
   $('f-text').textContent = info.text;
   const now = state.formats.find((f) => f.word === info.format);
-  $('f-now').textContent = `ตอนนี้เป็น ${now ? now.label : info.format}`;
+  $('f-now').textContent = tx('ตอนนี้เป็น {0}', now ? now.label : info.format);
   $('f-choices').replaceChildren(...state.formats.map((f) => {
     const l = document.createElement('label');
     const i = document.createElement('input');
@@ -204,8 +204,8 @@ async function applyFormat() {
     let spot = { page, row };
     r.paras.forEach((rows, pi) => { const k = rows.indexOf(idx); if (idx >= 0 && k >= 0 && spot.found === undefined) spot = { page: pi, row: k, found: true }; });
     goTo(spot.page, spot.row);
-    $('review-said').textContent = `จัดเป็น ${pick.parentElement.textContent.trim()} แล้ว`;
-  } catch (e) { say(`แก้รูปแบบไม่สำเร็จ: ${e}`); }
+    $('review-said').textContent = tx('จัดเป็น {0} แล้ว', pick.parentElement.textContent.trim());
+  } catch (e) { say(tx('แก้รูปแบบไม่สำเร็จ: {0}', e)); }
 }
 
 function sayDots() {
@@ -213,9 +213,9 @@ function sayDots() {
   if (!c) return;
   const line = c.box.value.split('\n')[c.raw] || '';
   const cell = [...line][c.col];
-  if (!cell) { $('review-said').textContent = 'ท้ายบรรทัด'; return; }
+  if (!cell) { $('review-said').textContent = tx('ท้ายบรรทัด'); return; }
   const n = cell.codePointAt(0) - 0x2800;
-  $('review-said').textContent = n < 0 || n > 255 ? cell : n === 0 ? 'ช่องว่าง' : 'จุด ' + [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' ');
+  $('review-said').textContent = n < 0 || n > 255 ? cell : n === 0 ? tx('ช่องว่าง') : tx('จุด {0}', [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' '));
 }
 
 function proofEvents() {
@@ -237,13 +237,13 @@ async function dualChanged() {
   const r = state.result;
   if (!r) return;
   if ($('dual').checked && !r.print) {
-    say('กำลังแปลกลับเป็นตัวพิมพ์… (ครั้งแรกใช้เวลาไม่กี่วินาที)');
+    say(tx('กำลังแปลกลับเป็นตัวพิมพ์… (ครั้งแรกใช้เวลาไม่กี่วินาที)'));
     try {
       const flat = await invoke('back_lines', { lines: r.pages.flat() });
       let k = 0;
       r.print = r.pages.map((p) => p.map(() => flat[k++]));
-      say('แสดงตัวพิมพ์ใต้บรรทัดอักษรเบรลล์แล้ว');
-    } catch (e) { say(`แปลกลับไม่สำเร็จ: ${e}`); $('dual').checked = false; }
+      say(tx('แสดงตัวพิมพ์ใต้บรรทัดอักษรเบรลล์แล้ว'));
+    } catch (e) { say(tx('แปลกลับไม่สำเร็จ: {0}', e)); $('dual').checked = false; }
   }
   const c = caret();
   render();
@@ -252,9 +252,9 @@ async function dualChanged() {
 
 async function showBack() {
   const pages = editorOpen() ? editorPages() : state.result && state.result.pages;
-  if (!pages) { say('เปิดไฟล์อักษรเบรลล์ (BRF, PEF) หรือแปลเอกสารก่อน'); return; }
+  if (!pages) { say(tx('เปิดไฟล์อักษรเบรลล์ (BRF, PEF) หรือแปลเอกสารก่อน')); return; }
   if (!$('back-dialog').open) $('back-dialog').showModal();
-  $('back-status').textContent = 'กำลังแปลกลับ…';
+  $('back-status').textContent = tx('กำลังแปลกลับ…');
   try {
     const unchanged = !editorOpen() && state.result && !state.result.edited;
     const r = await invoke('back_pages', { pages, english: state.english || {}, path: unchanged ? state.path : null });
@@ -263,21 +263,21 @@ async function showBack() {
     box.replaceChildren(...r.choices.map((c) => {
       const l = document.createElement('label');
       const i = document.createElement('input');
-      i.type = 'checkbox'; i.checked = c.chosen_english; i.dataset.cells = c.cells;
+      i.type = 'checkbox'; i.checked = c.chosen_english; i.dataset.cells = c.cells; i.dataset.english = c.english; i.dataset.thai = c.thai;
       i.addEventListener('change', () => { state.english = state.english || {}; state.english[c.cells] = i.checked; showBack(); });
-      l.append(i, ` อ่านเป็นภาษาอังกฤษ "${c.english}" (ไม่เลือก = "${c.thai}")`);
+      l.append(i, tx(' อ่านเป็นภาษาอังกฤษ "{0}" (ไม่เลือก = "{1}")', c.english, c.thai));
       return l;
     }));
     $('back-choices-box').hidden = r.choices.length === 0;
-    $('back-status').textContent = [`แปลกลับแล้ว ${r.text.length} ตัวอักษร`, r.choices.length ? `คำที่อ่านได้ทั้งสองภาษา ${r.choices.length} คำ` : '', r.unread ? `อ่านไม่ได้ ${r.unread} ช่อง` : ''].filter(Boolean).join(' · ');
-  } catch (e) { $('back-status').textContent = `แปลกลับไม่สำเร็จ: ${e}`; }
+    $('back-status').textContent = [tx('แปลกลับแล้ว {0} ตัวอักษร', r.text.length), r.choices.length ? tx('คำที่อ่านได้ทั้งสองภาษา {0} คำ', r.choices.length) : '', r.unread ? tx('อ่านไม่ได้ {0} ช่อง', r.unread) : ''].filter(Boolean).join(' · ');
+  } catch (e) { $('back-status').textContent = tx('แปลกลับไม่สำเร็จ: {0}', e); }
 }
 
 async function saveBack() {
-  const base = (state.result ? state.result.name : 'อักษรเบรลล์').replace(/\.[^.]+$/, '');
-  const path = await dialog.save({ defaultPath: `${base} (ตัวพิมพ์).txt`, filters: [{ name: 'ข้อความ', extensions: ['txt'] }] });
+  const base = (state.result ? state.result.name : tx('อักษรเบรลล์')).replace(/\.[^.]+$/, '');
+  const path = await dialog.save({ defaultPath: tx('{0} (ตัวพิมพ์).txt', base), filters: [{ name: tx('ข้อความ'), extensions: ['txt'] }] });
   if (!path) return;
-  try { await invoke('save_text', { path, text: $('back-text').value }); $('back-status').textContent = `บันทึก ${path} แล้ว`; }
+  try { await invoke('save_text', { path, text: $('back-text').value }); $('back-status').textContent = tx('บันทึก {0} แล้ว', path); }
   catch (e) { $('back-status').textContent = String(e); }
 }
 
@@ -305,7 +305,7 @@ function closeEditor() {
   const old = state.result || {};
   const a = state.view || {};
   state.result = {
-    ...old, kind: old.kind || 'braille', name: old.name || 'อักษรเบรลล์ใหม่', pages, edited: true, page_volumes: pages.map(() => 1),
+    ...old, kind: old.kind || 'braille', name: old.name || tx('อักษรเบรลล์ใหม่'), pages, edited: true, page_volumes: pages.map(() => 1),
     dots: pages.map((p) => p.map(dotsOfCells)), labels: pages.map((_, i) => String(i + 1)), volumes: 1,
     paras: pages.map((p) => p.map(() => -1)), paragraphs: [], review: [], checks: old.checks || [], report: '', print: undefined,
     area: old.area || a.area || '', cells: old.cells || a.cells || 40, lines: old.lines || a.lines || 25,
@@ -314,7 +314,7 @@ function closeEditor() {
   $('pages').hidden = false;
   for (const id of ['save', 'print']) $(id).disabled = false;
   render();
-  say(`ใช้อักษรเบรลล์ที่แก้แล้ว ${pages.length} หน้า`);
+  say(tx('ใช้อักษรเบรลล์ที่แก้แล้ว {0} หน้า', pages.length));
 }
 
 function edLine() {
@@ -334,8 +334,8 @@ function edPosition() {
   const cell = [...p.text][p.col];
   const width = (state.result && state.result.cells) || (state.view && state.view.cells) || 40;
   const len = [...p.text].length;
-  const over = len > width ? ` · ยาวเกินกระดาษ ${len - width} ช่อง` : '';
-  $('ed-pos').textContent = p.text === PAGE_BREAK ? `หน้า ${p.page}: ขึ้นหน้าใหม่` : `หน้า ${p.page} บรรทัด ${p.line} ช่อง ${p.col + 1}${cell ? ' จุด ' + dotsOfCells(cell) : ''} · บรรทัดนี้ ${len} ช่อง${over}`;
+  const over = len > width ? tx(' · ยาวเกินกระดาษ {0} ช่อง', len - width) : '';
+  $('ed-pos').textContent = p.text === PAGE_BREAK ? tx('หน้า {0}: ขึ้นหน้าใหม่', p.page) : tx('หน้า {0} บรรทัด {1} ช่อง {2}', p.page, p.line, p.col + 1) + (cell ? ' ' + tx('จุด {0}', dotsOfCells(cell)) : '') + tx(' · บรรทัดนี้ {0} ช่อง', len) + over;
 }
 
 function edInsert(text) {
@@ -347,19 +347,19 @@ function edInsert(text) {
 function editorEvents() {
   const t = $('ed');
   t.addEventListener('keydown', async (e) => {
-    if (e.ctrlKey && !e.altKey && e.key === 'Enter') { e.preventDefault(); edInsert(`\n${PAGE_BREAK}\n`); $('ed-said').textContent = 'หน้าใหม่'; return; }
+    if (e.ctrlKey && !e.altKey && e.key === 'Enter') { e.preventDefault(); edInsert(`\n${PAGE_BREAK}\n`); $('ed-said').textContent = tx('หน้าใหม่'); return; }
     if (e.key === 'F6') {
       e.preventDefault();
       const l = edLine().text;
-      if (!l.trim() || l === PAGE_BREAK) { $('ed-said').textContent = 'บรรทัดว่าง'; return; }
-      try { $('ed-said').textContent = (await invoke('back_lines', { lines: [l] }))[0] || 'อ่านไม่ได้'; } catch (err) { $('ed-said').textContent = String(err); }
+      if (!l.trim() || l === PAGE_BREAK) { $('ed-said').textContent = tx('บรรทัดว่าง'); return; }
+      try { $('ed-said').textContent = (await invoke('back_lines', { lines: [l] }))[0] || tx('อ่านไม่ได้'); } catch (err) { $('ed-said').textContent = String(err); }
       return;
     }
     if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyD') {
       e.preventDefault();
       const p = edLine();
       const cell = [...p.text][p.col];
-      $('ed-said').textContent = cell ? (cell === '\u2800' ? 'ช่องว่าง' : 'จุด ' + dotsOfCells(cell).split('').join(' ')) : 'ท้ายบรรทัด';
+      $('ed-said').textContent = cell ? (cell === '\u2800' ? tx('ช่องว่าง') : tx('จุด {0}', dotsOfCells(cell).split('').join(' '))) : tx('ท้ายบรรทัด');
       return;
     }
     if (!$('ed-perkins').checked || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -375,7 +375,7 @@ function editorEvents() {
         const c = String.fromCodePoint(0x2800 + ed.chord);
         ed.chord = 0;
         edInsert(c);
-        $('ed-said').textContent = `${c} จุด ${dotsOfCells(c).split('').join(' ')}`;
+        $('ed-said').textContent = tx('{0} จุด {1}', c, dotsOfCells(c).split('').join(' '));
       }
       return;
     }
@@ -387,7 +387,7 @@ function editorEvents() {
   $('editor-open').addEventListener('click', () => (editorOpen() ? closeEditor() : openEditor()));
   $('back').addEventListener('click', showBack);
   $('back-save').addEventListener('click', saveBack);
-  $('back-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('back-text').value); $('back-status').textContent = 'คัดลอกแล้ว'; } catch (e) { $('back-status').textContent = String(e); } });
+  $('back-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('back-text').value); $('back-status').textContent = tx('คัดลอกแล้ว'); } catch (e) { $('back-status').textContent = String(e); } });
   $('dual').addEventListener('change', dualChanged);
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || !e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -418,7 +418,7 @@ function simChoice() {
 }
 
 async function inkPrint() {
-  if (!state.result) { say('แปลเอกสารหรือเปิดไฟล์อักษรเบรลล์ก่อน'); return; }
+  if (!state.result) { say(tx('แปลเอกสารหรือเปิดไฟล์อักษรเบรลล์ก่อน')); return; }
   const s = state.view && state.view.settings;
   if (s) {
     for (const r of document.querySelectorAll('input[name="sim-layout"]')) r.checked = r.value === (s.sim_layout || 'under');
@@ -443,26 +443,26 @@ async function simPages() {
 }
 
 async function simPrint() {
-  $('sim-status').textContent = 'กำลังเตรียมหน้า…';
+  $('sim-status').textContent = tx('กำลังเตรียมหน้า…');
   try {
     $('ink-sheet').innerHTML = await simPages();
     $('sim-dialog').close();
     window.print();
-    say('เปิดหน้าต่างพิมพ์แล้ว เลือกเครื่องพิมพ์ปกติหรือบันทึกเป็น PDF');
-  } catch (e) { $('sim-status').textContent = `เตรียมพิมพ์ไม่สำเร็จ: ${e}`; }
+    say(tx('เปิดหน้าต่างพิมพ์แล้ว เลือกเครื่องพิมพ์ปกติหรือบันทึกเป็น PDF'));
+  } catch (e) { $('sim-status').textContent = tx('เตรียมพิมพ์ไม่สำเร็จ: {0}', e); }
 }
 
 async function simSave() {
   const r = state.result;
-  $('sim-status').textContent = 'กำลังเตรียมไฟล์…';
+  $('sim-status').textContent = tx('กำลังเตรียมไฟล์…');
   try {
     const body = await simPages();
-    const html = `<!DOCTYPE html>\n<html lang="th"><head><meta charset="utf-8"><title>${r.name} — ซิมเบรลล์</title><style>body{font-family:"Leelawadee UI","Noto Sans Thai",sans-serif;margin:12mm}.sim-page{margin:0 0 8mm}.sim-page h2{font-size:10pt;color:#555;margin:0 0 3mm}.sim-line{margin:0 0 1.2mm;break-inside:avoid}.sim-line svg{display:block;fill:#000;margin-bottom:1.5mm}.sim-print{font-size:11pt;line-height:1.25;white-space:pre-wrap;min-height:1em}.sim-row{display:flex;gap:6mm;align-items:center}.sim-cells{flex:0 0 auto}@media print{.sim-page{break-after:page;margin:0}}@page{margin:12mm}</style></head><body>${body}</body></html>\n`;
-    const path = await dialog.save({ defaultPath: `${r.name} ซิมเบรลล์.html`, filters: [{ name: 'HTML', extensions: ['html'] }] });
+    const html = `<!DOCTYPE html>\n<html lang="${I18N.lang}"><head><meta charset="utf-8"><title>${r.name} — ${tx('ซิมเบรลล์')}</title><style>body{font-family:"Leelawadee UI","Noto Sans Thai",sans-serif;margin:12mm}.sim-page{margin:0 0 8mm}.sim-page h2{font-size:10pt;color:#555;margin:0 0 3mm}.sim-line{margin:0 0 1.2mm;break-inside:avoid}.sim-line svg{display:block;fill:#000;margin-bottom:1.5mm}.sim-print{font-size:11pt;line-height:1.25;white-space:pre-wrap;min-height:1em}.sim-row{display:flex;gap:6mm;align-items:center}.sim-cells{flex:0 0 auto}@media print{.sim-page{break-after:page;margin:0}}@page{margin:12mm}</style></head><body>${body}</body></html>\n`;
+    const path = await dialog.save({ defaultPath: tx('{0} ซิมเบรลล์.html', r.name), filters: [{ name: 'HTML', extensions: ['html'] }] });
     if (!path) { $('sim-status').textContent = ''; return; }
     await invoke('save_text', { path, text: html });
-    $('sim-status').textContent = `บันทึกแล้ว: ${path}`;
-  } catch (e) { $('sim-status').textContent = `บันทึกไม่สำเร็จ: ${e}`; }
+    $('sim-status').textContent = tx('บันทึกแล้ว: {0}', path);
+  } catch (e) { $('sim-status').textContent = tx('บันทึกไม่สำเร็จ: {0}', e); }
 }
 
 // ───────── a whole folder (Ctrl+Shift+O) ─────────
@@ -471,7 +471,7 @@ const batch = { items: [], output: '' };
 
 function batchLine(i) {
   const name = i.file.split(/[\\/]/).pop();
-  return [name, i.status, i.pages ? `${i.pages} หน้า` : '', i.volumes > 1 ? `${i.volumes} เล่ม` : '', i.checks.length ? `ควรตรวจ ${i.checks.length}` : '', i.printed ? `พิมพ์แล้ว ${i.printed}` : ''].filter(Boolean).join(' · ');
+  return [name, tx(i.status), i.pages ? tx('{0} หน้า', i.pages) : '', i.volumes > 1 ? tx('{0} เล่ม', i.volumes) : '', i.checks.length ? tx('ควรตรวจ {0}', i.checks.length) : '', i.printed ? tx('พิมพ์แล้ว {0}', i.printed) : ''].filter(Boolean).join(' · ');
 }
 
 function batchShow() {
@@ -481,14 +481,14 @@ function batchShow() {
 
 async function batchScan() {
   const folder = $('batch-folder').value.trim();
-  if (!folder) { $('batch-status').textContent = 'เลือกโฟลเดอร์เอกสารก่อน'; return; }
+  if (!folder) { $('batch-status').textContent = tx('เลือกโฟลเดอร์เอกสารก่อน'); return; }
   try {
     const r = await invoke('batch_scan', { folder, subfolders: $('batch-sub').checked, output: $('batch-output').value.trim() || null });
     batch.items = r.items; batch.output = r.output;
     $('batch-output').value = r.output;
     batchShow();
     const left = r.items.filter((i) => i.status !== 'แปลแล้ว').length;
-    $('batch-status').textContent = `พบ ${r.items.length} ไฟล์ · ยังไม่ได้แปล ${left} ไฟล์`;
+    $('batch-status').textContent = tx('พบ {0} ไฟล์ · ยังไม่ได้แปล {1} ไฟล์', r.items.length, left);
   } catch (e) { $('batch-status').textContent = String(e); }
 }
 
@@ -497,25 +497,25 @@ async function batchRun() {
   if (!batch.items.length) return;
   const chosen = [...$('batch-list').selectedOptions].map((o) => o.value);
   const files = chosen.length ? chosen : batch.items.map((i) => i.file);
-  $('batch-status').textContent = `กำลังแปล ${files.length} ไฟล์…`;
+  $('batch-status').textContent = tx('กำลังแปล {0} ไฟล์…', files.length);
   try {
     await invoke('batch_run', { folder: $('batch-folder').value.trim(), output: batch.output, files });
     const bad = batch.items.filter((i) => files.includes(i.file) && i.status !== 'แปลแล้ว').length;
-    $('batch-status').textContent = `แปลเสร็จ ${files.length} ไฟล์${bad ? ` · ไม่สำเร็จ ${bad} ไฟล์` : ''} · เก็บไว้ที่ ${batch.output}`;
-  } catch (e) { $('batch-status').textContent = `หยุด: ${e}`; }
+    $('batch-status').textContent = tx('แปลเสร็จ {0} ไฟล์', files.length) + (bad ? tx(' · ไม่สำเร็จ {0} ไฟล์', bad) : '') + tx(' · เก็บไว้ที่ {0}', batch.output);
+  } catch (e) { $('batch-status').textContent = tx('หยุด: {0}', e); }
 }
 
 async function batchPrint() {
   const chosen = [...$('batch-list').selectedOptions].map((o) => o.value);
   const ready = batch.items.filter((i) => i.status === 'แปลแล้ว');
   const files = chosen.length ? chosen : ready.filter((i) => !i.printed).map((i) => i.file);
-  if (!files.length) { $('batch-status').textContent = 'ไม่มีไฟล์ที่แปลแล้วรอพิมพ์'; return; }
+  if (!files.length) { $('batch-status').textContent = tx('ไม่มีไฟล์ที่แปลแล้วรอพิมพ์'); return; }
   const pages = $('batch-pages').value.trim();
   const total = batch.items.filter((i) => files.includes(i.file)).reduce((n, i) => n + i.pages, 0);
-  if (!confirm(`พิมพ์ ${files.length} ไฟล์${pages ? ` หน้า ${pages}` : ` (${total} หน้า)`} ไปที่เครื่องพิมพ์อักษรเบรลล์?`)) return;
-  $('batch-status').textContent = 'กำลังส่งพิมพ์…';
+  if (!confirm(pages ? tx('พิมพ์ {0} ไฟล์ หน้า {1} ไปที่เครื่องพิมพ์อักษรเบรลล์?', files.length, pages) : tx('พิมพ์ {0} ไฟล์ ({1} หน้า) ไปที่เครื่องพิมพ์อักษรเบรลล์?', files.length, total))) return;
+  $('batch-status').textContent = tx('กำลังส่งพิมพ์…');
   try { $('batch-status').textContent = await invoke('batch_print', { output: batch.output, files, selection: pages }); await batchScan(); }
-  catch (e) { $('batch-status').textContent = `พิมพ์ไม่สำเร็จ: ${e}`; }
+  catch (e) { $('batch-status').textContent = tx('พิมพ์ไม่สำเร็จ: {0}', e); }
 }
 
 function batchEvents() {
@@ -532,7 +532,7 @@ function batchEvents() {
   $('batch-sub').addEventListener('change', batchScan);
   $('batch-scan').addEventListener('click', batchScan);
   $('batch-run').addEventListener('click', batchRun);
-  $('batch-stop').addEventListener('click', async () => { await invoke('batch_stop'); $('batch-status').textContent = 'จะหยุดหลังไฟล์ที่กำลังแปล'; });
+  $('batch-stop').addEventListener('click', async () => { await invoke('batch_stop'); $('batch-status').textContent = tx('จะหยุดหลังไฟล์ที่กำลังแปล'); });
   $('batch-print').addEventListener('click', batchPrint);
   $('batch-open').addEventListener('click', async () => { try { await invoke('open_folder', { path: batch.output || $('batch-output').value }); } catch (e) { $('batch-status').textContent = String(e); } });
   $('batch-list').addEventListener('keydown', (e) => {
@@ -559,39 +559,39 @@ function batchEvents() {
 async function checkUpdate(manual) {
   let u = null;
   try { u = await invoke('update_check', { manual }); } catch (e) { if (manual) $('update-now-status').textContent = String(e); return; }
-  if (!u) { if (manual) $('update-now-status').textContent = `ใช้รุ่นล่าสุดอยู่แล้ว`; return; }
+  if (!u) { if (manual) $('update-now-status').textContent = tx('ใช้รุ่นล่าสุดอยู่แล้ว'); return; }
   state.update = u;
   $('update').hidden = false;
-  $('update').textContent = `มีรุ่นใหม่ ${u.version}…`;
-  if (manual) { $('update-now-status').textContent = `มีรุ่นใหม่ ${u.version}`; openUpdate(); }
-  else say(`มี Thai Braille Studio รุ่นใหม่ ${u.version} ดูได้ที่ปุ่ม "มีรุ่นใหม่"`);
+  $('update').textContent = tx('มีรุ่นใหม่ {0}…', u.version);
+  if (manual) { $('update-now-status').textContent = tx('มีรุ่นใหม่ {0}', u.version); openUpdate(); }
+  else say(tx('มี Thai Braille Studio รุ่นใหม่ {0} ดูได้ที่ปุ่ม "มีรุ่นใหม่"', u.version));
 }
 
 function openUpdate() {
   const u = state.update;
   if (!u) return;
-  $('update-what').textContent = `${u.name || 'Thai Braille Studio ' + u.version} (ตอนนี้ใช้รุ่น ${u.current})${u.size ? ` · ${u.size >= 1048576 ? (u.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(u.size / 1024)) + ' KB'}` : ''}`;
+  $('update-what').textContent = tx('{0} (ตอนนี้ใช้รุ่น {1})', u.name || 'Thai Braille Studio ' + u.version, u.current) + `${u.size ? ` · ${u.size >= 1048576 ? (u.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(u.size / 1024)) + ' KB'}` : ''}`;
   $('update-notes').value = u.notes || '';
   $('update-install').hidden = !u.installable;
-  $('update-status').textContent = u.installable ? 'ตัวติดตั้งตรวจสอบด้วย SHA-256 ก่อนติดตั้ง บันทึกงานก่อนกดติดตั้ง' : 'เปิดหน้าดาวน์โหลดเพื่อติดตั้งรุ่นใหม่';
+  $('update-status').textContent = u.installable ? tx('ตัวติดตั้งตรวจสอบด้วย SHA-256 ก่อนติดตั้ง บันทึกงานก่อนกดติดตั้ง') : tx('เปิดหน้าดาวน์โหลดเพื่อติดตั้งรุ่นใหม่');
   if (!$('update-dialog').open) $('update-dialog').showModal();
   ($('update-install').hidden ? $('update-page') : $('update-install')).focus();
 }
 
 function updateEvents() {
   $('update').addEventListener('click', openUpdate);
-  $('update-now').addEventListener('click', () => { $('update-now-status').textContent = 'กำลังตรวจ…'; checkUpdate(true); });
+  $('update-now').addEventListener('click', () => { $('update-now-status').textContent = tx('กำลังตรวจ…'); checkUpdate(true); });
   $('update-page').addEventListener('click', async () => {
-    try { await invoke('open_release_page', { url: state.update.page }); } catch (_) { $('update-status').textContent = `เปิดเบราว์เซอร์ไม่ได้ ไปที่ ${state.update.page}`; }
+    try { await invoke('open_release_page', { url: state.update.page }); } catch (_) { $('update-status').textContent = tx('เปิดเบราว์เซอร์ไม่ได้ ไปที่ {0}', state.update.page); }
   });
-  $('update-skip').addEventListener('click', async () => { await invoke('update_skip', { version: state.update.version }); $('update').hidden = true; $('update-dialog').close(); say(`ข้ามรุ่น ${state.update.version} แล้ว`); });
+  $('update-skip').addEventListener('click', async () => { await invoke('update_skip', { version: state.update.version }); $('update').hidden = true; $('update-dialog').close(); say(tx('ข้ามรุ่น {0} แล้ว', state.update.version)); });
   $('update-install').addEventListener('click', async () => {
     $('update-install').disabled = true;
     try {
       const r = await invoke('update_install');
       $('update-status').textContent = r.message;
       if (r.quit) setTimeout(() => invoke('quit'), 2500); else $('update-install').disabled = false;
-    } catch (e) { $('update-status').textContent = `ติดตั้งไม่สำเร็จ: ${e}`; $('update-install').disabled = false; }
+    } catch (e) { $('update-status').textContent = tx('ติดตั้งไม่สำเร็จ: {0}', e); $('update-install').disabled = false; }
   });
   window.__TAURI__.event.listen('update-progress', (e) => { $('update-status').textContent = e.payload; });
 }
@@ -603,12 +603,12 @@ function perkins(input, said, get, set) {
   const keys = new Set();
   let chord = 0;
   const tell = (t) => { said.textContent = t; };
-  const dotsSay = (c) => { const n = c.codePointAt(0) - 0x2800; return n === 0 ? 'ช่องว่าง' : 'จุด ' + [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' '); };
+  const dotsSay = (c) => { const n = c.codePointAt(0) - 0x2800; return n === 0 ? tx('ช่องว่าง') : tx('จุด {0}', [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' ')); };
   input.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (DOT[e.code]) { e.preventDefault(); keys.add(e.code); chord |= 1 << (DOT[e.code] - 1); return; }
-    if (e.code === 'Space') { e.preventDefault(); set(get() + '\u2800'); tell('ช่องว่าง'); return; }
-    if (e.key === 'Backspace') { e.preventDefault(); const c = [...get()]; const gone = c.pop(); set(c.join('')); tell(gone ? `ลบ ${dotsSay(gone)}` : 'ว่าง'); return; }
+    if (e.code === 'Space') { e.preventDefault(); set(get() + '\u2800'); tell(tx('ช่องว่าง')); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); const c = [...get()]; const gone = c.pop(); set(c.join('')); tell(gone ? tx('ลบ {0}', dotsSay(gone)) : tx('ว่าง')); return; }
     if (e.key.length === 1) e.preventDefault();
   });
   input.addEventListener('keyup', (e) => {
@@ -649,8 +649,8 @@ async function toSource() {
   const c = caret();
   if (!r || !c || !state.path || !['text', 'document'].includes(r.kind)) return;
   const para = r.paras[c.page] ? r.paras[c.page][c.row] : -1;
-  if (para === undefined || para < 0) { say('บรรทัดนี้ไม่ใช่ข้อความ (เลขหน้า หัวกระดาษ หรือบรรทัดว่าง)'); return; }
-  if (r.kind !== 'text') { say(`ย่อหน้า: ${r.paragraphs[para].text}`); return; }
+  if (para === undefined || para < 0) { say(tx('บรรทัดนี้ไม่ใช่ข้อความ (เลขหน้า หัวกระดาษ หรือบรรทัดว่าง)')); return; }
+  if (r.kind !== 'text') { say(tx('ย่อหน้า: {0}', r.paragraphs[para].text)); return; }
   const { chunk, start, word } = await wordAt(c);
   // which time this word is in the paragraph: the same braille word in its lines before the caret
   let nth = 0;
@@ -666,7 +666,7 @@ async function toSource() {
 async function fixShowNow() {
   const w = $('fix-word').value.trim();
   if (!w) { $('fix-now').textContent = ''; return; }
-  try { const r = await invoke('word_braille', { text: w }); $('fix-now').textContent = `ตอนนี้แปลเป็น ${r.cells} (${r.dots})`; } catch (e) { $('fix-now').textContent = String(e); }
+  try { const r = await invoke('word_braille', { text: w }); $('fix-now').textContent = tx('ตอนนี้แปลเป็น {0} ({1})', r.cells, r.dots); } catch (e) { $('fix-now').textContent = String(e); }
 }
 
 function fixSetCells(c, fromDots) {
@@ -698,39 +698,39 @@ async function fixSave() {
     if (state.path) await convert();
     if (c) goTo(c.page, c.row);
     say(msg);
-  } catch (e) { say(`จำคำแก้ไม่ได้: ${e}`); }
+  } catch (e) { say(tx('จำคำแก้ไม่ได้: {0}', e)); }
 }
 
 const words = { view: null };
-const ruleLine = (r) => `${r.source} → ${r.kind === 'braille' ? `${r.result} (${dotsOfCells(r.result)})` : r.result}${r.kind === 'text' ? ' (คำ)' : r.kind === 'back' ? ' (แปลกลับ)' : ''}${r.by ? ` · ${r.by}` : ''}`;
+const ruleLine = (r) => `${r.source} → ${r.kind === 'braille' ? `${r.result} (${dotsOfCells(r.result)})` : r.result}${r.kind === 'text' ? tx(' (คำ)') : r.kind === 'back' ? tx(' (แปลกลับ)') : ''}${r.by ? ` · ${r.by}` : ''}`;
 
 async function wordsLoad() {
   const v = await invoke('corrections_view');
   words.view = v;
   $('words-mine').replaceChildren(...v.user.map((r, i) => new Option(ruleLine(r), i)));
   $('team-list').replaceChildren(...v.team.map((r, i) => new Option(ruleLine(r), i)));
-  $('team-pending').replaceChildren(...v.pending.map((p, i) => new Option(`${p.who} · ${ruleLine(p.rule)}${p.team ? ` · ของทีมตอนนี้ ${p.team}` : ' · คำใหม่'}`, i)));
+  $('team-pending').replaceChildren(...v.pending.map((p, i) => new Option(`${p.who} · ${ruleLine(p.rule)}${p.team ? tx(' · ของทีมตอนนี้ {0}', p.team) : tx(' · คำใหม่')}`, i)));
   $('team-folder').value = v.team_folder; $('team-name').value = v.user_name; $('team-approver').checked = v.approver;
   $('team-approve').hidden = !v.approver;
-  $('words-status').textContent = `คำแก้ของฉัน ${v.user.length} คำ` + (v.team_folder ? (v.team_reachable ? ` · ของทีม ${v.team.length} คำ${v.approver ? ` · รออนุมัติ ${v.pending.length}` : ''}` : ' · เข้าโฟลเดอร์ของทีมไม่ได้ตอนนี้ (การแปลยังทำงานตามปกติ)') : '');
+  $('words-status').textContent = tx('คำแก้ของฉัน {0} คำ', v.user.length) + (v.team_folder ? (v.team_reachable ? tx(' · ของทีม {0} คำ', v.team.length) + (v.approver ? tx(' · รออนุมัติ {0}', v.pending.length) : '') : tx(' · เข้าโฟลเดอร์ของทีมไม่ได้ตอนนี้ (การแปลยังทำงานตามปกติ)')) : '');
 }
 
 function wordsEvents() {
   const run = async (f) => { try { const m = await f(); if (m) $('words-status').textContent = m; await wordsLoad(); } catch (e) { $('words-status').textContent = String(e); } };
   const chosen = (id) => [...$(id).selectedOptions].map((o) => Number(o.value));
   $('words').addEventListener('click', async () => { $('words-dialog').showModal(); await wordsLoad(); $('words-mine').focus(); });
-  $('words-del').addEventListener('click', () => run(async () => { for (const i of chosen('words-mine')) { const r = words.view.user[i]; await invoke('correction_remove', { kind: r.kind, source: r.source, team: false }); } return 'เอาออกแล้ว'; }));
+  $('words-del').addEventListener('click', () => run(async () => { for (const i of chosen('words-mine')) { const r = words.view.user[i]; await invoke('correction_remove', { kind: r.kind, source: r.source, team: false }); } return tx('เอาออกแล้ว'); }));
   $('words-mine').addEventListener('keydown', (e) => { if (e.key === 'Delete') { e.preventDefault(); $('words-del').click(); } });
-  $('words-export').addEventListener('click', () => run(async () => { const p = await dialog.save({ defaultPath: 'คำแก้.json', filters: [{ name: 'คำแก้', extensions: ['json'] }] }); return p ? invoke('corrections_export', { path: p }) : ''; }));
-  $('words-import').addEventListener('click', () => run(async () => { const p = await dialog.open({ filters: [{ name: 'คำแก้', extensions: ['json'] }] }); return p ? invoke('corrections_import', { path: p }) : ''; }));
+  $('words-export').addEventListener('click', () => run(async () => { const p = await dialog.save({ defaultPath: tx('คำแก้.json'), filters: [{ name: tx('คำแก้'), extensions: ['json'] }] }); return p ? invoke('corrections_export', { path: p }) : ''; }));
+  $('words-import').addEventListener('click', () => run(async () => { const p = await dialog.open({ filters: [{ name: tx('คำแก้'), extensions: ['json'] }] }); return p ? invoke('corrections_import', { path: p }) : ''; }));
   $('team-pick').addEventListener('click', async () => { const d = await dialog.open({ directory: true }); if (d) $('team-folder').value = d; });
-  $('team-save').addEventListener('click', () => run(async () => { await invoke('corrections_team', { folder: $('team-folder').value, name: $('team-name').value, approver: $('team-approver').checked }); return 'บันทึกการตั้งค่าทีมแล้ว'; }));
+  $('team-save').addEventListener('click', () => run(async () => { await invoke('corrections_team', { folder: $('team-folder').value, name: $('team-name').value, approver: $('team-approver').checked }); return tx('บันทึกการตั้งค่าทีมแล้ว'); }));
   $('team-approver').addEventListener('change', () => $('team-save').click());
   $('team-propose').addEventListener('click', () => run(() => invoke('corrections_propose_all')));
   const decide = (approve) => run(() => invoke('corrections_decide', { items: chosen('team-pending').map((i) => [words.view.pending[i].file, words.view.pending[i].rule]), approve }));
   $('team-yes').addEventListener('click', () => decide(true));
   $('team-no').addEventListener('click', () => decide(false));
-  $('team-del').addEventListener('click', () => run(async () => { for (const i of chosen('team-list')) { const r = words.view.team[i]; await invoke('correction_remove', { kind: r.kind, source: r.source, team: true }); } return 'เอาออกจากทีมแล้ว'; }));
+  $('team-del').addEventListener('click', () => run(async () => { for (const i of chosen('team-list')) { const r = words.view.team[i]; await invoke('correction_remove', { kind: r.kind, source: r.source, team: true }); } return tx('เอาออกจากทีมแล้ว'); }));
   // F2
   perkins($('fix-perkins'), $('fix-said'), () => fix.cells, (c) => fixSetCells(c));
   $('fix-dots').addEventListener('input', async () => { try { fixSetCells((await invoke('report_dots', { dots: $('fix-dots').value })).cells, true); $('fix-said').textContent = ''; } catch (e) { $('fix-said').textContent = String(e); } });
@@ -740,13 +740,13 @@ function wordsEvents() {
   // remembering choices made while reading back
   $('back-remember').addEventListener('click', async () => {
     const boxes = [...$('back-choices').querySelectorAll('input[type=checkbox]')];
-    if (!boxes.length) { $('back-status').textContent = 'ไม่มีคำให้จำ'; return; }
+    if (!boxes.length) { $('back-status').textContent = tx('ไม่มีคำให้จำ'); return; }
     try {
       for (const b of boxes) {
-        const text = b.parentElement.textContent.match(b.checked ? /อังกฤษ "([^"]*)"/ : /ไม่เลือก = "([^"]*)"/);
-        if (text) await invoke('correction_save', { path: null, kind: 'back', source: b.dataset.cells, result: text[1], scope: 'user' });
+        const text = b.checked ? b.dataset.english : b.dataset.thai;
+        if (text !== undefined) await invoke('correction_save', { path: null, kind: 'back', source: b.dataset.cells, result: text, scope: 'user' });
       }
-      $('back-status').textContent = `จำการเลือก ${boxes.length} คำแล้ว ใช้กับการแปลกลับครั้งต่อไป`;
+      $('back-status').textContent = tx('จำการเลือก {0} คำแล้ว ใช้กับการแปลกลับครั้งต่อไป', boxes.length);
     } catch (e) { $('back-status').textContent = String(e); }
   });
   document.addEventListener('keydown', (e) => {
@@ -782,8 +782,8 @@ async function fillPrinters(form, view) {
   for (const name of ['printer', 'graphics_printer']) {
     const sel = form[name];
     const current = view.settings[name];
-    const opts = [new Option('(ยังไม่ได้เลือก)', '')].concat(list.map((p) => new Option(p, p)));
-    if (current && !list.includes(current)) opts.push(new Option(`${current} (ไม่พบในเครื่องนี้)`, current));
+    const opts = [new Option(tx('(ยังไม่ได้เลือก)'), '')].concat(list.map((p) => new Option(p, p)));
+    if (current && !list.includes(current)) opts.push(new Option(tx('{0} (ไม่พบในเครื่องนี้)', current), current));
     sel.replaceChildren(...opts);
     sel.value = current || '';
   }
@@ -795,7 +795,7 @@ function showView(view) {
   form.rules.replaceChildren(...view.rules.map((c) => new Option(c.label, c.name)));
   const groups = new Map();
   for (const e of view.embossers) {
-    const key = e.maker || 'ไฟล์';
+    const key = e.maker || tx('ไฟล์');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(e);
   }
@@ -840,10 +840,16 @@ async function openSettings() {
 async function saveSettings() {
   try {
     const view = await invoke('settings_set', { settings: readForm() });
+    if (languageOf(view.settings.ui_language) !== I18N.lang) {
+      // the page is laid out in one language: open it again in the other
+      await invoke('ui_language_set', { lang: languageOf(view.settings.ui_language) });
+      location.reload();
+      return;
+    }
     showView(view);
-    say(`บันทึกการตั้งค่าแล้ว · ${view.area}`);
+    say(tx('บันทึกการตั้งค่าแล้ว · {0}', view.area));
     await convert();
-  } catch (e) { say(`บันทึกการตั้งค่าไม่สำเร็จ: ${e}`); }
+  } catch (e) { say(tx('บันทึกการตั้งค่าไม่สำเร็จ: {0}', e)); }
 }
 
 /// The settings as the form has them, saved without leaving the dialog (before testing OCR).
@@ -857,7 +863,7 @@ async function planPrint() {
     const plan = await invoke('print_plan', { labels: state.result.labels, selection: $('print-pages').value });
     $('print-summary').textContent = plan.summary;
     $('print-panel').textContent = plan.panel;
-    $('print-count').textContent = `จะพิมพ์ ${plan.pages} หน้า` + (state.result.checks.length ? ` · ยังมีเรื่องที่ควรตรวจ ${state.result.checks.length} เรื่อง` : '');
+    $('print-count').textContent = tx('จะพิมพ์ {0} หน้า', plan.pages) + (state.result.checks.length ? tx(' · ยังมีเรื่องที่ควรตรวจ {0} เรื่อง', state.result.checks.length) : '');
     $('print-go').disabled = plan.pages === 0 || !plan.ready;
   } catch (e) {
     $('print-count').textContent = String(e);
@@ -873,11 +879,11 @@ async function openPrint() {
 }
 
 async function doPrint() {
-  say('กำลังส่งพิมพ์…');
+  say(tx('กำลังส่งพิมพ์…'));
   try {
     const msg = await invoke('print', { pages: state.result.pages, labels: state.result.labels, selection: $('print-pages').value, title: state.result.name });
     say(msg);
-  } catch (e) { say(`พิมพ์ไม่สำเร็จ: ${e}`); }
+  } catch (e) { say(tx('พิมพ์ไม่สำเร็จ: {0}', e)); }
 }
 
 // ───────── tactile graphics ─────────
@@ -901,7 +907,7 @@ function tactileOptions() {
 }
 
 function showLabels() {
-  $('t-labels').replaceChildren(...tlabels.map((l, i) => new Option(`${l.text} — คอลัมน์ ${l.col} บรรทัด ${l.row}`, i)));
+  $('t-labels').replaceChildren(...tlabels.map((l, i) => new Option(tx('{0} — คอลัมน์ {1} บรรทัด {2}', l.text, l.col, l.row), i)));
 }
 
 function tactileEvents() {
@@ -913,11 +919,11 @@ function tactileEvents() {
   for (const id of ['t-mode', 't-fill', 't-cappos']) $(id).addEventListener('change', () => { if (state.tactilePath) previewPicture(); });
   $('t-label-add').addEventListener('click', () => {
     const text = $('t-label-text').value.trim();
-    if (!text) { $('t-result').textContent = 'พิมพ์ข้อความป้ายก่อน'; $('t-label-text').focus(); return; }
+    if (!text) { $('t-result').textContent = tx('พิมพ์ข้อความป้ายก่อน'); $('t-label-text').focus(); return; }
     tlabels.push({ text, col: Math.max(1, Number($('t-label-col').value) || 1), row: Math.max(1, Number($('t-label-row').value) || 1) });
     showLabels();
     $('t-label-text').value = '';
-    $('t-result').textContent = `เพิ่มป้าย "${text}" แล้ว`;
+    $('t-result').textContent = tx('เพิ่มป้าย "{0}" แล้ว', text);
     if (state.tactilePath) previewPicture();
   });
   $('t-label-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('t-label-add').click(); } });
@@ -935,23 +941,23 @@ function tactileEvents() {
     const r = img.getBoundingClientRect();
     $('t-label-col').value = Math.floor(((e.clientX - r.left) * ratio) / 12) + 1;
     $('t-label-row').value = Math.floor(((e.clientY - r.top) * ratio) / 18) + 1;
-    $('t-result').textContent = `ตำแหน่งป้าย: คอลัมน์ ${$('t-label-col').value} บรรทัด ${$('t-label-row').value}`;
+    $('t-result').textContent = tx('ตำแหน่งป้าย: คอลัมน์ {0} บรรทัด {1}', $('t-label-col').value, $('t-label-row').value);
     $('t-label-text').focus();
   });
   const choose = async (tactile) => {
     try {
       const msg = await invoke('picture_choose', { key: state.pictureKey, tactile, options: tactileOptions() });
       // a document open here is translated again with the choice
-      if (state.docPictures && state.docPictures.some((p) => p.key === state.pictureKey)) { await convert(); await loadDocPictures(); $('t-result').textContent = msg.replace(' แปลเอกสาร Word ใหม่เพื่อดูผล', ' แปลเอกสารใหม่แล้ว'); }
+      if (state.docPictures && state.docPictures.some((p) => p.key === state.pictureKey)) { await convert(); await loadDocPictures(); $('t-result').textContent = msg.replace(tx(' แปลเอกสาร Word ใหม่เพื่อดูผล'), tx(' แปลเอกสารใหม่แล้ว')); }
       else $('t-result').textContent = msg;
-    } catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+    } catch (e) { $('t-result').textContent = tx('ไม่สำเร็จ: {0}', e); }
   };
   $('t-docpics').addEventListener('change', async () => {
     const p = state.docPictures[Number($('t-docpics').value)];
     if (!p) return;
-    if (!p.readable) { $('t-result').textContent = 'ภาพนี้เป็นแบบที่ทำภาพนูนไม่ได้ (เช่น EMF/WMF หรือ SVG) บันทึกเป็น PNG หรือ JPEG แทน'; return; }
+    if (!p.readable) { $('t-result').textContent = tx('ภาพนี้เป็นแบบที่ทำภาพนูนไม่ได้ (เช่น EMF/WMF หรือ SVG) บันทึกเป็น PNG หรือ JPEG แทน'); return; }
     $('t-caption').value = p.description;
-    await openTactileFor({ path: p.path, key: p.key, label: `ภาพจากเอกสาร: ${p.description || 'ไม่มีคำอธิบาย'}`, options: p.options });
+    await openTactileFor({ path: p.path, key: p.key, label: tx('ภาพจากเอกสาร: {0}', p.description || tx('ไม่มีคำอธิบาย')), options: p.options });
   });
   $('t-word-use').addEventListener('click', () => choose(true));
   $('t-word-describe').addEventListener('click', () => choose(false));
@@ -962,11 +968,11 @@ function tactileEvents() {
 async function openTactileFor(t) {
   state.tactilePath = t.path;
   state.pictureKey = t.key || null;
-  $('t-file').textContent = t.key ? (t.label || 'ภาพจากเอกสาร Word') : t.path;
+  $('t-file').textContent = t.key ? (t.label || tx('ภาพจากเอกสาร Word')) : t.path;
   $('t-hires').disabled = false;
   for (const id of ['t-word-use', 't-word-describe', 't-word-reset']) $(id).hidden = !t.key;
   $('t-word').hidden = !t.key;
-  $('t-word').textContent = 'ปรับตัวเลือกจนพอใจ แล้วกด "ใช้เป็นภาพนูนในเอกสาร" โปรแกรมจำภาพนี้ไว้ ใช้ทุกครั้งที่แปลเอกสารที่มีภาพนี้';
+  $('t-word').textContent = tx('ปรับตัวเลือกจนพอใจ แล้วกด "ใช้เป็นภาพนูนในเอกสาร" โปรแกรมจำภาพนี้ไว้ ใช้ทุกครั้งที่แปลเอกสารที่มีภาพนี้');
   if (t.options) applyTactileOptions(t.options);
   if (!$('tactile-dialog').open) $('tactile-dialog').showModal();
   await previewPicture();
@@ -996,8 +1002,8 @@ async function loadDocPictures() {
   if (!state.path || (state.origin && state.origin.temp)) return;
   try { state.docPictures = await invoke('document_pictures', { path: state.path }); } catch (_) { return; }
   if (!state.docPictures.length) return;
-  const mark = (c) => (c === true ? ' — ภาพนูน' : c === false ? ' — คำอธิบาย' : '');
-  $('t-docpics').replaceChildren(new Option('—', ''), ...state.docPictures.map((p, i) => new Option(`ภาพ ${i + 1}: ${p.description || 'ไม่มีคำอธิบาย'}${p.readable ? '' : ' (ทำภาพนูนไม่ได้)'}${mark(p.chosen)}`, i)));
+  const mark = (c) => (c === true ? tx(' — ภาพนูน') : c === false ? tx(' — คำอธิบาย') : '');
+  $('t-docpics').replaceChildren(new Option('—', ''), ...state.docPictures.map((p, i) => new Option(tx('ภาพ {0}: {1}', i + 1, p.description || tx('ไม่มีคำอธิบาย')) + (p.readable ? '' : tx(' (ทำภาพนูนไม่ได้)')) + mark(p.chosen), i)));
   $('t-docpics-box').hidden = false;
 }
 
@@ -1007,7 +1013,7 @@ async function openTactile() {
 }
 
 async function pickPicture() {
-  const path = await dialog.open({ multiple: false, filters: [{ name: 'ภาพ', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'tif', 'tiff', 'webp'] }] });
+  const path = await dialog.open({ multiple: false, filters: [{ name: tx('ภาพ'), extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'tif', 'tiff', 'webp'] }] });
   if (!path) return;
   state.tactilePath = path;
   $('t-file').textContent = path;
@@ -1016,7 +1022,7 @@ async function pickPicture() {
 }
 
 async function previewPicture() {
-  if (!state.tactilePath) { $('t-result').textContent = 'เลือกภาพก่อน'; return; }
+  if (!state.tactilePath) { $('t-result').textContent = tx('เลือกภาพก่อน'); return; }
   try {
     const v = await invoke('tactile_preview', {
       path: state.tactilePath, options: tactileOptions(), cells: Number($('t-cells').value) || 30,
@@ -1027,21 +1033,68 @@ async function previewPicture() {
     $('t-image').hidden = false;
     $('t-cells-view').textContent = v.rows.join('\n');
     $('t-marker').value = v.marker;
-    $('t-result').textContent = `ผลภาพนูน: ${v.description} · ${v.rows.length} บรรทัด`;
+    $('t-result').textContent = tx('ผลภาพนูน: {0} · {1} บรรทัด', v.description, v.rows.length);
     for (const id of ['t-copy', 't-brf', 't-print']) $(id).disabled = v.rows.length === 0;
-  } catch (e) { $('t-result').textContent = `ทำภาพนูนไม่สำเร็จ: ${e}`; }
+  } catch (e) { $('t-result').textContent = tx('ทำภาพนูนไม่สำเร็จ: {0}', e); }
 }
 
 async function tactileOut(to) {
   try {
     $('t-result').textContent = await invoke('tactile_output', { rows: state.tactileRows, caption: $('t-caption').value, below: $('t-cappos').value === 'ล่าง', to });
-  } catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+  } catch (e) { $('t-result').textContent = tx('ไม่สำเร็จ: {0}', e); }
 }
 
 // ───────── start ─────────
 
+// ───────── language and user manual ─────────
+
+/// "th" or "en" for the setting ("auto" follows the language of Windows, which the window shares).
+function languageOf(setting) {
+  if (setting === 'th' || setting === 'en') return setting;
+  return (navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en';
+}
+
+async function applyLanguage(setting) {
+  const lang = languageOf(setting);
+  await invoke('ui_language_set', { lang });
+  setLanguage(lang);
+  return lang;
+}
+
+async function openManual(lang) {
+  const shown = lang || I18N.lang;
+  try {
+    const m = await invoke('manual', { lang: shown });
+    const body = $('manual-body');
+    body.lang = shown;
+    body.innerHTML = m.html; // made by the program from its own manual
+    for (const h of body.querySelectorAll('h1, h2, h3')) h.tabIndex = -1;
+    $('manual-toc').replaceChildren(...m.toc.filter((h) => h.level <= 2).map((h) => new Option(h.text, h.id)));
+    $('manual-toc').lang = shown;
+    const other = shown === 'en' ? 'th' : 'en';
+    $('manual-other').dataset.lang = other;
+    $('manual-other').textContent = other === 'en'
+      ? (I18N.lang === 'en' ? 'Read in English' : 'อ่านฉบับภาษาอังกฤษ')
+      : (I18N.lang === 'en' ? 'Read in Thai' : 'อ่านฉบับภาษาไทย');
+    if (!$('manual-dialog').open) $('manual-dialog').showModal();
+    body.scrollTop = 0;
+    body.focus();
+  } catch (e) { say(String(e)); }
+}
+
+function manualGo() {
+  const h = document.getElementById($('manual-toc').value);
+  if (h) { h.scrollIntoView({ block: 'start' }); h.focus(); }
+}
+
 async function start() {
+  await applyLanguage((await invoke('settings_get')).settings.ui_language);
   showView(await invoke('settings_get'));
+  $('manual').addEventListener('click', () => openManual());
+  $('manual-other').addEventListener('click', () => openManual($('manual-other').dataset.lang));
+  $('manual-toc').addEventListener('change', manualGo);
+  $('manual-toc').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); manualGo(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'F1' && !e.ctrlKey && !e.altKey) { e.preventDefault(); openManual(); } });
   $('open').addEventListener('click', openFile);
   $('save').addEventListener('click', saveFile);
   $('print').addEventListener('click', openPrint);
@@ -1060,21 +1113,21 @@ async function start() {
   $('t-pick').addEventListener('click', pickPicture);
   $('t-preview').addEventListener('click', previewPicture);
   $('t-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('t-marker').value); $('t-result').textContent = 'คัดลอกเครื่องหมายแล้ว วางในเอกสารตรงที่ต้องการให้มีภาพ'; }
-    catch (_) { $('t-marker').focus(); $('t-marker').select(); $('t-result').textContent = 'เลือกเครื่องหมายไว้แล้ว กด Ctrl+C เพื่อคัดลอก'; }
+    try { await navigator.clipboard.writeText($('t-marker').value); $('t-result').textContent = tx('คัดลอกเครื่องหมายแล้ว วางในเอกสารตรงที่ต้องการให้มีภาพ'); }
+    catch (_) { $('t-marker').focus(); $('t-marker').select(); $('t-result').textContent = tx('เลือกเครื่องหมายไว้แล้ว กด Ctrl+C เพื่อคัดลอก'); }
   });
   $('t-brf').addEventListener('click', async () => {
-    const path = await dialog.save({ defaultPath: 'ภาพนูน.brf', filters: [{ name: 'BRF', extensions: ['brf'] }] });
+    const path = await dialog.save({ defaultPath: tx('ภาพนูน.brf'), filters: [{ name: 'BRF', extensions: ['brf'] }] });
     if (path) await tactileOut(path);
   });
   $('t-print').addEventListener('click', () => tactileOut('print'));
   $('t-hires').addEventListener('click', async () => {
     try { $('t-result').textContent = await invoke('tactile_hires', { path: state.tactilePath, options: tactileOptions(), caption: $('t-caption').value, test: false }); }
-    catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+    catch (e) { $('t-result').textContent = tx('ไม่สำเร็จ: {0}', e); }
   });
   $('t-test').addEventListener('click', async () => {
     try { $('t-result').textContent = await invoke('tactile_hires', { path: '', options: '', caption: '', test: true }); }
-    catch (e) { $('t-result').textContent = `ไม่สำเร็จ: ${e}`; }
+    catch (e) { $('t-result').textContent = tx('ไม่สำเร็จ: {0}', e); }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1089,7 +1142,7 @@ async function start() {
   const first = await invoke('initial_file');
   state.origin = await invoke('initial_origin');
   if (first && /\.tbsbackup$/i.test(first)) {
-    if (await dialog.ask(`ใช้การตั้งค่าและคำแก้จากไฟล์ ${first.split(/[\\/]/).pop()} ไหม เครื่องพิมพ์ของเครื่องนี้ไม่ถูกเปลี่ยน`, { title: 'นำข้อมูลกลับ', kind: 'info', okLabel: 'นำข้อมูลกลับ', cancelLabel: 'ไม่ใช่' })) {
+    if (await dialog.ask(tx('ใช้การตั้งค่าและคำแก้จากไฟล์ {0} ไหม เครื่องพิมพ์ของเครื่องนี้ไม่ถูกเปลี่ยน', first.split(/[\\/]/).pop()), { title: tx('นำข้อมูลกลับ'), kind: 'info', okLabel: tx('นำข้อมูลกลับ'), cancelLabel: tx('ไม่ใช่') })) {
       try { say(await invoke('backup_restore', { path: first })); state.view = await invoke('settings_get'); showView(state.view); } catch (e) { say(String(e)); }
     }
   } else if (first) { state.path = first; await convert(); }
@@ -1098,12 +1151,13 @@ async function start() {
   if (asked !== null) openReport(asked);
   const correct = await invoke('initial_correct');
   if (correct !== null) openFix(correct);
-  if (action === 'settings') openSettings();
+  if (action === 'manual') openManual();
+  else if (action === 'settings') openSettings();
   else if (action === 'tactile') { const t = await invoke('initial_tactile'); if (t) await openTactileFor(t); else $('tactile-dialog').showModal(); }
   else if (action === 'editor') openEditor();
   else if (action === 'words') $('words').click();
   else if (action === 'open') openFile();
-  else if (action === 'back') { if (state.result) showBack(); else { say('เลือกไฟล์อักษรเบรลล์ (BRF, PEF) ที่จะแปลกลับเป็นตัวพิมพ์'); await openFile(); if (state.result) showBack(); } }
+  else if (action === 'back') { if (state.result) showBack(); else { say(tx('เลือกไฟล์อักษรเบรลล์ (BRF, PEF) ที่จะแปลกลับเป็นตัวพิมพ์')); await openFile(); if (state.result) showBack(); } }
   setTimeout(() => checkUpdate(false), 4000);
 }
 
@@ -1113,8 +1167,8 @@ const report = { want: '', made: null, keys: new Set(), chord: 0 };
 const DOT = { KeyF: 1, KeyD: 2, KeyS: 3, KeyJ: 4, KeyK: 5, KeyL: 6, KeyA: 7, Semicolon: 8 };
 const dotsOf = (c) => {
   const n = c.codePointAt(0) - 0x2800;
-  if (n <= 0) return 'ช่องว่าง';
-  return 'จุด ' + [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' ');
+  if (n <= 0) return tx('ช่องว่าง');
+  return tx('จุด {0}', [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => n & (1 << (d - 1))).join(' '));
 };
 
 async function showWant(fromDots) {
@@ -1128,7 +1182,7 @@ async function liveGot() {
   const text = $('r-text').value;
   try {
     const r = await invoke('report_translate', { rules: $('r-rules').value, text });
-    $('r-got').textContent = r.cells ? `โปรแกรมแปลเป็น ${r.cells} (${r.dots})` : '';
+    $('r-got').textContent = r.cells ? tx('โปรแกรมแปลเป็น {0} ({1})', r.cells, r.dots) : '';
   } catch (e) { $('r-got').textContent = String(e); }
 }
 
@@ -1156,8 +1210,8 @@ async function makeReport() {
   if (report.made) return report.made;
   const k = $('r-kind').value;
   const word = k === 'translation' || k === 'back';
-  if (word && !$('r-text').value.trim()) throw 'พิมพ์คำที่แปลผิดก่อน';
-  if (!word && !$('r-comment').value.trim()) throw 'พิมพ์รายละเอียดก่อน';
+  if (word && !$('r-text').value.trim()) throw tx('พิมพ์คำที่แปลผิดก่อน');
+  if (!word && !$('r-comment').value.trim()) throw tx('พิมพ์รายละเอียดก่อน');
   report.made = await invoke('report_make', { report: {
     kind: k, rules: $('r-rules').value, text: word ? $('r-text').value : '', context: word ? $('r-context').value : '',
     want: { cells: word ? report.want : '', dots: '' }, correct: word ? $('r-correct').value : '',
@@ -1173,9 +1227,9 @@ async function sendReport(how) {
     let copied = false;
     try { await navigator.clipboard.writeText(m.text); copied = true; } catch (_) {}
     if (how !== 'copy') await invoke('open_url', { url: m[how] });
-    const where = { mailto: 'เปิดโปรแกรมอีเมลแล้ว ตรวจแล้วกดส่ง', gmail: 'เปิด Gmail แล้ว กด Ctrl+Enter เพื่อส่ง', issue: 'เปิดหน้า GitHub แล้ว กดปุ่ม Submit new issue', copy: 'คัดลอกรายงานแล้ว' }[how];
-    $('r-status').textContent = `${where}${copied && how !== 'copy' ? ' รายงานฉบับเต็มอยู่ในคลิปบอร์ดด้วย ถ้าข้อความถูกตัดให้กด Ctrl+V วางต่อท้าย' : ''} บันทึกสำเนาไว้ที่ ${m.file}`;
-  } catch (e) { $('r-status').textContent = `ไม่สำเร็จ: ${e}`; }
+    const where = { mailto: tx('เปิดโปรแกรมอีเมลแล้ว ตรวจแล้วกดส่ง'), gmail: tx('เปิด Gmail แล้ว กด Ctrl+Enter เพื่อส่ง'), issue: tx('เปิดหน้า GitHub แล้ว กดปุ่ม Submit new issue'), copy: tx('คัดลอกรายงานแล้ว') }[how];
+    $('r-status').textContent = where + (copied && how !== 'copy' ? tx(' รายงานฉบับเต็มอยู่ในคลิปบอร์ดด้วย ถ้าข้อความถูกตัดให้กด Ctrl+V วางต่อท้าย') : '') + tx(' บันทึกสำเนาไว้ที่ {0}', m.file);
+  } catch (e) { $('r-status').textContent = tx('ไม่สำเร็จ: {0}', e); }
 }
 
 function reportEvents() {
@@ -1189,13 +1243,13 @@ function reportEvents() {
   pk.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (DOT[e.code]) { e.preventDefault(); report.keys.add(e.code); report.chord |= 1 << (DOT[e.code] - 1); return; }
-    if (e.code === 'Space') { e.preventDefault(); report.want += '⠀'; $('r-perkins-said').textContent = 'ช่องว่าง'; showWant(); return; }
+    if (e.code === 'Space') { e.preventDefault(); report.want += '⠀'; $('r-perkins-said').textContent = tx('ช่องว่าง'); showWant(); return; }
     if (e.key === 'Backspace') {
       e.preventDefault();
       const cells = [...report.want];
       const gone = cells.pop();
       report.want = cells.join('');
-      $('r-perkins-said').textContent = gone ? `ลบ ${dotsOf(gone)}` : 'ว่าง';
+      $('r-perkins-said').textContent = gone ? tx('ลบ {0}', dotsOf(gone)) : tx('ว่าง');
       showWant(); return;
     }
     if (e.key.length === 1) e.preventDefault();
@@ -1245,12 +1299,12 @@ for (const [id, key] of [['ocr-key-save', () => $('ocr-key').value], ['ocr-key-c
   });
 }
 $('backup-save').addEventListener('click', async () => {
-  const p = await dialog.save({ defaultPath: await invoke('backup_name'), filters: [{ name: 'ข้อมูลสำรอง Thai Braille Studio', extensions: ['tbsbackup'] }] });
+  const p = await dialog.save({ defaultPath: await invoke('backup_name'), filters: [{ name: tx('ข้อมูลสำรอง Thai Braille Studio'), extensions: ['tbsbackup'] }] });
   if (!p) return;
   try { $('backup-status').textContent = await invoke('backup_save', { path: p }); } catch (e) { $('backup-status').textContent = String(e); }
 });
 $('backup-restore').addEventListener('click', async () => {
-  const p = await dialog.open({ filters: [{ name: 'ข้อมูลสำรอง Thai Braille Studio', extensions: ['tbsbackup'] }] });
+  const p = await dialog.open({ filters: [{ name: tx('ข้อมูลสำรอง Thai Braille Studio'), extensions: ['tbsbackup'] }] });
   if (!p) return;
   try {
     $('backup-status').textContent = await invoke('backup_restore', { path: p });
@@ -1260,7 +1314,7 @@ $('backup-restore').addEventListener('click', async () => {
   } catch (e) { $('backup-status').textContent = String(e); }
 });
 $('ocr-test').addEventListener('click', async () => {
-  $('ocr-status').textContent = 'กำลังทดสอบ…';
+  $('ocr-status').textContent = tx('กำลังทดสอบ…');
   try { await saveSettingsQuietly(); $('ocr-status').textContent = await invoke('ocr_test'); } catch (e) { $('ocr-status').textContent = String(e); }
 });
 $('settings-form').formatting.addEventListener('change', (e) => { $('auto-rules').disabled = e.target.value !== 'custom'; });

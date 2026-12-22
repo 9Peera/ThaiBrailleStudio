@@ -19,8 +19,8 @@ pub struct Release { pub version: String, pub name: String, pub notes: String, p
 
 /// A release from GitHub's API (releases/latest or one of releases).
 pub fn parse_release(json: &str) -> Result<Release, String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("อ่านข้อมูลรุ่นใหม่ไม่ได้: {e}"))?;
-    let tag = v["tag_name"].as_str().ok_or("ข้อมูลรุ่นใหม่ไม่มีเลขรุ่น")?;
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| crate::trf!("อ่านข้อมูลรุ่นใหม่ไม่ได้: {e}", "Could not read the new version information: {e}"))?;
+    let tag = v["tag_name"].as_str().ok_or(crate::tr!("ข้อมูลรุ่นใหม่ไม่มีเลขรุ่น", "The new version information has no version number"))?;
     let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
     let assets = v["assets"].as_array().map(|a| a.iter().filter_map(|x| Some(Asset {
         name: x["name"].as_str()?.to_string(), url: x["browser_download_url"].as_str()?.to_string(), size: x["size"].as_u64().unwrap_or(0),
@@ -90,8 +90,8 @@ pub fn verify(bytes: &[u8], sums: &str, name: &str) -> Result<(), String> {
     let expected = lines.iter().find(|(_, n)| n.eq_ignore_ascii_case(name)).or_else(|| (lines.len() == 1).then(|| &lines[0])).map(|x| x.0.to_ascii_lowercase());
     match expected {
         Some(h) if h.len() == 64 && h == mine => Ok(()),
-        Some(h) if h.len() == 64 => Err(format!("ไฟล์ที่ดาวน์โหลดไม่ตรงกับค่าตรวจสอบ (SHA-256) อาจเสียระหว่างดาวน์โหลด จึงไม่ติดตั้ง ({} ≠ {})", &mine[..12], &h[..12.min(h.len())])),
-        _ => Err(format!("ไม่พบค่าตรวจสอบของ {name} จึงไม่ติดตั้ง")),
+        Some(h) if h.len() == 64 => Err(crate::tr!("ไฟล์ที่ดาวน์โหลดไม่ตรงกับค่าตรวจสอบ (SHA-256) อาจเสียระหว่างดาวน์โหลด จึงไม่ติดตั้ง ({} ≠ {})", "The download does not match its SHA-256 checksum and may be damaged, so it is not installed ({} ≠ {})", &mine[..12], &h[..12.min(h.len())])),
+        _ => Err(crate::trf!("ไม่พบค่าตรวจสอบของ {name} จึงไม่ติดตั้ง", "No checksum found for {name}, so it is not installed")),
     }
 }
 

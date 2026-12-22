@@ -73,6 +73,11 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if LIVE.load(Ordering::SeqCst) == 0 { S_OK } else { S_FALSE }
 }
 
+/// Whether the Windows display language is Thai (for the interface language "auto").
+pub(crate) fn system_is_thai() -> bool {
+    tbs::i18n::langid_is_thai(unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() })
+}
+
 pub(crate) fn module_path() -> String {
     let mut buf = vec![0u16; 32768];
     let n = unsafe { GetModuleFileNameW(Some(HMODULE(MODULE.load(Ordering::Relaxed) as *mut c_void)), &mut buf) } as usize;

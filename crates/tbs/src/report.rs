@@ -207,7 +207,7 @@ pub fn dots_to_cells(s: &str) -> Result<String, String> {
         if part == "0" { out.push('\u{2800}'); continue; }
         let mut bits = 0u32;
         for c in part.chars() {
-            match c.to_digit(10) { Some(d @ 1..=8) => bits |= 1 << (d - 1), _ => return Err(format!("\"{part}\" ไม่ใช่เลขจุด (1–8)")) }
+            match c.to_digit(10) { Some(d @ 1..=8) => bits |= 1 << (d - 1), _ => return Err(crate::trf!("\"{part}\" ไม่ใช่เลขจุด (1–8)", "\"{part}\" is not dot numbers (1–8)")) }
         }
         out.push(char::from_u32(0x2800 + bits).unwrap());
     }

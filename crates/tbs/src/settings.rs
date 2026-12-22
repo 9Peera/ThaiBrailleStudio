@@ -78,6 +78,8 @@ pub struct Settings {
     pub ocr_url: String,
     pub ocr_model: String,
     pub tesseract_path: String,
+    /// The language of the menus and windows: "auto" (as the system), "th" or "en".
+    pub ui_language: String,
     /// The language of picture descriptions Typhoon OCR writes: "Thai" or "English".
     pub ocr_figure_language: String,
     /// The team's shared folder of corrections ("" for none), the name proposals are sent under, and whether
@@ -125,7 +127,7 @@ impl Default for Settings {
             horizontal: "paper".into(), left: 0, vertical: "paper".into(), top: 0, indent: 2, page_numbers: "topleft".into(),
             print_pages: "corner".into(), running_head: String::new(), running_head_first_page: false, formatting: "auto".into(), auto: format::Auto::default(),
             tables: "auto".into(), notes: "paragraph".into(), book: BookSettings::default(), printer: String::new(), duplex: false,
-            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), sim_layout: "under".into(), sim_scale: 1.0, sim_shadow: true, dot_height: "high".into(), check_updates: true, update_checked: String::new(), skip_version: String::new(), user_name: String::new(), approver: false,
+            copies: 1, graphics_printer: String::new(), graphics_pitch: 2.0, report_contact: String::new(), ocr: "auto".into(), ocr_url: String::new(), ocr_model: String::new(), tesseract_path: String::new(), ocr_figure_language: "Thai".into(), ui_language: "auto".into(), team_folder: String::new(), pictures: "describe".into(), dot_size: "standard".into(), sim_layout: "under".into(), sim_scale: 1.0, sim_shadow: true, dot_height: "high".into(), check_updates: true, update_checked: String::new(), skip_version: String::new(), user_name: String::new(), approver: false,
         }
     }
 }
@@ -137,7 +139,8 @@ pub struct Area { pub top: usize, pub bottom: usize, pub left: usize, pub right:
 impl Area {
     /// "ข้อความ 30 ตัวอักษร × 26 บรรทัด · ขอบซ้าย 0 ขวา 2 · ขอบบน 1 ล่าง 1 · กระดาษพิมพ์ได้ 32 × 28"
     pub fn summary(&self) -> String {
-        format!("ข้อความ {} ตัวอักษร × {} บรรทัด · ขอบซ้าย {} ขวา {} · ขอบบน {} ล่าง {} · กระดาษพิมพ์ได้ {} × {}",
+        crate::tr!("ข้อความ {} ตัวอักษร × {} บรรทัด · ขอบซ้าย {} ขวา {} · ขอบบน {} ล่าง {} · กระดาษพิมพ์ได้ {} × {}",
+            "Text {} cells × {} lines · margins left {} right {} · top {} bottom {} · the paper takes {} × {}",
             self.cells, self.lines, self.left, self.right, self.top, self.bottom, self.paper.cells, self.paper.lines)
     }
 }
@@ -174,7 +177,7 @@ impl Settings {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        match Settings::default_path() { Some(p) => self.save_to(&p), None => Err("ไม่มีที่เก็บการตั้งค่า".into()) }
+        match Settings::default_path() { Some(p) => self.save_to(&p), None => Err(crate::tr!("ไม่มีที่เก็บการตั้งค่า", "There is nowhere to keep the settings").into()) }
     }
 
     pub fn embosser(&self) -> paper::Embosser { paper::embosser(&self.embosser) }
@@ -240,10 +243,10 @@ impl Settings {
         let (cells, lines) = (a.paper.cells, a.paper.lines);
         let size = self.dot_size();
         let (bytes, sends) = paper::job_sized(&e, &brf, cells, lines, self.duplex, self.copies, a.paper.booklet, size)?;
-        let mut panel = if e.sends_layout() { String::new() } else { format!("ตั้งขนาดหน้าที่เครื่องเป็น {cells} ตัวอักษร × {lines} บรรทัด") };
+        let mut panel = if e.sends_layout() { String::new() } else { crate::trf!("ตั้งขนาดหน้าที่เครื่องเป็น {cells} ตัวอักษร × {lines} บรรทัด", "Set the page size on the embosser to {cells} cells × {lines} lines") };
         if size != paper::DotSize::Standard && !e.sends_dot_size() {
-            if !panel.is_empty() { panel.push_str(" และ"); }
-            panel.push_str(&format!("ตั้งขนาดจุดอักษรเบรลล์ที่เครื่องเป็น {}", size.label()));
+            if !panel.is_empty() { panel.push_str(crate::tr!(" และ", " and ")); }
+            panel.push_str(&crate::tr!("ตั้งขนาดจุดอักษรเบรลล์ที่เครื่องเป็น {}", "set the braille dot size on the embosser to {}", size.label()));
         }
         Ok((bytes, sends, panel))
     }
@@ -254,13 +257,13 @@ impl Settings {
 pub fn select_pages(spec: &str, labels: &[String]) -> Result<Vec<usize>, String> {
     let s = spec.trim();
     if s.is_empty() || s == "ทั้งหมด" || s.eq_ignore_ascii_case("all") { return Ok((0..labels.len()).collect()); }
-    let find = |l: &str| labels.iter().position(|x| x == l.trim()).ok_or_else(|| format!("ไม่มีหน้า {}", l.trim()));
+    let find = |l: &str| labels.iter().position(|x| x == l.trim()).ok_or_else(|| crate::tr!("ไม่มีหน้า {}", "There is no page {}", l.trim()));
     let mut out = vec![];
     for part in s.split([',', ' ']).filter(|p| !p.trim().is_empty()) {
         if let Some((a, b)) = part.split_once('-') {
             let i = find(a)?;
             let j = if b.trim().is_empty() { labels.len() - 1 } else { find(b)? };
-            if j < i { return Err(format!("ช่วงหน้า {part} กลับด้าน")); }
+            if j < i { return Err(crate::trf!("ช่วงหน้า {part} กลับด้าน", "The page range {part} is backwards")); }
             out.extend(i..=j);
         } else { out.push(find(part)?); }
     }

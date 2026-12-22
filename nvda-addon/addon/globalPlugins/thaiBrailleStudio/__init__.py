@@ -271,3 +271,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	)
 	def script_settings(self, gesture):
 		run(["--settings"])
+
+	@script(
+		# Translators: input gesture description.
+		description=_("Opens the user manual of Thai Braille Studio"),
+		gesture="kb:NVDA+alt+h",
+	)
+	def script_manual(self, gesture):
+		run(["--manual"])

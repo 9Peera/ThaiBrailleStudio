@@ -55,7 +55,7 @@ pub fn brf_path(input: &Path, output: &Path, file: &Path) -> PathBuf {
 pub fn translate(set: &mut crate::RuleSet, settings: &Settings, input: &Path, output: &Path, file: &Path, ocr: Option<document::OcrFn>) -> Item {
     let mut item = Item { file: file.display().to_string(), ..Default::default() };
     let r = (|| -> Result<(), String> {
-        let bytes = std::fs::read(file).map_err(|e| format!("เปิดไม่ได้: {e}"))?;
+        let bytes = std::fs::read(file).map_err(|e| crate::trf!("เปิดไม่ได้: {e}", "Could not open: {e}"))?;
         let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let mut opts = settings.options(file.parent().map(|p| p.to_path_buf()), false);
         opts.overrides = document::load_overrides(file);
@@ -65,8 +65,8 @@ pub fn translate(set: &mut crate::RuleSet, settings: &Settings, input: &Path, ou
         let laid = document::layout(set, &name, &bytes, &opts)?;
         let brf = document::to_brf(&laid.pages);
         let out = brf_path(input, output, file);
-        if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้: {e}"))?; }
-        std::fs::write(&out, &brf).map_err(|e| format!("บันทึกไม่ได้: {e}"))?;
+        if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| crate::trf!("สร้างโฟลเดอร์ไม่ได้: {e}", "Could not create the folder: {e}"))?; }
+        std::fs::write(&out, &brf).map_err(|e| crate::trf!("บันทึกไม่ได้: {e}", "Could not save: {e}"))?;
         if !laid.source.is_empty() {
             let mut n = out.as_os_str().to_os_string();
             n.push(".tbs");
@@ -97,7 +97,7 @@ pub fn save_list(output: &Path, items: &[Item]) -> Result<(), String> {
     for i in items {
         t.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\n", clean(&i.file), clean(&i.status), i.pages, i.volumes, clean(&i.checks.join(" | ")), clean(&i.brf), clean(&i.printed)));
     }
-    std::fs::write(output.join("batch.tsv"), t).map_err(|e| format!("บันทึกรายการไม่ได้: {e}"))
+    std::fs::write(output.join("batch.tsv"), t).map_err(|e| crate::trf!("บันทึกรายการไม่ได้: {e}", "Could not save the list: {e}"))
 }
 
 pub fn load_list(output: &Path) -> Vec<Item> {
